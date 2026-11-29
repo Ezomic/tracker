@@ -19,6 +19,9 @@ use Illuminate\Support\Carbon;
  * @property int|null $user_id
  * @property string $title
  * @property string $body
+ * @property string|null $source_repository
+ * @property string|null $source_path
+ * @property string|null $source_sha
  * @property Carbon $created_at
  * @property Carbon $updated_at
  * @property Carbon|null $deleted_at
@@ -47,6 +50,24 @@ class Note extends Model
     public function author(): BelongsTo
     {
         return $this->belongsTo(User::class, 'user_id');
+    }
+
+    /** Mirrored from a repository file, and so read-only here. */
+    public function isSynced(): bool
+    {
+        return $this->source_path !== null;
+    }
+
+    /** The file on the repository's default branch. */
+    public function sourceUrl(): ?string
+    {
+        if ($this->source_path === null || $this->source_repository === null) {
+            return null;
+        }
+
+        $path = implode('/', array_map(rawurlencode(...), explode('/', $this->source_path)));
+
+        return "https://github.com/{$this->source_repository}/blob/HEAD/{$path}";
     }
 
     /**

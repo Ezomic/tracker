@@ -24,4 +24,18 @@ class NoteFactory extends Factory
             'body' => $this->faker->paragraph(),
         ];
     }
+
+    public function synced(?string $path = null): static
+    {
+        return $this->state(function () use ($path): array {
+            $path ??= 'docs/'.$this->faker->unique()->slug(2).'.md';
+
+            return [
+                'user_id' => null,
+                'source_repository' => 'acme/handbook',
+                'source_path' => $path,
+                'source_sha' => sha1($path),
+            ];
+        });
+    }
 }

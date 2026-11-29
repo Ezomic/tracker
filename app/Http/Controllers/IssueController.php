@@ -331,7 +331,7 @@ class IssueController extends Controller
      * The newest-edited notes of the project in view, or of every active
      * project the user can see. Titles only: the body stays on the note page.
      *
-     * @return array<int, array{id: int, title: string, projectKey: string, projectName: string, updatedAt: string}>
+     * @return array<int, array{id: int, title: string, projectKey: string, projectName: string, synced: bool, updatedAt: string}>
      */
     private function boardNotes(User $user, ?Organization $organization, ?Project $project): array
     {
@@ -339,7 +339,7 @@ class IssueController extends Controller
             ->visibleTo($user, $organization)
             ->when($project !== null, fn (Builder $query) => $query->where('project_id', $project?->id))
             ->when($project === null, fn (Builder $query) => $query->whereHas('project', fn (Builder $p) => $p->notArchived()))
-            ->select(['id', 'project_id', 'title', 'updated_at'])
+            ->select(['id', 'project_id', 'title', 'source_path', 'updated_at'])
             ->with('project:id,key,name')
             ->orderByDesc('updated_at')
             ->orderByDesc('id')
@@ -350,6 +350,7 @@ class IssueController extends Controller
                 'title' => $note->title,
                 'projectKey' => $note->project->key,
                 'projectName' => $note->project->name,
+                'synced' => $note->isSynced(),
                 'updatedAt' => $note->updated_at->toIso8601String(),
             ])
             ->values()

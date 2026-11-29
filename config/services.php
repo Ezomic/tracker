@@ -16,6 +16,7 @@ return [
 
     'github' => [
         'webhook_secret' => env('GITHUB_WEBHOOK_SECRET'),
+        'docs_token' => env('GITHUB_DOCS_TOKEN'),
     ],
 
     'postmark' => [

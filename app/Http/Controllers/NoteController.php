@@ -26,7 +26,7 @@ class NoteController extends Controller
         $term = $request->term();
 
         $notes = $project->notes()
-            ->select(['id', 'project_id', 'user_id', 'title', 'updated_at'])
+            ->select(['id', 'project_id', 'user_id', 'title', 'source_path', 'updated_at'])
             ->with('author:id,name')
             ->when($term !== '', fn (Builder $query) => $query->matching($term))
             ->latest('updated_at')
@@ -36,6 +36,7 @@ class NoteController extends Controller
                 'id' => $note->id,
                 'title' => $note->title,
                 'author' => $note->author?->name,
+                'synced' => $note->isSynced(),
                 'updatedAt' => $note->updated_at->toIso8601String(),
             ]);
 
@@ -43,7 +44,10 @@ class NoteController extends Controller
             'project' => $this->projectProps($project),
             'notes' => $notes,
             'filters' => ['search' => $term],
-            'can' => ['create' => $user->can('create', [Note::class, $project])],
+            'can' => [
+                'create' => $user->can('create', [Note::class, $project]),
+                'syncDocs' => $user->can('manageDocsSync', $project),
+            ],
         ]);
     }
 
@@ -59,6 +63,9 @@ class NoteController extends Controller
                 'title' => $note->title,
                 'body' => $note->body,
                 'author' => $note->author?->name,
+                'source' => $note->isSynced()
+                    ? ['path' => $note->source_path, 'url' => $note->sourceUrl()]
+                    : null,
                 'createdAt' => $note->created_at->toIso8601String(),
                 'updatedAt' => $note->updated_at->toIso8601String(),
             ],

@@ -38,6 +38,9 @@ function when(iso: string): string {
                         {{ note.projectName }} ·
                     </template>
                     {{ when(note.updatedAt) }}
+                    <template v-if="note.synced">
+                        · {{ $t('notes.fromGitHub') }}
+                    </template>
                 </span>
             </Link>
         </div>

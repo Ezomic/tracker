@@ -10,6 +10,7 @@ use App\Http\Controllers\LandingController;
 use App\Http\Controllers\NoteController;
 use App\Http\Controllers\NotificationController;
 use App\Http\Controllers\OrganizationController;
+use App\Http\Controllers\ProjectDocsSyncController;
 use App\Http\Controllers\ProjectMemberController;
 use App\Http\Controllers\ProjectsController;
 use App\Http\Controllers\ProjectWebhookController;
@@ -39,6 +40,13 @@ Route::middleware(['auth', 'verified'])->group(function () {
         ->name('projects.members.update');
     Route::delete('projects/{project:key}/members/{user}', [ProjectMemberController::class, 'destroy'])
         ->name('projects.members.destroy');
+
+    Route::get('projects/{project:key}/docs-sync', [ProjectDocsSyncController::class, 'show'])
+        ->name('projects.docs-sync.show');
+    Route::put('projects/{project:key}/docs-sync', [ProjectDocsSyncController::class, 'update'])
+        ->name('projects.docs-sync.update');
+    Route::post('projects/{project:key}/docs-sync/run', [ProjectDocsSyncController::class, 'run'])
+        ->name('projects.docs-sync.run');
 
     Route::get('projects/{project:key}/webhooks', [ProjectWebhookController::class, 'index'])
         ->name('projects.webhooks.index');

@@ -1,5 +1,6 @@
 export * from './auth';
 export * from './dashboard';
+export * from './docsSync';
 export * from './integrations';
 export * from './issue';
 export * from './navigation';
