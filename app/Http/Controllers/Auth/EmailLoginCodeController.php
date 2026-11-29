@@ -38,6 +38,8 @@ class EmailLoginCodeController extends Controller
             $code = $this->codes->issue($this->cacheKey($email));
 
             Mail::to($email)->send(new LoginCodeMail($code));
+        } else {
+            $this->codes->issueUnmatchable($this->cacheKey($email));
         }
 
         $request->session()->put('login-code-email', $email);

@@ -18,6 +18,7 @@ use Illuminate\Support\Facades\Mail;
 function registeredOrganization(string $email): Organization
 {
     Mail::fake();
+    openInvitation($email);
 
     test()->post('/register', ['name' => 'Ada Lovelace', 'email' => $email]);
 

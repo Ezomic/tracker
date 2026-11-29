@@ -2,9 +2,7 @@
 import { Head, Link } from '@inertiajs/vue3';
 import { Mail } from '@lucide/vue';
 import PasskeyVerify from '@/components/PasskeyVerify.vue';
-import TextLink from '@/components/TextLink.vue';
 import { Button } from '@/components/ui/button';
-import { register } from '@/routes';
 import { create as createLoginCode } from '@/routes/login/code';
 import { redirect as ssoRedirect } from '@/routes/sso';
 import type { Integrations } from '@/types';
@@ -53,11 +51,4 @@ defineProps<{
     </div>
 
     <PasskeyVerify />
-
-    <div
-        class="mt-4 flex flex-wrap items-center justify-center gap-1 text-center text-sm text-muted-foreground"
-    >
-        <span>{{ $t('auth.newHere') }}</span>
-        <TextLink :href="register()">{{ $t('auth.createAccount') }}</TextLink>
-    </div>
 </template>
