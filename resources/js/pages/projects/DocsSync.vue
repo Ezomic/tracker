@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { Head, Link, useForm, usePoll } from '@inertiajs/vue3';
 import { ArrowLeft, RefreshCw } from '@lucide/vue';
-import { watch } from 'vue';
+import { computed, watch } from 'vue';
 import Heading from '@/components/Heading.vue';
 import InputError from '@/components/InputError.vue';
 import { Alert, AlertDescription } from '@/components/ui/alert';
@@ -38,6 +38,11 @@ defineOptions({
 });
 
 const form = useForm({ ...props.settings });
+const unlinked = computed(
+    () =>
+        props.settings.repository !== '' &&
+        !props.repositories.includes(props.settings.repository),
+);
 const runForm = useForm({ sync: '' });
 
 function save() {
@@ -102,6 +107,16 @@ function when(iso: string): string {
                 </div>
                 <InputError :message="form.errors.enabled" />
 
+                <Alert v-if="unlinked" variant="destructive">
+                    <AlertDescription>
+                        {{
+                            $t('docsSync.unlinked', {
+                                repository: settings.repository,
+                            })
+                        }}
+                    </AlertDescription>
+                </Alert>
+
                 <p
                     v-if="repositories.length === 0"
                     class="text-sm text-muted-foreground"
@@ -122,6 +137,13 @@ function when(iso: string): string {
                                 <SelectValue />
                             </SelectTrigger>
                             <SelectContent>
+                                <SelectItem
+                                    v-if="unlinked"
+                                    :value="settings.repository"
+                                    disabled
+                                >
+                                    {{ settings.repository }}
+                                </SelectItem>
                                 <SelectItem
                                     v-for="repository in repositories"
                                     :key="repository"

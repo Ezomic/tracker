@@ -21,6 +21,31 @@ enum DocsSyncError: string
     case FolderMissing = 'folder_missing';
     case Unexpected = 'unexpected';
 
+    /**
+     * Whether the cause is GitHub, the token or the server, which the scheduled
+     * run reports by failing. The rest a project admin fixes, and sees on the
+     * settings page.
+     */
+    public function isInfrastructure(): bool
+    {
+        return match ($this) {
+            self::TokenRejected,
+            self::Forbidden,
+            self::RateLimited,
+            self::Unreachable,
+            self::GitHubError,
+            self::UnexpectedResponse,
+            self::Unexpected => true,
+            self::RepositoryNotLinked,
+            self::RepositoryNotFound,
+            self::RepositoryMoved,
+            self::RepositoryEmpty,
+            self::TreeTruncated,
+            self::TooMuch,
+            self::FolderMissing => false,
+        };
+    }
+
     public function description(): string
     {
         return match ($this) {

@@ -633,6 +633,7 @@
         "notConfigured": "Op deze server is geen GitHub-token ingesteld, dus er kan niets worden gesynchroniseerd. Een beheerder moet GITHUB_DOCS_TOKEN instellen.",
         "enabled": "Documenten uit GitHub synchroniseren",
         "noRepository": "Koppel eerst een GitHub-repository aan dit project.",
+        "unlinked": "{repository} is niet meer aan dit project gekoppeld en kan dus niet worden gesynchroniseerd. Koppel de repository opnieuw, kies een andere of zet synchronisatie uit.",
         "repository": "Repository",
         "folder": "Map",
         "folderHint": "Alleen .md- en .markdown-bestanden in deze map en de submappen.",

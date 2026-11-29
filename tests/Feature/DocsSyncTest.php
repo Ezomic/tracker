@@ -773,15 +773,50 @@ describe('docs:sync command', function () {
         expect(Note::query()->pluck('project_id')->all())->toBe([$on->id]);
     });
 
-    it('fails when any project fails, after trying them all', function () {
-        $github = github();
-        $broken = syncedProject('acme/missing');
-        $fine = syncedProject();
+    it('fails on an infrastructure error, after trying every project', function (int $status) {
+        $broken = new FakeGitHub('acme/broken');
+        $broken->fail('', $status);
+        $fine = new FakeGitHub;
+        $fine->commit(['docs/a.md' => 'a']);
+        FakeGitHub::serve([$broken, $fine]);
+        $first = syncedProject('acme/broken');
+        $second = syncedProject();
 
         $this->artisan('docs:sync')
-            ->expectsOutputToContain("{$broken->key}: failed")
-            ->expectsOutputToContain("{$fine->key}: 1 imported")
+            ->expectsOutputToContain("{$first->key}: failed")
+            ->expectsOutputToContain("{$second->key}: 1 imported")
             ->assertFailed();
+    })->with(['token rejected' => 401, 'forbidden' => 403, 'rate limited' => 429, 'server error' => 500]);
+
+    it('succeeds but says so when a project admin has to fix the setup', function (Closure $break) {
+        github();
+        $project = $break();
+
+        $this->artisan('docs:sync')
+            ->expectsOutputToContain("{$project->key}: failed")
+            ->assertSuccessful();
+
+        expect($project->docsSync()->sole()->status)->toBe(DocsSyncStatus::Failed);
+    })->with([
+        'unlinked repository' => [fn () => tap(syncedProject(), fn (Project $project) => $project->update(['github_repos' => null]))],
+        'missing repository' => [fn () => syncedProject('acme/missing')],
+    ]);
+
+    it('only counts errors outside a project admin\'s reach as failures of the command', function () {
+        $infrastructure = array_values(array_filter(
+            DocsSyncError::cases(),
+            fn (DocsSyncError $error): bool => $error->isInfrastructure(),
+        ));
+
+        expect($infrastructure)->toBe([
+            DocsSyncError::TokenRejected,
+            DocsSyncError::Forbidden,
+            DocsSyncError::RateLimited,
+            DocsSyncError::Unreachable,
+            DocsSyncError::GitHubError,
+            DocsSyncError::UnexpectedResponse,
+            DocsSyncError::Unexpected,
+        ]);
     });
 
     it('succeeds but names skipped files', function () {
@@ -835,6 +870,57 @@ describe('queued run', function () {
         expect($sync->status)->toBe(DocsSyncStatus::Failed)
             ->and($sync->error)->toBe(DocsSyncError::Unexpected)
             ->and($sync->requested_at)->toBeNull();
+    });
+
+    it('does not record a job that died over a newer success', function () {
+        github();
+        $project = syncedProject();
+        $job = unserialize(serialize(new SyncProjectDocsJob($project)));
+        runSync($project);
+
+        $job->failed();
+
+        $sync = $project->docsSync()->sole();
+
+        expect($sync->status)->toBe(DocsSyncStatus::Succeeded)
+            ->and($sync->error)->toBeNull()
+            ->and($sync->imported_count)->toBe(1);
+    });
+
+    it('records a job that died on top of an earlier success', function () {
+        github();
+        $project = syncedProject();
+        runSync($project);
+
+        unserialize(serialize(new SyncProjectDocsJob($project)))->failed();
+
+        expect($project->docsSync()->sole()->status)->toBe(DocsSyncStatus::Failed);
+    });
+
+    it('does not record a slow failing run over a newer success', function () {
+        $project = syncedProject();
+        $newer = ['head_sha' => str_repeat('c', 40), 'status' => DocsSyncStatus::Succeeded];
+        Http::fake(function () use ($project, $newer) {
+            DocsSync::query()->where('project_id', $project->id)->update($newer);
+
+            return Http::response(['message' => 'nope'], 500);
+        });
+
+        expect(runSync($project))->toBeNull()
+            ->and($project->docsSync()->sole()->status)->toBe(DocsSyncStatus::Succeeded);
+    });
+
+    it('is not handed to a second worker while it may still be running, whatever the server env says', function () {
+        $_ENV['DB_QUEUE_RETRY_AFTER'] = $_SERVER['DB_QUEUE_RETRY_AFTER'] = '90';
+
+        try {
+            $queue = require config_path('queue.php');
+        } finally {
+            unset($_ENV['DB_QUEUE_RETRY_AFTER'], $_SERVER['DB_QUEUE_RETRY_AFTER']);
+        }
+
+        expect($queue['connections']['database']['retry_after'])
+            ->toBeGreaterThan((new SyncProjectDocsJob(syncedProject()))->timeout);
     });
 
     it('is attempted once and is unique per project', function () {

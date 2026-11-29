@@ -40,7 +40,10 @@ return [
             'connection' => env('DB_QUEUE_CONNECTION'),
             'table' => env('DB_QUEUE_TABLE', 'jobs'),
             'queue' => env('DB_QUEUE', 'default'),
-            'retry_after' => (int) env('DB_QUEUE_RETRY_AFTER', 90),
+            // Not read from the env on purpose: it has to stay above the longest
+            // job timeout (SyncProjectDocsJob, 300), or a second worker takes
+            // over a run that is still going.
+            'retry_after' => 360,
             'after_commit' => false,
         ],
 

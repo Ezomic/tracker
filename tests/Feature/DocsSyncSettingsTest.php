@@ -280,6 +280,15 @@ describe('saving settings', function () {
             ->and($elsewhere->fresh()->trashed())->toBeFalse();
     });
 
+    it('shows the stored repository, not another one, once it is unlinked', function (?array $linked) {
+        [$project, $user] = docsActor();
+        DocsSync::factory()->for($project)->create(['repository' => 'acme/handbook']);
+        $project->update(['github_repos' => $linked]);
+
+        $this->actingAs($user)->get("/projects/{$project->key}/docs-sync")
+            ->assertInertia(fn ($page) => $page->where('settings.repository', 'acme/handbook'));
+    })->with(['another is linked' => [['acme/other']], 'none is linked' => [null]]);
+
     it('can be switched off after the repository was unlinked', function () {
         [$project, $user] = docsActor();
         DocsSync::factory()->for($project)->create();

@@ -633,6 +633,7 @@
         "notConfigured": "No GitHub token is set on this server, so nothing can be synced. An administrator has to set GITHUB_DOCS_TOKEN.",
         "enabled": "Sync documents from GitHub",
         "noRepository": "Link a GitHub repository to this project first.",
+        "unlinked": "{repository} is no longer linked to this project, so it cannot be synced. Link it again, choose another repository, or switch sync off.",
         "repository": "Repository",
         "folder": "Folder",
         "folderHint": "Only .md and .markdown files in this folder and its subfolders.",

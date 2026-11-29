@@ -26,7 +26,13 @@ class SyncProjectDocsJob implements ShouldBeUnique, ShouldQueue
 
     public int $uniqueFor = SyncProjectDocsAction::LOCK_SECONDS;
 
-    public function __construct(public readonly Project $project) {}
+    /** The commit the notes were at when the run was asked for. */
+    public readonly ?string $startingHead;
+
+    public function __construct(public readonly Project $project)
+    {
+        $this->startingHead = $project->docsSync()->first()?->head_sha;
+    }
 
     public function uniqueId(): string
     {
@@ -43,6 +49,7 @@ class SyncProjectDocsJob implements ShouldBeUnique, ShouldQueue
         $sync = $this->project->docsSync()->first();
 
         if ($sync !== null) {
+            $sync->head_sha = $this->startingHead;
             app(RecordDocsSyncFailureAction::class)->handle($sync, DocsSyncError::Unexpected);
         }
     }

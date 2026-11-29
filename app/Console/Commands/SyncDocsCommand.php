@@ -37,7 +37,7 @@ class SyncDocsCommand extends Command
         foreach ($projects as $project) {
             $sync = $action->handle($project);
             $this->line("{$project->key}: {$this->summary($sync)}");
-            $failed = $failed || $sync?->status === DocsSyncStatus::Failed;
+            $failed = $failed || $sync?->error?->isInfrastructure() === true;
         }
 
         return $failed ? self::FAILURE : self::SUCCESS;

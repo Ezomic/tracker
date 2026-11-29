@@ -31,9 +31,7 @@ class ProjectDocsSyncController extends Controller
             'repositories' => $repositories,
             'settings' => [
                 'enabled' => $sync->enabled ?? false,
-                'repository' => $sync !== null && in_array($sync->repository, $repositories, true)
-                    ? $sync->repository
-                    : ($repositories[0] ?? ''),
+                'repository' => $sync->repository ?? $repositories[0] ?? '',
                 'folder' => $sync->folder ?? DocsSync::DEFAULT_FOLDER,
             ],
             'pending' => $sync?->isPending() ?? false,

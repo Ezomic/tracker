@@ -13,7 +13,8 @@ class RecordDocsSyncFailureAction
     /**
      * The stored commit, the skipped files and the time of the last success
      * stay, so the next run picks up where the last good one ended. Null when
-     * sync was switched off or pointed elsewhere while the run was going.
+     * sync was switched off or pointed elsewhere while the run was going, or
+     * another run has since moved the notes to a different commit.
      */
     public function handle(DocsSync $started, DocsSyncError $error): ?DocsSync
     {
@@ -22,7 +23,8 @@ class RecordDocsSyncFailureAction
         if ($sync === null
             || ! $sync->enabled
             || $sync->repository !== $started->repository
-            || $sync->folder !== $started->folder) {
+            || $sync->folder !== $started->folder
+            || $sync->head_sha !== $started->head_sha) {
             return null;
         }
 
