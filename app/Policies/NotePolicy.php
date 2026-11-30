@@ -24,11 +24,15 @@ class NotePolicy
 
     public function update(User $user, Note $note): bool
     {
-        return $this->atLeast($user, $note->project, ProjectLevel::Write);
+        return ! $note->isSynced() && $this->atLeast($user, $note->project, ProjectLevel::Write);
     }
 
     public function delete(User $user, Note $note): bool
     {
+        if ($note->isSynced()) {
+            return false;
+        }
+
         if ($this->atLeast($user, $note->project, ProjectLevel::Admin)) {
             return true;
         }

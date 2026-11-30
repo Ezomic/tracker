@@ -9,4 +9,10 @@ return [
      * falls back to this rather than meaning "never".
      */
     'stale_after_days' => (int) env('TRACKER_STALE_AFTER_DAYS', 30),
+
+    /*
+     * Where the output of a failed scheduled command is mailed. Blank means no
+     * mail is sent.
+     */
+    'admin_email' => env('ADMIN_EMAIL') ?: null,
 ];

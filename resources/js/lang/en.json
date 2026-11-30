@@ -621,7 +621,57 @@
         "hide": "Hide notes",
         "show": "Show notes",
         "panelDescription": "Notes, newest first.",
-        "deleteConfirm": "Delete the note \"{title}\"?"
+        "deleteConfirm": "Delete the note \"{title}\"?",
+        "fromGitHub": "From GitHub"
+    },
+    "docsSync": {
+        "title": "GitHub docs",
+        "headTitle": "{project} GitHub docs",
+        "description": "Show the markdown files of a repository folder as read-only notes in {project}. They are read from the default branch every night.",
+        "notConfigured": "No GitHub token is set on this server, so nothing can be synced. An administrator has to set GITHUB_DOCS_TOKEN.",
+        "notTrusted": "This server allows docs sync for one organisation only, and this project is not in it, so nothing can be synced. The server administrator sets it with GITHUB_DOCS_ORGANIZATION_ID.",
+        "enabled": "Sync documents from GitHub",
+        "noRepository": "Link a GitHub repository to this project first.",
+        "unlinked": "{repository} is no longer linked to this project, so it cannot be synced. Link it again, choose another repository, or switch sync off.",
+        "repository": "Repository",
+        "folder": "Folder",
+        "folderHint": "Only .md and .markdown files in this folder and its subfolders.",
+        "disableWarning": "Saving with sync off archives the notes that came from GitHub.",
+        "lastSync": "Last sync",
+        "syncNow": "Sync now",
+        "syncing": "Syncing",
+        "never": "Not synced yet.",
+        "counts": "{imported} imported, {updated} updated, {archived} archived.",
+        "lastSuccess": "Last successful sync: {when}",
+        "noSuccess": "No sync has succeeded yet.",
+        "status": {
+            "succeeded": "Succeeded",
+            "partial": "Incomplete",
+            "failed": "Failed"
+        },
+        "skippedTitle": "Files left out",
+        "skipped": {
+            "too_large": "longer than 200,000 characters",
+            "not_utf8": "not UTF-8 text",
+            "binary": "not a text file"
+        },
+        "errors": {
+            "token_rejected": "GitHub rejected the token.",
+            "organization_not_trusted": "The organisation of this project may not use docs sync. Its synced notes were archived.",
+            "repository_not_linked": "The repository is no longer linked to the project.",
+            "repository_not_found": "The repository does not exist, or the token cannot read it.",
+            "repository_moved": "The repository was renamed or moved. Update the project link.",
+            "repository_empty": "The repository has no commits.",
+            "forbidden": "The token is not allowed to read this repository.",
+            "rate_limited": "GitHub rate limit reached. The next run will try again.",
+            "unreachable": "GitHub could not be reached.",
+            "github_error": "GitHub returned an error.",
+            "unexpected_response": "GitHub sent an answer that could not be read.",
+            "tree_truncated": "The folder is too large for GitHub to list.",
+            "too_much": "There are more than 500 markdown files or 20 MB to read at once.",
+            "folder_missing": "The folder does not exist on the default branch.",
+            "unexpected": "The sync stopped on an unexpected error."
+        }
     },
     "markdown": {
         "write": "Write",

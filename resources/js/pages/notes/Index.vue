@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { Head, Link, router, useForm } from '@inertiajs/vue3';
-import { Plus, Search } from '@lucide/vue';
+import { Plus, RefreshCw, Search } from '@lucide/vue';
 import { refDebounced } from '@vueuse/core';
 import { ref, watch } from 'vue';
 import InputError from '@/components/InputError.vue';
@@ -12,6 +12,7 @@ import {
     board as projectBoard,
     index as projectsIndex,
 } from '@/routes/projects';
+import { show as docsSync } from '@/routes/projects/docs-sync';
 import { index, show, store } from '@/routes/projects/notes';
 import type { NoteProject, NoteSummary } from '@/types';
 
@@ -19,7 +20,7 @@ const props = defineProps<{
     project: NoteProject;
     notes: NoteSummary[];
     filters: { search: string };
-    can: { create: boolean };
+    can: { create: boolean; syncDocs: boolean };
 }>();
 
 defineOptions({
@@ -89,6 +90,17 @@ function when(iso: string): string {
                     />
                 </div>
                 <Button
+                    v-if="can.syncDocs"
+                    variant="outline"
+                    size="sm"
+                    as-child
+                >
+                    <Link :href="docsSync(project.key)">
+                        <RefreshCw />
+                        {{ $t('docsSync.title') }}
+                    </Link>
+                </Button>
+                <Button
                     v-if="can.create"
                     size="sm"
                     @click="creating = !creating"
@@ -146,8 +158,12 @@ function when(iso: string): string {
                 >
                     <span class="font-medium">{{ note.title }}</span>
                     <span class="text-xs text-muted-foreground">
-                        {{ note.author ?? $t('notes.unknownAuthor') }} ·
-                        {{ when(note.updatedAt) }}
+                        {{
+                            note.synced
+                                ? $t('notes.fromGitHub')
+                                : (note.author ?? $t('notes.unknownAuthor'))
+                        }}
+                        · {{ when(note.updatedAt) }}
                     </span>
                 </Link>
             </li>
