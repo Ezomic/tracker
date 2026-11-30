@@ -1,10 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import type { Issue } from '@/types';
+import type { BoardIssue } from '@/types';
 import type { EpicLane } from './epics';
 import {
     canDropOnEpic,
     EPIC_PALETTE,
     epicColor,
+    epicOnBoard,
     epicProgress,
     groupEpicsByProject,
     isEpic,
@@ -12,12 +13,11 @@ import {
     panelEpics,
     parentAfterDrop,
     summarizeEpics,
-    undoParentChange,
 } from './epics';
 
 let sequence = 0;
 
-function issue(overrides: Partial<Issue> = {}): Issue {
+function issue(overrides: Partial<BoardIssue> = {}): BoardIssue {
     sequence += 1;
 
     return {
@@ -31,14 +31,21 @@ function issue(overrides: Partial<Issue> = {}): Issue {
         childrenCount: 0,
         parent: null,
         ...overrides,
-    } as Issue;
+    } as BoardIssue;
 }
 
-function epic(overrides: Partial<Issue> = {}): Issue {
+function epic(overrides: Partial<BoardIssue> = {}): BoardIssue {
     return issue({ childrenCount: 1, ...overrides });
 }
 
-function childOf(parent: Issue, overrides: Partial<Issue> = {}): Issue {
+function offBoardChild(overrides: Partial<BoardIssue> = {}): BoardIssue {
+    return issue({ parent: { offBoard: true }, ...overrides });
+}
+
+function childOf(
+    parent: BoardIssue,
+    overrides: Partial<BoardIssue> = {},
+): BoardIssue {
     return issue({
         parent: {
             id: parent.id,
@@ -56,7 +63,7 @@ const legacyLanes: EpicLane[] = (
     label: status,
     color: null,
     colorClass: `dot-${status}`,
-    match: (candidate: Issue) => candidate.status === status,
+    match: (candidate: BoardIssue) => candidate.status === status,
 }));
 
 const stateLanes: EpicLane[] = [
@@ -67,7 +74,7 @@ const stateLanes: EpicLane[] = [
     label: `State ${state.id}`,
     color: state.color,
     colorClass: '',
-    match: (candidate: Issue) => candidate.workflowStateId === state.id,
+    match: (candidate: BoardIssue) => candidate.workflowStateId === state.id,
 }));
 
 describe('epicColor', () => {
@@ -245,6 +252,10 @@ describe('summarizeEpics', () => {
         expect(summary.archived).toBe(true);
     });
 
+    it('builds no epic from a card whose epic is off the board', () => {
+        expect(summarizeEpics([offBoardChild()], legacyLanes)).toEqual([]);
+    });
+
     it('ignores ordinary issues', () => {
         expect(summarizeEpics([issue(), issue()], legacyLanes)).toEqual([]);
     });
@@ -320,6 +331,11 @@ describe('matchesEpicFocus', () => {
         expect(matchesEpicFocus(child, 'none')).toBe(false);
         expect(matchesEpicFocus(parent, 'none')).toBe(false);
     });
+
+    it('treats a card whose epic is off the board as having no epic', () => {
+        expect(matchesEpicFocus(offBoardChild(), 'none')).toBe(true);
+        expect(matchesEpicFocus(offBoardChild(), parent.id)).toBe(false);
+    });
 });
 
 describe('groupEpicsByProject', () => {
@@ -360,7 +376,8 @@ describe('groupEpicsByProject', () => {
 });
 
 describe('canDropOnEpic', () => {
-    const summary = (parent: Issue) => summarizeEpics([parent], legacyLanes)[0];
+    const summary = (parent: BoardIssue) =>
+        summarizeEpics([parent], legacyLanes)[0];
 
     it('accepts an epic in the same project', () => {
         expect(canDropOnEpic(issue(), summary(epic()))).toBe(true);
@@ -392,7 +409,7 @@ describe('canDropOnEpic', () => {
     });
 
     it('refuses every row for a card whose epic is off the board', () => {
-        const card = issue({ parentOffBoard: true });
+        const card = offBoardChild();
 
         expect(canDropOnEpic(card, summary(epic()))).toBe(false);
         expect(canDropOnEpic(card, 'none')).toBe(false);
@@ -405,19 +422,41 @@ describe('canDropOnEpic', () => {
 });
 
 describe('parentAfterDrop', () => {
-    it('links the card to the epic it was dropped on', () => {
+    it('links the card to the epic it was dropped on, undoing to no epic', () => {
         const parent = epic();
         const [target] = summarizeEpics([parent], legacyLanes);
 
         expect(parentAfterDrop(issue(), target)).toEqual({
-            parent: parent.identifier,
+            change: { parent: parent.identifier },
+            undo: { parent: null },
+        });
+    });
+
+    it('moves the card between epics, undoing to the old one', () => {
+        const before = epic();
+        const after = epic();
+        const [target] = summarizeEpics([after], legacyLanes);
+
+        expect(parentAfterDrop(childOf(before), target)).toEqual({
+            change: { parent: after.identifier },
+            undo: { parent: before.identifier },
         });
     });
 
     it('detaches the card when dropped on the no-epic row', () => {
-        const card = childOf(epic());
+        const parent = epic();
 
-        expect(parentAfterDrop(card, 'none')).toEqual({ parent: null });
+        expect(parentAfterDrop(childOf(parent), 'none')).toEqual({
+            change: { parent: null },
+            undo: { parent: parent.identifier },
+        });
+    });
+
+    it('never plans a drop for a card whose epic is off the board', () => {
+        const [target] = summarizeEpics([epic()], legacyLanes);
+
+        expect(parentAfterDrop(offBoardChild(), target)).toBeNull();
+        expect(parentAfterDrop(offBoardChild(), 'none')).toBeNull();
     });
 
     it('is a no-op on the epic the card already belongs to', () => {
@@ -439,16 +478,19 @@ describe('parentAfterDrop', () => {
     });
 });
 
-describe('undoParentChange', () => {
-    it('restores the epic the card had before the drop', () => {
+describe('epicOnBoard', () => {
+    it('is the epic for a card whose epic is on the board', () => {
         const parent = epic();
 
-        expect(undoParentChange(childOf(parent))).toEqual({
-            parent: parent.identifier,
+        expect(epicOnBoard(childOf(parent))).toEqual({
+            id: parent.id,
+            identifier: parent.identifier,
+            title: parent.title,
         });
     });
 
-    it('restores no epic for a card that was loose', () => {
-        expect(undoParentChange(issue())).toEqual({ parent: null });
+    it('is null for a loose card and for one whose epic is off the board', () => {
+        expect(epicOnBoard(issue())).toBeNull();
+        expect(epicOnBoard(offBoardChild())).toBeNull();
     });
 });

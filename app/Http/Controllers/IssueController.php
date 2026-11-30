@@ -310,12 +310,11 @@ class IssueController extends Controller
                 ->orderBy('board_position')
                 ->latest()
                 ->get()
-                // A parent filtered off the board reads as no parent, so the
-                // card must not offer drops that Undo would get wrong.
-                ->map(fn (Issue $issue): array => [
-                    ...$this->serialize($issue),
-                    'parentOffBoard' => $issue->parent_id !== null && $issue->parent === null,
-                ]),
+                // A parent filtered off the board is marked without naming it,
+                // so the card can refuse drops that Undo would get wrong.
+                ->map(fn (Issue $issue): array => $issue->parent_id !== null && $issue->parent === null
+                    ? [...$this->serialize($issue), 'parent' => ['offBoard' => true]]
+                    : $this->serialize($issue)),
             'project' => $project === null ? null : [
                 'key' => $project->key,
                 'name' => $project->name,
