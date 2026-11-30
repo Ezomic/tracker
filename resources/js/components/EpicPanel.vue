@@ -12,7 +12,7 @@ import type {
 } from '@/lib/epics';
 import { canDropOnEpic, groupEpicsByProject } from '@/lib/epics';
 import { show } from '@/routes/issues';
-import type { Issue } from '@/types';
+import type { BoardIssue } from '@/types';
 
 const props = withDefaults(
     defineProps<{
@@ -20,7 +20,7 @@ const props = withDefaults(
         grouped: boolean;
         focus: EpicFocus;
         /** The card being dragged; only the desktop panel takes drops. */
-        dragging?: Issue | null;
+        dragging?: BoardIssue | null;
     }>(),
     { dragging: null },
 );
@@ -137,6 +137,7 @@ function segmentTitle(segment: EpicSegment): string {
                 <div
                     v-for="epic in group.epics"
                     :key="epic.id"
+                    data-test="epic-row"
                     class="relative rounded-lg transition-colors"
                     :class="[
                         focus === epic.id ? 'bg-accent' : 'hover:bg-accent/50',

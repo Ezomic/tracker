@@ -32,12 +32,13 @@ import { getInitials } from '@/composables/useInitials';
 import type { EpicDropTarget, EpicFocus, ParentChange } from '@/lib/epics';
 import {
     epicColor,
+    epicOnBoard,
     isEpic,
+    isOnBoard,
     matchesEpicFocus,
     panelEpics,
     parentAfterDrop,
     summarizeEpics,
-    undoParentChange,
 } from '@/lib/epics';
 import {
     board,
@@ -48,6 +49,7 @@ import {
     updateStatus,
 } from '@/routes/issues';
 import type {
+    BoardIssue,
     BoardNote,
     Issue,
     ProjectLinks as ProjectLinksType,
@@ -61,7 +63,7 @@ interface WorkflowStateColumn {
 }
 
 const props = defineProps<{
-    issues: Issue[];
+    issues: BoardIssue[];
     project?: { key: string; name: string; links: ProjectLinksType } | null;
     workflowStates: WorkflowStateColumn[];
     showArchived: boolean;
@@ -94,8 +96,8 @@ interface BoardColumn {
     label: string;
     color: string | null;
     colorClass: string;
-    match: (issue: Issue) => boolean;
-    drop: (issue: Issue, after?: string | null) => void;
+    match: (issue: BoardIssue) => boolean;
+    drop: (issue: BoardIssue, after?: string | null) => void;
 }
 
 const RELOAD = { preserveScroll: true, preserveState: true, only: ['issues'] };
@@ -116,8 +118,8 @@ const columns = computed<BoardColumn[]>(() => {
             label: state.name,
             color: state.color,
             colorClass: '',
-            match: (issue: Issue) => issue.workflowStateId === state.id,
-            drop: (issue: Issue, after: string | null = null) =>
+            match: (issue: BoardIssue) => issue.workflowStateId === state.id,
+            drop: (issue: BoardIssue, after: string | null = null) =>
                 router.patch(
                     updateState.url({ issue: issue.identifier }),
                     { workflow_state_id: state.id, after },
@@ -131,8 +133,8 @@ const columns = computed<BoardColumn[]>(() => {
         label: t(`status.${column.status}`),
         color: null,
         colorClass: column.dot,
-        match: (issue: Issue) => issue.status === column.status,
-        drop: (issue: Issue, after: string | null = null) =>
+        match: (issue: BoardIssue) => issue.status === column.status,
+        drop: (issue: BoardIssue, after: string | null = null) =>
             router.patch(
                 updateStatus.url({ issue: issue.identifier }),
                 { status: column.status, after },
@@ -178,7 +180,7 @@ function toggleEpicFocus(focus: number | 'none') {
     epicSheetOpen.value = false;
 }
 
-function hoverClass(issue: Issue): string {
+function hoverClass(issue: BoardIssue): string {
     if (epicHover.value === null) {
         return '';
     }
@@ -190,14 +192,16 @@ function hoverClass(issue: Issue): string {
     return epicHover.value === 'none' ? '' : 'outline-2 outline-offset-1';
 }
 
-function hoverStyle(issue: Issue): Record<string, string> {
-    return typeof epicHover.value === 'number' && issue.parent
-        ? { outlineColor: epicColor(issue.parent.id) }
+function hoverStyle(issue: BoardIssue): Record<string, string> {
+    const parent = epicOnBoard(issue);
+
+    return typeof epicHover.value === 'number' && parent
+        ? { outlineColor: epicColor(parent.id) }
         : {};
 }
 
 const issuesByColumn = computed(() => {
-    const grouped = new Map<string, Issue[]>();
+    const grouped = new Map<string, BoardIssue[]>();
 
     for (const column of columns.value) {
         grouped.set(column.key, cards.value.filter(column.match));
@@ -207,14 +211,14 @@ const issuesByColumn = computed(() => {
 });
 
 // Cards with nothing to show would otherwise render an empty footer row.
-function hasMeta(issue: Issue): boolean {
+function hasMeta(issue: BoardIssue): boolean {
     return issue.assignee !== null || issue.archivedAt !== null;
 }
 
 const draggingId = ref<string | null>(null);
 const dragOverKey = ref<string | null>(null);
 
-function onDragStart(event: DragEvent, issue: Issue) {
+function onDragStart(event: DragEvent, issue: BoardIssue) {
     draggingId.value = issue.identifier;
     event.dataTransfer?.setData('text/plain', issue.identifier);
 }
@@ -230,7 +234,7 @@ const draggingIssue = computed(
 );
 
 function sendParent(
-    card: Issue,
+    card: BoardIssue,
     change: ParentChange,
     onSuccess: () => void = () => {},
 ) {
@@ -245,9 +249,9 @@ function onEpicDrop(target: EpicDropTarget) {
     const card = draggingIssue.value;
     onDragEnd();
 
-    const change = card ? parentAfterDrop(card, target) : null;
+    const move = card ? parentAfterDrop(card, target) : null;
 
-    if (!card || !change) {
+    if (!card || !move) {
         return;
     }
 
@@ -255,18 +259,18 @@ function onEpicDrop(target: EpicDropTarget) {
         target === 'none'
             ? t('board.removedFromEpic', {
                   issue: card.identifier,
-                  epic: card.parent?.title,
+                  epic: epicOnBoard(card)?.title,
               })
             : t('board.addedToEpic', {
                   issue: card.identifier,
                   epic: target.title,
               });
 
-    sendParent(card, change, () =>
+    sendParent(card, move.change, () =>
         toast(message, {
             action: {
                 label: t('board.undo'),
-                onClick: () => sendParent(card, undoParentChange(card)),
+                onClick: () => sendParent(card, move.undo),
             },
         }),
     );
@@ -276,7 +280,7 @@ function onEpicDrop(target: EpicDropTarget) {
 // it will rather than always at the top of the column.
 const dropAfter = ref<string | null>(null);
 
-function onCardDragOver(event: DragEvent, issue: Issue) {
+function onCardDragOver(event: DragEvent, issue: BoardIssue) {
     if (draggingId.value === null || draggingId.value === issue.identifier) {
         return;
     }
@@ -291,7 +295,7 @@ function onCardDragOver(event: DragEvent, issue: Issue) {
     dropAfter.value = below ? issue.identifier : previousIn(issue);
 }
 
-function previousIn(issue: Issue): string | null {
+function previousIn(issue: BoardIssue): string | null {
     const column = columns.value.find((c) => c.match(issue));
     const cards = column ? (issuesByColumn.value.get(column.key) ?? []) : [];
     const index = cards.findIndex((c) => c.identifier === issue.identifier);
@@ -403,7 +407,7 @@ function onDrop(event: DragEvent, column: BoardColumn) {
                 <div
                     v-for="column in columns"
                     :key="column.key"
-                    class="flex min-h-0 w-72 shrink-0 flex-col overflow-hidden rounded-xl border transition-colors"
+                    class="flex min-h-0 w-72 shrink-0 flex-col overflow-hidden rounded-xl border transition-colors lg:min-w-40 lg:shrink"
                     :class="
                         dragOverKey === column.key
                             ? 'border-primary/50 ring-2 ring-primary/30'
@@ -499,7 +503,7 @@ function onDrop(event: DragEvent, column: BoardColumn) {
                             </div>
 
                             <span
-                                v-if="issue.parent"
+                                v-if="isOnBoard(issue.parent)"
                                 class="inline-flex max-w-full items-center gap-1.5 self-start rounded-full border px-2 py-0.5 text-[11px] font-medium text-foreground/80"
                                 :style="{
                                     backgroundColor: `${epicColor(issue.parent.id)}1f`,

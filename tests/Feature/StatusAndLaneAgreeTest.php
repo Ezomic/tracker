@@ -29,13 +29,14 @@ function laneProject(): array
         $lane[0] => WorkflowState::factory()->for($type)->create(['name' => $lane[0], 'category' => $lane[1], 'position' => $lane[2], 'is_default' => $lane[0] === 'Backlog']),
     ]);
 
-    return [projectInOrganization($org, $user, ['key' => 'LAN', 'project_type_id' => $type->id]), $lanes];
+    return [projectInOrganization($org, $user, ['key' => 'LAN', 'project_type_id' => $type->id, 'github_repos' => ['acme/x']]), $lanes];
 }
 
 function pullRequest(Issue $issue, string $action, bool $merged): void
 {
     $data = [
         'action' => $action,
+        'repository' => ['full_name' => 'acme/x'],
         'pull_request' => ['head' => ['ref' => $issue->branch_name], 'html_url' => 'https://github.com/acme/x/pull/1', 'merged' => $merged],
     ];
     $body = json_encode($data);

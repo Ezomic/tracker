@@ -98,13 +98,7 @@ export interface Issue {
     archiveReason: string | null;
     childrenCount: number;
     childrenDoneCount: number;
-    /** Board only: the card has an epic, but it is not on the board. */
-    parentOffBoard?: boolean;
-    parent: {
-        id: number;
-        identifier: string;
-        title: string;
-    } | null;
+    parent: IssueParent | null;
     children: {
         identifier: string;
         title: string;
@@ -113,6 +107,21 @@ export interface Issue {
     labels: IssueLabel[];
     comments: IssueComment[];
 }
+
+export interface IssueParent {
+    id: number;
+    identifier: string;
+    title: string;
+}
+
+/** The card has an epic, but it is filtered off the board. */
+export interface OffBoardParent {
+    offBoard: true;
+}
+
+export type BoardIssue = Omit<Issue, 'parent'> & {
+    parent: IssueParent | OffBoardParent | null;
+};
 
 export interface EpicOption {
     id: number;

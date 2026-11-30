@@ -7,6 +7,7 @@ namespace App\Services;
 use App\Enums\CodeVerification;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Str;
 
 /**
  * Issues and verifies short-lived, single-use numeric codes stored in the cache.
@@ -23,9 +24,19 @@ class OneTimeCodeService
     {
         $code = (string) random_int(100000, 999999);
 
-        Cache::put($key, ['hash' => Hash::make($code), 'attempts' => 0], now()->addMinutes(self::TTL_MINUTES));
+        $this->store($key, $code);
 
         return $code;
+    }
+
+    /**
+     * Make the key answer like one holding a code (incorrect, then expired)
+     * while no guess can match, so verifying does not reveal that nothing was
+     * sent. The stored secret is longer than any code a form accepts.
+     */
+    public function issueUnmatchable(string $key): void
+    {
+        $this->store($key, Str::random(40));
     }
 
     public function verify(string $key, string $code): CodeVerification
@@ -49,5 +60,10 @@ class OneTimeCodeService
         Cache::forget($key);
 
         return CodeVerification::Valid;
+    }
+
+    private function store(string $key, string $secret): void
+    {
+        Cache::put($key, ['hash' => Hash::make($secret), 'attempts' => 0], now()->addMinutes(self::TTL_MINUTES));
     }
 }

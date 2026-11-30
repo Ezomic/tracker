@@ -25,6 +25,10 @@ defineOptions({
     <Head title="Create your account" />
 
     <div class="space-y-6">
+        <p class="text-center text-sm text-muted-foreground">
+            {{ $t('auth.invitationNeeded') }}
+        </p>
+
         <Form v-bind="store.form()" v-slot="{ errors, processing }">
             <div class="grid gap-4">
                 <div class="grid gap-2">

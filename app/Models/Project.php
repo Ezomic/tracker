@@ -243,6 +243,20 @@ class Project extends Model
     }
 
     /**
+     * The linked repositories as lowercase `owner/repo`, whether they were
+     * entered that way or as a GitHub URL.
+     *
+     * @return list<string>
+     */
+    public function githubRepoSlugs(): array
+    {
+        return array_values(array_map(
+            fn (string $repo): string => strtolower($this->repoSlug($repo)),
+            array_filter($this->github_repos ?? [], fn (string $repo): bool => $repo !== ''),
+        ));
+    }
+
+    /**
      * @return list<array{name: string, url: string}>
      */
     private function repoLinks(): array

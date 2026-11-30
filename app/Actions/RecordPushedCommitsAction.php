@@ -5,8 +5,8 @@ declare(strict_types=1);
 namespace App\Actions;
 
 use App\Models\Commit;
-use App\Models\Issue;
 use App\Support\Cast;
+use App\Support\GithubIssueLookup;
 use Illuminate\Support\Carbon;
 
 class RecordPushedCommitsAction
@@ -26,13 +26,9 @@ class RecordPushedCommitsAction
         $identifier = $this->extractIdentifier($branch);
         $repository = data_get($payload, 'repository.full_name');
 
-        if ($identifier === null || ! is_string($repository)) {
-            return;
-        }
+        $issue = GithubIssueLookup::find($identifier, $repository);
 
-        $issue = Issue::query()->where('identifier', $identifier)->first();
-
-        if ($issue === null) {
+        if ($issue === null || ! is_string($repository)) {
             return;
         }
 

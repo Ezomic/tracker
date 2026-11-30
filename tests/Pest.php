@@ -2,6 +2,7 @@
 
 use App\Enums\OrganizationRole;
 use App\Enums\ProjectLevel;
+use App\Models\Invitation;
 use App\Models\Organization;
 use App\Models\Project;
 use App\Models\User;
@@ -12,6 +13,7 @@ use Illuminate\Http\Client\Factory as HttpFactory;
 use Illuminate\Http\Client\Request;
 use Illuminate\Http\Client\Response;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Str;
 use Tests\TestCase;
 
 /*
@@ -129,6 +131,23 @@ function organizationWith(OrganizationRole $role = OrganizationRole::Owner): arr
     $organization->members()->attach($user->id, ['role' => $role->value]);
 
     return [$organization, $user];
+}
+
+/**
+ * An open invitation for the address, as registration requires one.
+ *
+ * @param  array<string, mixed>  $attributes
+ */
+function openInvitation(string $email, array $attributes = []): Invitation
+{
+    return Invitation::create([
+        'organization_id' => Organization::factory()->create()->id,
+        'email' => $email,
+        'role' => OrganizationRole::Member,
+        'token' => Invitation::hashToken(Str::random(40)),
+        'expires_at' => now()->addDays(7),
+        ...$attributes,
+    ]);
 }
 
 /**
