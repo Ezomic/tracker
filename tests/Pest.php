@@ -129,6 +129,18 @@ function organizationWith(OrganizationRole $role = OrganizationRole::Owner): arr
 }
 
 /**
+ * Make the organization, a new one by default, the only one whose projects may
+ * read repositories with the shared docs token.
+ */
+function trustForDocsSync(?Organization $organization = null): Organization
+{
+    $organization ??= Organization::factory()->create();
+    config()->set('services.github.docs_organization_id', (string) $organization->id);
+
+    return $organization;
+}
+
+/**
  * An open invitation for the address, as registration requires one.
  *
  * @param  array<string, mixed>  $attributes

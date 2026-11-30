@@ -25,6 +25,7 @@ import type { DocsSyncRun, DocsSyncSettings } from '@/types';
 const props = defineProps<{
     project: { key: string; name: string };
     configured: boolean;
+    trusted: boolean;
     repositories: string[];
     settings: DocsSyncSettings;
     pending: boolean;
@@ -92,6 +93,12 @@ function when(iso: string): string {
         />
 
         <div class="max-w-2xl space-y-6">
+            <Alert v-if="!trusted">
+                <AlertDescription>
+                    {{ $t('docsSync.notTrusted') }}
+                </AlertDescription>
+            </Alert>
+
             <Alert v-if="!configured">
                 <AlertDescription>
                     {{ $t('docsSync.notConfigured') }}
@@ -100,7 +107,11 @@ function when(iso: string): string {
 
             <form class="space-y-4" @submit.prevent="save">
                 <div class="flex items-center gap-3">
-                    <Switch id="docs-sync-enabled" v-model="form.enabled" />
+                    <Switch
+                        id="docs-sync-enabled"
+                        v-model="form.enabled"
+                        :disabled="!trusted && !settings.enabled"
+                    />
                     <Label for="docs-sync-enabled">
                         {{ $t('docsSync.enabled') }}
                     </Label>
@@ -196,7 +207,12 @@ function when(iso: string): string {
                         type="button"
                         size="sm"
                         variant="outline"
-                        :disabled="!configured || pending || runForm.processing"
+                        :disabled="
+                            !trusted ||
+                            !configured ||
+                            pending ||
+                            runForm.processing
+                        "
                         @click="syncNow"
                     >
                         <RefreshCw :class="{ 'animate-spin': pending }" />

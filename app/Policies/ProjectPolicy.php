@@ -37,12 +37,17 @@ class ProjectPolicy
     }
 
     /**
-     * Pulls repository contents in with the shared token. Guests stay out
-     * whatever they are granted, as they do for writing notes.
+     * Pulls repository contents in with the shared token. Only members of the
+     * project's organization qualify: guests and people who left stay out
+     * whatever they are granted. Whether the organization may use the token at
+     * all is TrustedOrganization's question.
      */
     public function manageDocsSync(User $user, Project $project): bool
     {
-        return $project->organization?->roleFor($user) !== OrganizationRole::Guest
+        $role = $project->organization?->roleFor($user);
+
+        return $role !== null
+            && $role !== OrganizationRole::Guest
             && $this->atLeast($user, $project, ProjectLevel::Admin);
     }
 

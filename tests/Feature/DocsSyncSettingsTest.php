@@ -17,15 +17,16 @@ use Tests\Fakes\FakeGitHub;
 
 beforeEach(function () {
     config()->set('services.github.docs_token', 'secret-token-value');
+    trustForDocsSync();
 });
 
 /**
  * @return array{0: Project, 1: User}
  */
-function docsActor(OrganizationRole $role = OrganizationRole::Member, ?ProjectLevel $grant = ProjectLevel::Admin): array
+function docsActor(OrganizationRole $role = OrganizationRole::Member, ?ProjectLevel $grant = ProjectLevel::Admin, ?Organization $organization = null): array
 {
     $project = Project::factory()->create([
-        'organization_id' => Organization::factory()->create()->id,
+        'organization_id' => $organization->id ?? (int) config('services.github.docs_organization_id'),
         'github_repos' => ['acme/handbook', 'https://github.com/acme/other.git', 'https://gitlab.com/acme/elsewhere'],
     ]);
     $user = User::factory()->create();
@@ -79,7 +80,7 @@ describe('who may configure and trigger', function () {
 
     it('forbids the admin of another organization', function () {
         [$project] = docsActor();
-        [, $stranger] = docsActor(OrganizationRole::Owner);
+        [, $stranger] = docsActor(OrganizationRole::Owner, organization: Organization::factory()->create());
 
         $this->actingAs($stranger)->get("/projects/{$project->key}/docs-sync")->assertForbidden();
         $this->actingAs($stranger)->put("/projects/{$project->key}/docs-sync", docsSettings())->assertForbidden();
@@ -418,7 +419,7 @@ describe('synced notes are read-only', function () {
 
     it('hides synced notes from people who cannot see the project', function () {
         [$project] = docsActor();
-        [, $stranger] = docsActor(OrganizationRole::Owner);
+        [, $stranger] = docsActor(OrganizationRole::Owner, organization: Organization::factory()->create());
         $note = Note::factory()->for($project)->synced()->create();
 
         $this->actingAs($stranger)->get("/{$project->key}/notes/{$note->id}")->assertForbidden();

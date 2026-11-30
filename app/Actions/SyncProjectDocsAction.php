@@ -10,6 +10,7 @@ use App\Models\Project;
 use App\Services\GitHub\DocsSyncFailed;
 use App\Services\GitHub\GitHubDocsClient;
 use App\Support\GitHubRepository;
+use App\Support\TrustedOrganization;
 use Illuminate\Support\Facades\Cache;
 use Throwable;
 
@@ -23,6 +24,7 @@ class SyncProjectDocsAction
         private readonly FetchRepositoryDocsAction $fetch,
         private readonly ApplyRepositoryDocsAction $apply,
         private readonly RecordDocsSyncFailureAction $failure,
+        private readonly RevokeDocsSyncAction $revoke,
     ) {}
 
     public static function lockName(int $projectId): string
@@ -32,11 +34,12 @@ class SyncProjectDocsAction
 
     /**
      * Run one sync, scheduled or asked for. Null when nothing was recorded: no
-     * token, sync off, another run in progress, or settings changed meanwhile.
+     * token or trusted organization, sync off, another run in progress, or
+     * settings changed meanwhile.
      */
     public function handle(Project $project): ?DocsSync
     {
-        if (! $this->github->configured()) {
+        if (! $this->github->configured() || TrustedOrganization::id() === null) {
             return null;
         }
 
@@ -61,6 +64,10 @@ class SyncProjectDocsAction
 
         if ($current === null || $sync === null || ! $sync->enabled) {
             return null;
+        }
+
+        if (! TrustedOrganization::owns($current)) {
+            return $this->revoke->handle($sync);
         }
 
         try {

@@ -629,6 +629,7 @@
         "headTitle": "{project} GitHub docs",
         "description": "Show the markdown files of a repository folder as read-only notes in {project}. They are read from the default branch every night.",
         "notConfigured": "No GitHub token is set on this server, so nothing can be synced. An administrator has to set GITHUB_DOCS_TOKEN.",
+        "notTrusted": "This server allows docs sync for one organisation only, and this project is not in it, so nothing can be synced. The server administrator sets it with GITHUB_DOCS_ORGANIZATION_ID.",
         "enabled": "Sync documents from GitHub",
         "noRepository": "Link a GitHub repository to this project first.",
         "unlinked": "{repository} is no longer linked to this project, so it cannot be synced. Link it again, choose another repository, or switch sync off.",
@@ -656,6 +657,7 @@
         },
         "errors": {
             "token_rejected": "GitHub rejected the token.",
+            "organization_not_trusted": "The organisation of this project may not use docs sync. Its synced notes were archived.",
             "repository_not_linked": "The repository is no longer linked to the project.",
             "repository_not_found": "The repository does not exist, or the token cannot read it.",
             "repository_moved": "The repository was renamed or moved. Update the project link.",

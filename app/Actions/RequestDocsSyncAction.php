@@ -7,6 +7,7 @@ namespace App\Actions;
 use App\Jobs\SyncProjectDocsJob;
 use App\Models\Project;
 use App\Services\GitHub\GitHubDocsClient;
+use App\Support\TrustedOrganization;
 use Illuminate\Validation\ValidationException;
 
 class RequestDocsSyncAction
@@ -23,6 +24,7 @@ class RequestDocsSyncAction
         $sync = $project->docsSync()->first();
 
         $refusal = match (true) {
+            ! TrustedOrganization::owns($project) => __('Docs sync is not available to the organization of this project.'),
             ! $this->github->configured() => __('No GitHub token is set on this server.'),
             $sync === null || ! $sync->enabled => __('Switch docs sync on first.'),
             default => null,

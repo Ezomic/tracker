@@ -9,6 +9,7 @@ use App\Enums\DocsSyncStatus;
 use App\Models\DocsSync;
 use App\Models\Project;
 use App\Services\GitHub\GitHubDocsClient;
+use App\Support\TrustedOrganization;
 use Illuminate\Console\Attributes\Description;
 use Illuminate\Console\Attributes\Signature;
 use Illuminate\Console\Command;
@@ -26,8 +27,21 @@ class SyncDocsCommand extends Command
             return self::SUCCESS;
         }
 
+        $trusted = TrustedOrganization::id();
+
+        if ($trusted === null) {
+            $this->info('GITHUB_DOCS_ORGANIZATION_ID is not set to an organization id, so no documents are synced.');
+
+            return self::SUCCESS;
+        }
+
+        // Archived projects are left alone, unless they are outside the trusted
+        // organization and so have to lose their synced notes.
         $projects = Project::query()
-            ->notArchived()
+            ->where(fn (Builder $query) => $query
+                ->whereNull('archived_at')
+                ->orWhereNull('organization_id')
+                ->orWhere('organization_id', '!=', $trusted))
             ->whereHas('docsSync', fn (Builder $query) => $query->where('enabled', true))
             ->orderBy('key')
             ->get();

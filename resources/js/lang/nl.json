@@ -629,6 +629,7 @@
         "headTitle": "{project} GitHub-documenten",
         "description": "Toon de markdownbestanden uit een map van een repository als alleen-lezen notities in {project}. Ze worden elke nacht van de standaardbranch gelezen.",
         "notConfigured": "Op deze server is geen GitHub-token ingesteld, dus er kan niets worden gesynchroniseerd. Een beheerder moet GITHUB_DOCS_TOKEN instellen.",
+        "notTrusted": "Deze server staat documentsynchronisatie voor één organisatie toe en dit project hoort daar niet bij, dus er kan niets worden gesynchroniseerd. De serverbeheerder stelt die in met GITHUB_DOCS_ORGANIZATION_ID.",
         "enabled": "Documenten uit GitHub synchroniseren",
         "noRepository": "Koppel eerst een GitHub-repository aan dit project.",
         "unlinked": "{repository} is niet meer aan dit project gekoppeld en kan dus niet worden gesynchroniseerd. Koppel de repository opnieuw, kies een andere of zet synchronisatie uit.",
@@ -656,6 +657,7 @@
         },
         "errors": {
             "token_rejected": "GitHub heeft het token geweigerd.",
+            "organization_not_trusted": "De organisatie van dit project mag geen documenten synchroniseren. De gesynchroniseerde notities zijn gearchiveerd.",
             "repository_not_linked": "De repository is niet meer aan het project gekoppeld.",
             "repository_not_found": "De repository bestaat niet, of het token kan haar niet lezen.",
             "repository_moved": "De repository is hernoemd of verplaatst. Werk de koppeling van het project bij.",

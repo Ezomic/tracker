@@ -11,6 +11,7 @@ use App\Models\DocsSync;
 use App\Models\Note;
 use App\Services\GitHub\DocsFetch;
 use App\Support\GitHubRepository;
+use App\Support\TrustedOrganization;
 use Illuminate\Support\Facades\DB;
 
 class ApplyRepositoryDocsAction
@@ -58,7 +59,8 @@ class ApplyRepositoryDocsAction
             && $sync->repository === $started->repository
             && $sync->folder === $started->folder
             && $sync->head_sha === $started->head_sha
-            && GitHubRepository::isLinkedTo($sync->project, $sync->repository);
+            && GitHubRepository::isLinkedTo($sync->project, $sync->repository)
+            && TrustedOrganization::owns($sync->project);
     }
 
     /**

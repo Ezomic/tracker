@@ -12,6 +12,7 @@ use App\Models\DocsSync;
 use App\Models\Project;
 use App\Services\GitHub\GitHubDocsClient;
 use App\Support\GitHubRepository;
+use App\Support\TrustedOrganization;
 use Illuminate\Http\RedirectResponse;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -28,6 +29,7 @@ class ProjectDocsSyncController extends Controller
         return Inertia::render('projects/DocsSync', [
             'project' => ['key' => $project->key, 'name' => $project->name],
             'configured' => $github->configured(),
+            'trusted' => TrustedOrganization::owns($project),
             'repositories' => $repositories,
             'settings' => [
                 'enabled' => $sync->enabled ?? false,

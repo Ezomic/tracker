@@ -252,12 +252,33 @@ Revoking the account deletes its tokens with it.
 
 Beyond issues, the API also exposes CRUD for **projects** and their **members**, plus the organisation's **templates**, **categories** and **labels** (`/api/projects`, `/api/projects/{key}/members`, `/api/templates`, `/api/categories`, `/api/labels`, `/api/members`).
 
+## GitHub docs sync
+
+A project can show the markdown files of one repository folder (default `docs/`, default branch only) as read-only notes, refreshed every night and with a Sync now button. The button **GitHub docs** on a project's notes page opens its settings.
+
+Every sync reads with one server-wide token, so only **one organisation** may use it:
+
+1. Find the organisation's id: `php artisan tinker --execute="echo App\Models\Organization::query()->get(['id', 'name']);"`
+2. Set `GITHUB_DOCS_ORGANIZATION_ID` to that id. Check it: a wrong id trusts whichever organisation has it.
+3. Set `GITHUB_DOCS_TOKEN` to a fine-grained token, read-only on Contents, limited to the repositories you sync.
+4. Run `php artisan optimize` and restart the queue worker.
+5. Link the repository to a project of that organisation and switch sync on.
+
+Rules:
+
+- With either value unset nothing is synced. An id that is not a plain positive number counts as unset.
+- The project's organisation decides, not the user's. It is checked when settings are saved, on Sync now, again when the queued job runs, on the nightly run and before anything is written.
+- Inside that organisation, owners, admins and members with project admin can configure sync, so **each of them can read any repository the token covers**. Guests and people who are not members of the organisation cannot.
+- Any project can still link repositories (GitHub webhooks use those links); outside the trusted organisation a link never leads to a read.
+- A project found outside the trusted organisation has its synced notes archived on the next nightly run. Sync stays switched on, and returning restores them. While the id is unset, existing notes are left as they are.
+
 ## Artisan commands
 
 | Command                                 |                                                                                                 |
 | --------------------------------------- | ----------------------------------------------------------------------------------------------- |
 | `issues:archive-done`                   | Archive done issues past each project's duration (scheduled hourly)                             |
 | `backup:database`                       | Write a consistent `VACUUM INTO` copy of the SQLite database to `storage/app/private/backups`, pruning old ones (scheduled daily) |
+| `docs:sync`                             | Bring synced project notes up to date with their repository (scheduled daily at 03:00)          |
 | `issues:export {path}`                  | Export all issues to CSV                                                                        |
 | `issues:import {path}`                  | Import issues from CSV matching the export schema                                               |
 | `issues:reassign {path}`                | Re-key issues into other projects, renumbering. Irreversible                                    |

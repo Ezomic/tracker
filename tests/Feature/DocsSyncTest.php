@@ -20,6 +20,7 @@ use Tests\Fakes\FakeGitHub;
 
 beforeEach(function () {
     config()->set('services.github.docs_token', 'secret-token-value');
+    trustForDocsSync();
 });
 
 /**
@@ -27,7 +28,11 @@ beforeEach(function () {
  */
 function syncedProject(string $repository = 'acme/handbook', string $folder = 'docs/', array $attributes = []): Project
 {
-    $project = Project::factory()->create(['github_repos' => [$repository], ...$attributes]);
+    $project = Project::factory()->create([
+        'organization_id' => (int) config('services.github.docs_organization_id'),
+        'github_repos' => [$repository],
+        ...$attributes,
+    ]);
     DocsSync::factory()->for($project)->create(['repository' => $repository, 'folder' => $folder]);
 
     return $project;

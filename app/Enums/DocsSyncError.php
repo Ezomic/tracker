@@ -7,6 +7,7 @@ namespace App\Enums;
 enum DocsSyncError: string
 {
     case TokenRejected = 'token_rejected';
+    case OrganizationNotTrusted = 'organization_not_trusted';
     case RepositoryNotLinked = 'repository_not_linked';
     case RepositoryNotFound = 'repository_not_found';
     case RepositoryMoved = 'repository_moved';
@@ -36,6 +37,7 @@ enum DocsSyncError: string
             self::GitHubError,
             self::UnexpectedResponse,
             self::Unexpected => true,
+            self::OrganizationNotTrusted,
             self::RepositoryNotLinked,
             self::RepositoryNotFound,
             self::RepositoryMoved,
@@ -50,6 +52,7 @@ enum DocsSyncError: string
     {
         return match ($this) {
             self::TokenRejected => 'GitHub rejected the token.',
+            self::OrganizationNotTrusted => 'The organization of this project may not use docs sync. Its synced notes were archived.',
             self::RepositoryNotLinked => 'The repository is no longer linked to the project.',
             self::RepositoryNotFound => 'The repository does not exist, or the token cannot read it.',
             self::RepositoryMoved => 'The repository was renamed or moved. Update the project link.',
