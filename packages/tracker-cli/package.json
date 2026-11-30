@@ -1,0 +1,32 @@
+{
+    "name": "@tracker/cli",
+    "version": "0.1.0",
+    "private": true,
+    "license": "AGPL-3.0-only",
+    "description": "Command line client and stdio MCP server for the Tracker API.",
+    "type": "module",
+    "bin": {
+        "tracker": "dist/bin.js"
+    },
+    "files": [
+        "dist"
+    ],
+    "engines": {
+        "node": ">=22"
+    },
+    "scripts": {
+        "build": "tsc -p tsconfig.build.json",
+        "typecheck": "tsc --noEmit -p tsconfig.json",
+        "test": "vitest run --exclude \"tests/smoke/**\"",
+        "test:smoke": "vitest run tests/smoke"
+    },
+    "dependencies": {
+        "@modelcontextprotocol/sdk": "^1.32.2",
+        "zod": "^4.1.0"
+    },
+    "devDependencies": {
+        "@types/node": "^22.13.5",
+        "typescript": "^5.2.2",
+        "vitest": "^4.1.11"
+    }
+}
