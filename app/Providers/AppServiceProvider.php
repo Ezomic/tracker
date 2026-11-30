@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Providers;
 
 use App\Database\SQLiteConnection;
+use App\Jobs\SyncProjectDocsJob;
 use App\Models\User;
 use App\Support\Cast;
 use Carbon\CarbonImmutable;
@@ -12,6 +13,7 @@ use Closure;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Database\Connection;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Foundation\DevCommands;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\DB;
@@ -65,6 +67,16 @@ class AppServiceProvider extends ServiceProvider
     {
         $this->configureDefaults();
         $this->configureRateLimiting();
+        $this->configureDevCommands();
+    }
+
+    /**
+     * Replaces the framework's `composer dev` worker, which only listens to the
+     * default queue. Production runs a separate worker for the docs queue.
+     */
+    protected function configureDevCommands(): void
+    {
+        DevCommands::artisan('queue:listen --queue=default,'.SyncProjectDocsJob::QUEUE.' --tries=1 --timeout=0', 'queue');
     }
 
     /**

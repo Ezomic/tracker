@@ -11,11 +11,13 @@ use App\Models\Note;
 use App\Models\Project;
 use Illuminate\Console\Scheduling\Event;
 use Illuminate\Console\Scheduling\Schedule;
+use Illuminate\Foundation\DevCommands;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Queue;
 use Tests\Fakes\FakeGitHub;
 
 beforeEach(function () {
@@ -926,6 +928,20 @@ describe('queued run', function () {
 
         expect($queue['connections']['database']['retry_after'])
             ->toBeGreaterThan((new SyncProjectDocsJob(syncedProject()))->timeout);
+    });
+
+    it('goes on its own queue, away from login code and invitation mail', function () {
+        Queue::fake();
+
+        SyncProjectDocsJob::dispatch(syncedProject());
+
+        Queue::assertPushedOn('docs', SyncProjectDocsJob::class);
+    });
+
+    it('is picked up by the local dev worker', function () {
+        $queue = collect(DevCommands::commands())->firstWhere('name', 'queue');
+
+        expect($queue['command'] ?? null)->toContain('--queue=default,docs');
     });
 
     it('is attempted once and is unique per project', function () {

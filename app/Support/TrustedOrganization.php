@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace App\Support;
 
+use App\Models\Organization;
 use App\Models\Project;
+use Illuminate\Support\Facades\Log;
 
 /**
  * The one organization whose projects may read repositories with the shared docs
@@ -13,7 +15,25 @@ use App\Models\Project;
  */
 final class TrustedOrganization
 {
+    /**
+     * The configured id, but only while an organization has it. A mistyped one
+     * is logged, so it gets noticed before a later organization is given it.
+     */
     public static function id(): ?int
+    {
+        $id = self::configuredId();
+
+        if ($id === null || Organization::query()->whereKey($id)->exists()) {
+            return $id;
+        }
+
+        Log::warning("GITHUB_DOCS_ORGANIZATION_ID is {$id}, but no organization has that id. It counts as unset.");
+
+        return null;
+    }
+
+    /** The setting as written, null when it is not a plain positive number. */
+    public static function configuredId(): ?int
     {
         $value = config('services.github.docs_organization_id');
 

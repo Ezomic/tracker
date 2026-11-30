@@ -119,7 +119,7 @@ Conventions worth knowing before changing things:
 - Passwordless by design: one-time email codes (`random_int`, hashed at rest, short TTL, attempt-capped), passkeys, and Thijssensoftware ID SSO. Invitation links are random tokens stored hashed, with expiry and email binding.
 - Access is membership-scoped everywhere (`visibleTo` on reads, policies on writes); labels/categories/templates are scoped to their owning organisation.
 - Session cookies are `Secure` by default in production (`config/session.php`), `HttpOnly`, `SameSite=lax`.
-- Login-code emails are **queued**, so delivery depends on the queue worker running (`composer dev` locally; a systemd unit in production). If codes stop arriving, check the worker first.
+- Login-code emails are **queued**, so delivery depends on the queue worker running (`composer dev` locally; a systemd unit in production). If codes stop arriving, check the worker first. The `docs` queue has its own worker (see GitHub docs sync).
 - A white-box source audit lives in [`docs/security-audit-2026-07-27.md`](docs/security-audit-2026-07-27.md).
 
 ## API
@@ -258,15 +258,19 @@ A project can show the markdown files of one repository folder (default `docs/`,
 
 Every sync reads with one server-wide token, so only **one organisation** may use it:
 
-1. Find the organisation's id: `php artisan tinker --execute="echo App\Models\Organization::query()->get(['id', 'name']);"`
-2. Set `GITHUB_DOCS_ORGANIZATION_ID` to that id. Check it: a wrong id trusts whichever organisation has it.
-3. Set `GITHUB_DOCS_TOKEN` to a fine-grained token, read-only on Contents, limited to the repositories you sync.
-4. Run `php artisan optimize` and restart the queue worker.
-5. Link the repository to a project of that organisation and switch sync on.
+1. Run a **second queue worker** for the `docs` queue, before the token is set. Sync now can take minutes, and on the default queue it would hold up login code and invitation mail:
+   `php artisan queue:work database --queue=docs --sleep=3 --max-time=3600`
+   Give it at least 330 seconds to stop (systemd `TimeoutStopSec=330`), so a restart does not cut a run off. Locally `composer dev` already listens to `default,docs`; a worker you start yourself needs `--queue=default,docs`.
+2. Find the organisation's id: `php artisan tinker --execute="echo App\Models\Organization::query()->get(['id', 'name']);"`
+3. Set `GITHUB_DOCS_ORGANIZATION_ID` to that id. Check it: a wrong id trusts whichever organisation has it.
+4. Set `GITHUB_DOCS_TOKEN` to a fine-grained token, read-only on Contents, limited to the repositories you sync.
+5. Run `php artisan optimize` and restart both queue workers.
+6. Link the repository to a project of that organisation and switch sync on.
 
 Rules:
 
-- With either value unset nothing is synced. An id that is not a plain positive number counts as unset.
+- With either value unset nothing is synced. An id that is not a plain positive number counts as unset, and so does one no organisation has; that case is also logged and named by `docs:sync`. An organisation created later with that id would be trusted, so fix the warning.
+- The database queue's `retry_after` is fixed at 360 seconds; `DB_QUEUE_RETRY_AFTER` is no longer read.
 - The project's organisation decides, not the user's. It is checked when settings are saved, on Sync now, again when the queued job runs, on the nightly run and before anything is written.
 - Inside that organisation, owners, admins and members with project admin can configure sync, so **each of them can read any repository the token covers**. Guests and people who are not members of the organisation cannot.
 - Any project can still link repositories (GitHub webhooks use those links); outside the trusted organisation a link never leads to a read.

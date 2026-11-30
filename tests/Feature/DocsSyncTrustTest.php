@@ -15,6 +15,7 @@ use App\Models\Project;
 use App\Models\User;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Queue;
 use Tests\Fakes\FakeGitHub;
 
@@ -113,6 +114,58 @@ describe('the trusted organization setting', function () {
 
         expect($services['github']['docs_organization_id'])->toBe('7');
     });
+});
+
+describe('an id that no organization has', function () {
+    it('counts as unset in the nightly run, which warns and keeps existing notes', function () {
+        Http::fake();
+        Log::spy();
+        [$project] = ownedSyncedProject($this->trusted);
+        $note = Note::factory()->for($project)->synced()->create();
+        config()->set('services.github.docs_organization_id', '999999');
+
+        $this->artisan('docs:sync')
+            ->expectsOutputToContain('no organization has that id')
+            ->assertSuccessful();
+
+        Http::assertNothingSent();
+        Log::shouldHaveReceived('warning')->withArgs(fn (string $message): bool => str_contains($message, '999999'));
+        expect($note->fresh()->trashed())->toBeFalse()
+            ->and($project->docsSync()->sole()->status)->toBeNull();
+    });
+
+    it('is warned about before the token is even set', function () {
+        config()->set('services.github.docs_token', null);
+        config()->set('services.github.docs_organization_id', '999999');
+
+        $this->artisan('docs:sync')
+            ->expectsOutputToContain('no organization has that id')
+            ->assertSuccessful();
+    });
+
+    it('shows as untrusted on the settings page and is logged', function () {
+        Log::spy();
+        [$project, $user] = ownedSyncedProject($this->trusted);
+        config()->set('services.github.docs_organization_id', '999999');
+
+        $this->actingAs($user)->get("/projects/{$project->key}/docs-sync")
+            ->assertInertia(fn ($page) => $page->where('trusted', false));
+
+        Log::shouldHaveReceived('warning')->withArgs(fn (string $message): bool => str_contains($message, '999999'));
+    });
+
+    it('logs nothing for a setting that names an organization or is left empty', function (bool $set) {
+        Log::spy();
+        [$project, $user] = ownedSyncedProject($this->trusted);
+
+        if (! $set) {
+            config()->set('services.github.docs_organization_id', '');
+        }
+
+        $this->actingAs($user)->get("/projects/{$project->key}/docs-sync")->assertOk();
+
+        Log::shouldNotHaveReceived('warning');
+    })->with(['names one' => true, 'empty' => false]);
 });
 
 describe('saving settings', function () {

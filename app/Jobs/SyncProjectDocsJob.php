@@ -20,6 +20,9 @@ class SyncProjectDocsJob implements ShouldBeUnique, ShouldQueue
 {
     use Queueable;
 
+    /** A run may take minutes, which login code and invitation mail cannot wait for. */
+    public const string QUEUE = 'docs';
+
     public int $tries = 1;
 
     public int $timeout = 300;
@@ -32,6 +35,7 @@ class SyncProjectDocsJob implements ShouldBeUnique, ShouldQueue
     public function __construct(public readonly Project $project)
     {
         $this->startingHead = $project->docsSync()->first()?->head_sha;
+        $this->onQueue(self::QUEUE);
     }
 
     public function uniqueId(): string

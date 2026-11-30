@@ -21,16 +21,17 @@ class SyncDocsCommand extends Command
 {
     public function handle(SyncProjectDocsAction $action, GitHubDocsClient $github): int
     {
-        if (! $github->configured()) {
-            $this->info('GITHUB_DOCS_TOKEN is not set, so no documents are synced.');
+        // Checked before the token, so a mistyped id shows up while deploying.
+        $trusted = TrustedOrganization::id();
+
+        if ($trusted === null) {
+            $this->explainMissingOrganization();
 
             return self::SUCCESS;
         }
 
-        $trusted = TrustedOrganization::id();
-
-        if ($trusted === null) {
-            $this->info('GITHUB_DOCS_ORGANIZATION_ID is not set to an organization id, so no documents are synced.');
+        if (! $github->configured()) {
+            $this->info('GITHUB_DOCS_TOKEN is not set, so no documents are synced.');
 
             return self::SUCCESS;
         }
@@ -55,6 +56,19 @@ class SyncDocsCommand extends Command
         }
 
         return $failed ? self::FAILURE : self::SUCCESS;
+    }
+
+    private function explainMissingOrganization(): void
+    {
+        $configured = TrustedOrganization::configuredId();
+
+        if ($configured === null) {
+            $this->info('GITHUB_DOCS_ORGANIZATION_ID is not set to an organization id, so no documents are synced.');
+
+            return;
+        }
+
+        $this->warn("GITHUB_DOCS_ORGANIZATION_ID is {$configured}, but no organization has that id, so no documents are synced.");
     }
 
     private function summary(?DocsSync $sync): string
