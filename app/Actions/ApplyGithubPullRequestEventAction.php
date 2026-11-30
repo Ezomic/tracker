@@ -7,6 +7,7 @@ namespace App\Actions;
 use App\Enums\IssueStatus;
 use App\Models\Issue;
 use App\Models\WorkflowState;
+use App\Support\GithubIssueLookup;
 
 class ApplyGithubPullRequestEventAction
 {
@@ -21,13 +22,10 @@ class ApplyGithubPullRequestEventAction
     public function handle(array $payload): void
     {
         $branch = data_get($payload, 'pull_request.head.ref');
-        $identifier = $this->extractIdentifier($branch);
-
-        if ($identifier === null) {
-            return;
-        }
-
-        $issue = Issue::query()->where('identifier', $identifier)->first();
+        $issue = GithubIssueLookup::find(
+            $this->extractIdentifier($branch),
+            data_get($payload, 'repository.full_name'),
+        );
 
         if ($issue === null) {
             return;

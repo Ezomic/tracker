@@ -141,11 +141,12 @@ it('records label added and removed events', function () {
 
 it('records a pr_merged activity from a merged pull request webhook', function () {
     config(['services.github.webhook_secret' => 'test-secret']);
-    $project = Project::factory()->create(['key' => 'THI']);
+    $project = Project::factory()->create(['key' => 'THI', 'github_repos' => ['acme/tracker']]);
     $issue = (new CreateIssueAction)->handle($project, 'Task', IssueType::Feature);
 
     $body = [
         'action' => 'closed',
+        'repository' => ['full_name' => 'acme/tracker'],
         'pull_request' => [
             'head' => ['ref' => $issue->branch_name],
             'html_url' => 'https://github.com/acme/tracker/pull/42',
