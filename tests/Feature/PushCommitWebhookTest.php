@@ -32,7 +32,7 @@ function sendPush($test, array $payload)
 }
 
 it('records commits pushed to an issue branch', function () {
-    $project = Project::factory()->create(['key' => 'THI']);
+    $project = Project::factory()->create(['key' => 'THI', 'github_repos' => ['owner/repo']]);
     $issue = (new CreateIssueAction)->handle($project, 'Task', IssueType::Feature);
 
     $payload = pushPayload($issue->branch_name, [[
@@ -54,7 +54,7 @@ it('records commits pushed to an issue branch', function () {
 });
 
 it('is idempotent on re-delivery', function () {
-    $project = Project::factory()->create(['key' => 'THI']);
+    $project = Project::factory()->create(['key' => 'THI', 'github_repos' => ['owner/repo']]);
     $issue = (new CreateIssueAction)->handle($project, 'Task', IssueType::Feature);
     $payload = pushPayload($issue->branch_name, [[
         'id' => 'abc123abc123',
@@ -83,7 +83,7 @@ it('ignores pushes to branches with no matching issue', function () {
 });
 
 it('rejects a push with an invalid signature', function () {
-    $project = Project::factory()->create(['key' => 'THI']);
+    $project = Project::factory()->create(['key' => 'THI', 'github_repos' => ['owner/repo']]);
     $issue = (new CreateIssueAction)->handle($project, 'Task', IssueType::Feature);
 
     $this->postJson('/api/webhooks/github', pushPayload($issue->branch_name, []), [
@@ -95,7 +95,7 @@ it('rejects a push with an invalid signature', function () {
 });
 
 it('shows commits in the issue timeline', function () {
-    $project = Project::factory()->create(['key' => 'THI']);
+    $project = Project::factory()->create(['key' => 'THI', 'github_repos' => ['owner/repo']]);
     $user = member($project, ProjectLevel::Write);
     $issue = (new CreateIssueAction)->handle($project, 'Task', IssueType::Feature);
     Commit::factory()->for($issue)->create([
