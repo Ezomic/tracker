@@ -1,4 +1,4 @@
-import type { Issue } from '@/types';
+import type { BoardIssue, Issue, IssueParent, OffBoardParent } from '@/types';
 
 /** Mid-tone hues that read on both the light and the dark card background. */
 export const EPIC_PALETTE = [
@@ -23,7 +23,7 @@ export interface EpicLane {
     label: string;
     color: string | null;
     colorClass: string;
-    match: (issue: Issue) => boolean;
+    match: (issue: BoardIssue) => boolean;
 }
 
 export interface EpicSegment {
@@ -51,8 +51,21 @@ export type EpicFocus = number | 'none' | null;
 
 const OTHER_LANE = 'other';
 
-export function isEpic(issue: Issue): boolean {
+export function isEpic(issue: BoardIssue): boolean {
     return issue.childrenCount > 0;
+}
+
+function isOffBoard(parent: BoardIssue['parent']): parent is OffBoardParent {
+    return parent !== null && 'offBoard' in parent;
+}
+
+export function isOnBoard(parent: BoardIssue['parent']): parent is IssueParent {
+    return parent !== null && !isOffBoard(parent);
+}
+
+/** The card's epic when the board shows it; an epic filtered off the board reads as none. */
+export function epicOnBoard(card: BoardIssue): IssueParent | null {
+    return isOnBoard(card.parent) ? card.parent : null;
 }
 
 /**
@@ -60,11 +73,11 @@ export function isEpic(issue: Issue): boolean {
  * that are on the board right now, bucketed by the same lanes as the columns.
  */
 export function summarizeEpics(
-    issues: Issue[],
+    issues: BoardIssue[],
     lanes: EpicLane[],
 ): EpicSummary[] {
     const epics = new Map<number, EpicSummary>();
-    const childrenOf = new Map<number, Issue[]>();
+    const childrenOf = new Map<number, BoardIssue[]>();
 
     for (const issue of issues) {
         if (isEpic(issue)) {
@@ -72,17 +85,19 @@ export function summarizeEpics(
                 issue.id,
                 blankSummary(issue, issue.project, issue.archivedAt !== null),
             );
-        } else if (issue.parent) {
-            if (!epics.has(issue.parent.id)) {
-                epics.set(
-                    issue.parent.id,
-                    blankSummary(issue.parent, null, false),
-                );
+            continue;
+        }
+
+        const parent = epicOnBoard(issue);
+
+        if (parent) {
+            if (!epics.has(parent.id)) {
+                epics.set(parent.id, blankSummary(parent, null, false));
             }
 
-            const siblings = childrenOf.get(issue.parent.id) ?? [];
+            const siblings = childrenOf.get(parent.id) ?? [];
             siblings.push(issue);
-            childrenOf.set(issue.parent.id, siblings);
+            childrenOf.set(parent.id, siblings);
         }
     }
 
@@ -114,7 +129,7 @@ function blankSummary(
     };
 }
 
-function segmentsFor(children: Issue[], lanes: EpicLane[]): EpicSegment[] {
+function segmentsFor(children: BoardIssue[], lanes: EpicLane[]): EpicSegment[] {
     const segments: EpicSegment[] = lanes.map((lane) => ({
         key: lane.key,
         label: lane.label,
@@ -161,16 +176,16 @@ export function panelEpics(
           );
 }
 
-export function matchesEpicFocus(issue: Issue, focus: EpicFocus): boolean {
+export function matchesEpicFocus(issue: BoardIssue, focus: EpicFocus): boolean {
     if (focus === null) {
         return true;
     }
 
     if (focus === 'none') {
-        return issue.parent === null && !isEpic(issue);
+        return epicOnBoard(issue) === null && !isEpic(issue);
     }
 
-    return issue.parent?.id === focus;
+    return epicOnBoard(issue)?.id === focus;
 }
 
 export interface EpicProjectGroup {
@@ -206,10 +221,13 @@ export type ParentChange = { parent: string | null };
  * of sending a request. Epics may span projects, and every row on the board
  * is in the board's organization, so the server keeps the organization check.
  */
-export function canDropOnEpic(card: Issue, target: EpicDropTarget): boolean {
+export function canDropOnEpic(
+    card: BoardIssue,
+    target: EpicDropTarget,
+): boolean {
     // Its epic is unknown here, so neither the no-op check nor Undo would
     // know what to restore.
-    if (card.parentOffBoard) {
+    if (isOffBoard(card.parent)) {
         return false;
     }
 
@@ -220,20 +238,21 @@ export function canDropOnEpic(card: Issue, target: EpicDropTarget): boolean {
     return !isEpic(card) && target.id !== card.id;
 }
 
-/** The request body for a drop, or null when it would change nothing. */
+export type EpicMove = { change: ParentChange; undo: ParentChange };
+
+/** The request bodies for a drop and its Undo, or null when it would change nothing. */
 export function parentAfterDrop(
-    card: Issue,
+    card: BoardIssue,
     target: EpicDropTarget,
-): ParentChange | null {
-    if (!canDropOnEpic(card, target)) {
+): EpicMove | null {
+    if (!canDropOnEpic(card, target) || isOffBoard(card.parent)) {
         return null;
     }
 
-    const parent = target === 'none' ? null : target.identifier;
+    const before = card.parent?.identifier ?? null;
+    const after = target === 'none' ? null : target.identifier;
 
-    return parent === (card.parent?.identifier ?? null) ? null : { parent };
-}
-
-export function undoParentChange(card: Issue): ParentChange {
-    return { parent: card.parent?.identifier ?? null };
+    return after === before
+        ? null
+        : { change: { parent: after }, undo: { parent: before } };
 }
