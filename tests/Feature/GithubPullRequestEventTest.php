@@ -13,6 +13,7 @@ beforeEach(function () {
 
 function signedPost(string $uri, array $data, string $event)
 {
+    $data['repository'] ??= ['full_name' => 'acme/tracker'];
     $body = json_encode($data);
 
     return test()->postJson($uri, $data, [
@@ -22,7 +23,7 @@ function signedPost(string $uri, array $data, string $event)
 }
 
 it('moves an issue to in_review when its PR is opened', function () {
-    $team = Project::factory()->create(['key' => 'THI']);
+    $team = Project::factory()->create(['key' => 'THI', 'github_repos' => ['acme/tracker']]);
     $issue = (new CreateIssueAction)->handle($team, 'An issue', IssueType::Feature);
 
     signedPost('/api/webhooks/github', [
@@ -40,7 +41,7 @@ it('moves an issue to in_review when its PR is opened', function () {
 });
 
 it('moves an issue to done and stamps closed_at when its PR is merged', function () {
-    $team = Project::factory()->create(['key' => 'THI']);
+    $team = Project::factory()->create(['key' => 'THI', 'github_repos' => ['acme/tracker']]);
     $issue = (new CreateIssueAction)->handle($team, 'An issue', IssueType::Feature);
 
     signedPost('/api/webhooks/github', [
@@ -58,7 +59,7 @@ it('moves an issue to done and stamps closed_at when its PR is merged', function
 });
 
 it('does not change status when a PR is closed without merging', function () {
-    $team = Project::factory()->create(['key' => 'THI']);
+    $team = Project::factory()->create(['key' => 'THI', 'github_repos' => ['acme/tracker']]);
     $issue = (new CreateIssueAction)->handle($team, 'An issue', IssueType::Feature);
 
     signedPost('/api/webhooks/github', [
@@ -98,7 +99,7 @@ it('no-ops on a matched branch belonging to a nonexistent issue number', functio
 });
 
 it('ignores non-pull_request events like ping', function () {
-    $team = Project::factory()->create(['key' => 'THI']);
+    $team = Project::factory()->create(['key' => 'THI', 'github_repos' => ['acme/tracker']]);
     $issue = (new CreateIssueAction)->handle($team, 'An issue', IssueType::Feature);
 
     signedPost('/api/webhooks/github', [

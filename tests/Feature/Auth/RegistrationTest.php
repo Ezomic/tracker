@@ -16,6 +16,7 @@ it('renders the registration page', function () {
 
 it('creates an unverified account and emails a code', function () {
     Mail::fake();
+    openInvitation('ada@example.com');
 
     $this->post('/register', ['name' => 'Ada Lovelace', 'email' => 'Ada@Example.com'])
         ->assertRedirect(route('login.code.verify'));
@@ -51,6 +52,7 @@ it('requires a name and a valid email', function () {
 
 it('verifies the email and logs in a new registrant', function () {
     Mail::fake();
+    openInvitation('ada@example.com');
     $this->post('/register', ['name' => 'Ada', 'email' => 'ada@example.com']);
 
     $user = User::query()->where('email', 'ada@example.com')->firstOrFail();

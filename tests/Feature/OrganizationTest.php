@@ -92,6 +92,7 @@ it('files a new project under the current organization', function () {
 
 it('gives a new registrant a personal organization', function () {
     Mail::fake();
+    openInvitation('ada@example.com');
 
     $this->post('/register', ['name' => 'Ada Lovelace', 'email' => 'ada@example.com']);
 

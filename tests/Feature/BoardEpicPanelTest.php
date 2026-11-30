@@ -90,7 +90,7 @@ it('hides an epic from another organization on child cards', function () {
         $cards = boardCards($response);
 
         expect($cards)->toHaveKey($child->identifier)
-            ->and($cards[$child->identifier]['parent'])->toBeNull()
+            ->and($cards[$child->identifier]['parent'])->toBe(['offBoard' => true])
             ->and($cards)->not->toHaveKey($secretEpic->identifier);
         $response->assertDontSee('Secret roadmap');
     }
@@ -105,7 +105,7 @@ it('hides an epic in a project of the same organization the viewer is not in', f
 
     $response = $this->actingAs($user)->get('/issues/board');
 
-    expect(boardCards($response)[$child->identifier]['parent'])->toBeNull();
+    expect(boardCards($response)[$child->identifier]['parent'])->toBe(['offBoard' => true]);
     $response->assertDontSee('Other team epic');
 });
 
@@ -121,7 +121,7 @@ it('hides the epic from a member restricted to their own issues', function () {
     $cards = boardCards($response);
 
     expect($cards->keys()->all())->toBe([$child->identifier])
-        ->and($cards[$child->identifier]['parent'])->toBeNull();
+        ->and($cards[$child->identifier]['parent'])->toBe(['offBoard' => true]);
     $response->assertDontSee('Not yours');
 });
 
@@ -165,7 +165,7 @@ it('drops an archived epic from child cards unless archived issues are shown', f
 
     $hidden = boardCards($this->actingAs($user)->get('/issues/board'));
     expect($hidden)->not->toHaveKey($epic->identifier)
-        ->and($hidden[$child->identifier]['parent'])->toBeNull();
+        ->and($hidden[$child->identifier]['parent'])->toBe(['offBoard' => true]);
 
     $shown = boardCards($this->actingAs($user)->get('/issues/board?archived=1'));
     expect($shown)->toHaveKey($epic->identifier)
@@ -193,7 +193,7 @@ it('drops an epic in an archived project from the everything board', function ()
     $cards = boardCards($this->actingAs($user)->get('/issues/board'));
 
     expect($cards)->not->toHaveKey($epic->identifier)
-        ->and($cards[$child->identifier]['parent'])->toBeNull();
+        ->and($cards[$child->identifier]['parent'])->toBe(['offBoard' => true]);
 });
 
 it('keeps an epic whose only sub-issue sits in an archived project', function () {
@@ -232,12 +232,11 @@ it('flags a card whose epic is filtered off the board', function () {
 
     $cards = boardCards($this->get('/issues/board'));
 
-    expect($cards[$hidden->identifier]['parent'])->toBeNull()
-        ->and($cards[$hidden->identifier]['parentOffBoard'])->toBeTrue()
-        ->and($cards[$loose->identifier]['parentOffBoard'])->toBeFalse()
-        ->and($cards[$listed->identifier]['parentOffBoard'])->toBeFalse();
+    expect($cards[$hidden->identifier]['parent'])->toBe(['offBoard' => true])
+        ->and($cards[$loose->identifier]['parent'])->toBeNull()
+        ->and($cards[$listed->identifier]['parent'])->toHaveKey('identifier');
 
     $cards = boardCards($this->get('/issues/board?archived=1'));
 
-    expect($cards[$hidden->identifier]['parentOffBoard'])->toBeFalse();
+    expect($cards[$hidden->identifier]['parent'])->toHaveKey('identifier', $epic->identifier);
 });
