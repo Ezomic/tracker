@@ -30,7 +30,7 @@ It replaced Linear once that hit its free-tier active-issue cap. The goals were 
 
 **Multi-tenancy**
 
-- Open registration: name and email, no password
+- Invite-only registration: name and email, no password, and only for an address with an open invitation (Thijssensoftware ID sign-ins are governed by ID instead)
 - Each signup gets their own organisation (workspace) and sees only projects they belong to
 - Two-tier access: an **organisation role** (**Owner**, **Admin**, **Member**, **Guest**) plus an optional **per-project grant** (**Read**, **Write**, **Admin**). The effective access on a project is the higher of the two, so owners/admins get admin everywhere while a Guest is sandboxed to the projects they are granted
 - Templates and labels live on the organisation, defined once and shared across its projects
@@ -79,7 +79,13 @@ Or symlink it into Herd to serve it at `tracker.test`:
 ln -s /path/to/tracker ~/Herd/tracker
 ```
 
-There is no password to log in with. Locally, `MAIL_MAILER=log`, so request an email login code and read the code out of `storage/logs/laravel.log`.
+Registration needs an invitation, so create the first account of a fresh install from the command line:
+
+```bash
+php artisan tinker --execute='$user = App\Models\User::create(["name" => "Your Name", "email" => "you@example.com"]); app(App\Services\PersonalOrganization::class)->create($user);'
+```
+
+Use a lowercase email address. There is no password to log in with. Locally, `MAIL_MAILER=log`, so request an email login code and read the code out of `storage/logs/laravel.log`.
 
 ## Everyday commands
 

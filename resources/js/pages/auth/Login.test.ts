@@ -31,6 +31,13 @@ describe('Login', () => {
         expect(text).toContain('Log in with a code emailed to you');
     });
 
+    it('does not offer to create an account', () => {
+        const wrapper = mountLogin(false);
+
+        expect(wrapper.text()).not.toContain('New here?');
+        expect(wrapper.find('text-link-stub').exists()).toBe(false);
+    });
+
     it('offers SSO sign-in when the ID integration is on', () => {
         const wrapper = mountLogin(true);
 
