@@ -73,3 +73,34 @@ jobs:
 
       - name: Frontend unit tests
         run: npm run test:unit
+
+  # The tracker CLI and MCP server have their own package and lockfile, so the
+  # app's install does not pull in the MCP SDK.
+  tracker-cli:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: packages/tracker-cli
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup Node
+        uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v6
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: packages/tracker-cli/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Type check
+        run: npm run typecheck
+
+      - name: Unit tests
+        run: npm test
+
+      - name: Build
+        run: npm run build
