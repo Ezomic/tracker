@@ -151,8 +151,7 @@ const canManageMember = (member: ProjectMember) =>
                             {{ $t('members.addDescription') }}
                             <span class="font-medium">{{
                                 $t('members.settingsMembers')
-                            }}</span
-                            >.
+                            }}</span>.
                         </DialogDescription>
                     </DialogHeader>
 
