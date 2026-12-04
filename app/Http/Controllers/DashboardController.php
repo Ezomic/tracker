@@ -210,7 +210,7 @@ class DashboardController extends Controller
         $weeks = [];
         $totals = [];
         $cycles = [];
-        /** @var array<int, array{key: string, name: string, color: string, values: list<int>, total: int}> $projects */
+        /** @var array<int, array{key: string, name: string, color: string, values: array<int, int>, total: int}> $projects */
         $projects = [];
 
         for ($i = 0; $i < self::TREND_WEEKS; $i++) {
@@ -258,7 +258,7 @@ class DashboardController extends Controller
     }
 
     /**
-     * @param  array<int, array{key: string, name: string, color: string, values: list<int>, total: int}>  $projects
+     * @param  array<int, array{key: string, name: string, color: string, values: array<int, int>, total: int}>  $projects
      * @return list<array<string, mixed>>
      */
     private function rollUpSeries(array $projects): array
