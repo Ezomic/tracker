@@ -6,6 +6,7 @@ import { useI18n } from 'vue-i18n';
 import InputError from '@/components/InputError.vue';
 import MarkdownContent from '@/components/MarkdownContent.vue';
 import MarkdownEditor from '@/components/MarkdownEditor.vue';
+import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -103,7 +104,31 @@ function when(iso: string): string {
             <div class="flex items-start justify-between gap-3">
                 <div>
                     <h1 class="text-xl font-semibold">{{ note.title }}</h1>
-                    <p class="mt-1 text-xs text-muted-foreground">
+                    <div
+                        v-if="note.source"
+                        class="mt-1 flex flex-wrap items-center gap-2 text-xs text-muted-foreground"
+                    >
+                        <Badge variant="secondary">
+                            {{ $t('notes.fromGitHub') }}
+                        </Badge>
+                        <a
+                            :href="note.source.url"
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            class="break-all underline hover:text-foreground"
+                        >
+                            {{ note.source.path }}
+                        </a>
+                        <span>
+                            ·
+                            {{
+                                $t('notes.updated', {
+                                    when: when(note.updatedAt),
+                                })
+                            }}
+                        </span>
+                    </div>
+                    <p v-else class="mt-1 text-xs text-muted-foreground">
                         {{ note.author ?? $t('notes.unknownAuthor') }} ·
                         {{
                             $t('notes.updated', { when: when(note.updatedAt) })

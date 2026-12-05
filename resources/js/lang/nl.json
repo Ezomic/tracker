@@ -622,7 +622,57 @@
         "hide": "Notities verbergen",
         "show": "Notities tonen",
         "panelDescription": "Notities, nieuwste eerst.",
-        "deleteConfirm": "De notitie \"{title}\" verwijderen?"
+        "deleteConfirm": "De notitie \"{title}\" verwijderen?",
+        "fromGitHub": "Van GitHub"
+    },
+    "docsSync": {
+        "title": "GitHub-documenten",
+        "headTitle": "{project} GitHub-documenten",
+        "description": "Toon de markdownbestanden uit een map van een repository als alleen-lezen notities in {project}. Ze worden elke nacht van de standaardbranch gelezen.",
+        "notConfigured": "Op deze server is geen GitHub-token ingesteld, dus er kan niets worden gesynchroniseerd. Een beheerder moet GITHUB_DOCS_TOKEN instellen.",
+        "notTrusted": "Deze server staat documentsynchronisatie voor één organisatie toe en dit project hoort daar niet bij, dus er kan niets worden gesynchroniseerd. De serverbeheerder stelt die in met GITHUB_DOCS_ORGANIZATION_ID.",
+        "enabled": "Documenten uit GitHub synchroniseren",
+        "noRepository": "Koppel eerst een GitHub-repository aan dit project.",
+        "unlinked": "{repository} is niet meer aan dit project gekoppeld en kan dus niet worden gesynchroniseerd. Koppel de repository opnieuw, kies een andere of zet synchronisatie uit.",
+        "repository": "Repository",
+        "folder": "Map",
+        "folderHint": "Alleen .md- en .markdown-bestanden in deze map en de submappen.",
+        "disableWarning": "Opslaan met synchronisatie uit archiveert de notities die uit GitHub komen.",
+        "lastSync": "Laatste synchronisatie",
+        "syncNow": "Nu synchroniseren",
+        "syncing": "Bezig met synchroniseren",
+        "never": "Nog niet gesynchroniseerd.",
+        "counts": "{imported} geïmporteerd, {updated} bijgewerkt, {archived} gearchiveerd.",
+        "lastSuccess": "Laatste geslaagde synchronisatie: {when}",
+        "noSuccess": "Nog geen synchronisatie is geslaagd.",
+        "status": {
+            "succeeded": "Geslaagd",
+            "partial": "Onvolledig",
+            "failed": "Mislukt"
+        },
+        "skippedTitle": "Overgeslagen bestanden",
+        "skipped": {
+            "too_large": "langer dan 200.000 tekens",
+            "not_utf8": "geen UTF-8-tekst",
+            "binary": "geen tekstbestand"
+        },
+        "errors": {
+            "token_rejected": "GitHub heeft het token geweigerd.",
+            "organization_not_trusted": "De organisatie van dit project mag geen documenten synchroniseren. De gesynchroniseerde notities zijn gearchiveerd.",
+            "repository_not_linked": "De repository is niet meer aan het project gekoppeld.",
+            "repository_not_found": "De repository bestaat niet, of het token kan haar niet lezen.",
+            "repository_moved": "De repository is hernoemd of verplaatst. Werk de koppeling van het project bij.",
+            "repository_empty": "De repository heeft geen commits.",
+            "forbidden": "Het token mag deze repository niet lezen.",
+            "rate_limited": "De limiet van GitHub is bereikt. De volgende synchronisatie probeert het opnieuw.",
+            "unreachable": "GitHub kon niet worden bereikt.",
+            "github_error": "GitHub gaf een fout terug.",
+            "unexpected_response": "GitHub stuurde een antwoord dat niet kon worden gelezen.",
+            "tree_truncated": "De map is te groot om door GitHub te laten opsommen.",
+            "too_much": "Er zijn meer dan 500 markdownbestanden of 20 MB om in één keer te lezen.",
+            "folder_missing": "De map bestaat niet op de standaardbranch.",
+            "unexpected": "De synchronisatie is door een onverwachte fout gestopt."
+        }
     },
     "markdown": {
         "write": "Schrijven",
