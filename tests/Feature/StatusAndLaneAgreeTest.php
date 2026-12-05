@@ -116,3 +116,24 @@ it('puts an imported issue in the lane its status means', function () {
 
     unlink($path);
 });
+
+it('moves the board column with a bulk status change', function () {
+    [$project, $lanes] = laneProject();
+    $one = (new CreateIssueAction)->handle($project, 'One', IssueType::Feature);
+    $two = (new CreateIssueAction)->handle($project, 'Two', IssueType::Feature);
+    $user = $project->organization->members()->firstOrFail();
+
+    foreach (['in_review' => 'In Review', 'done' => 'Done', 'backlog' => 'Backlog'] as $status => $lane) {
+        $this->actingAs($user, 'sanctum')->patchJson('/api/issues/bulk', [
+            'issues' => [$one->identifier, $two->identifier],
+            'status' => $status,
+        ])->assertOk()->assertJsonPath('updated', [$one->identifier, $two->identifier]);
+
+        foreach ([$one->fresh(), $two->fresh()] as $issue) {
+            expect($issue->workflow_state_id)->toBe($lanes[$lane]->id)
+                ->and($issue->status)->toBe(IssueStatus::from($status))
+                ->and(legacyOf($issue))->toBe($issue->status)
+                ->and($issue->closed_at === null)->toBe($status !== 'done');
+        }
+    }
+});
