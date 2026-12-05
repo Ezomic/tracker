@@ -9,12 +9,18 @@ use App\Enums\IssueStatus;
 use App\Models\Issue;
 use App\Models\Label;
 use App\Models\User;
+use App\Models\WorkflowState;
 use App\Support\Cast;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 
 class BulkUpdateIssuesAction
 {
+    public function __construct(
+        private readonly ResolveWorkflowStateAction $resolve,
+        private readonly MoveIssueToStateAction $move,
+    ) {}
+
     /**
      * Apply one change to many issues.
      *
@@ -96,8 +102,14 @@ class BulkUpdateIssuesAction
 
         if (array_key_exists('status', $changes)) {
             $status = IssueStatus::from(Cast::string($changes['status']));
-            $attributes['status'] = $status;
-            $attributes['closed_at'] = $status === IssueStatus::Done ? ($issue->closed_at ?? now()) : null;
+            $state = $this->resolve->handle($issue->project, $status);
+
+            if ($state instanceof WorkflowState) {
+                $this->move->handle($issue, $state);
+            } else {
+                $attributes['status'] = $status;
+                $attributes['closed_at'] = $status === IssueStatus::Done ? ($issue->closed_at ?? now()) : null;
+            }
         }
 
         if (array_key_exists('priority', $changes)) {
