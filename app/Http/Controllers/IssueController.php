@@ -46,6 +46,7 @@ use App\Services\CurrentOrganization;
 use App\Services\Integrations;
 use App\Support\Cast;
 use App\Support\IssueSearch;
+use App\Support\ReadinessBudget;
 use App\Support\Staleness;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Relations\Relation;
@@ -310,7 +311,7 @@ class IssueController extends Controller
         return to_route('issues.show', $issue);
     }
 
-    public function board(Request $request, CurrentOrganization $current, ?Project $project = null): Response
+    public function board(Request $request, CurrentOrganization $current, Integrations $integrations, ?Project $project = null): Response
     {
         if ($project !== null) {
             $this->authorize('view', $project);
@@ -355,6 +356,11 @@ class IssueController extends Controller
             'workflowStates' => $this->boardStates($project, $organization),
             'showArchived' => $showArchived,
             'azureBoards' => $this->azureBoards($project),
+            'readinessAuto' => $project !== null && $integrations->readinessCheck($project->organization) ? [
+                'enabled' => $project->readiness_auto,
+                'canToggle' => $user->can('update', $project),
+                'paused' => $project->readiness_auto && ReadinessBudget::spent($project),
+            ] : null,
             'notes' => $this->boardNotes($user, $organization, $project),
         ]);
     }
@@ -721,6 +727,7 @@ class IssueController extends Controller
             'archivedAt' => $issue->archived_at?->toIso8601String(),
             'archiveReason' => $issue->archive_reason,
             'azureBoard' => $issue->azure_board,
+            'ready' => $issue->readiness['ready'] ?? null,
             'childrenCount' => $issue->children_count
                 ?? ($issue->relationLoaded('children') ? $issue->children->count() : 0),
             'childrenDoneCount' => Cast::int($issue->getAttribute('children_done_count') ?? 0),

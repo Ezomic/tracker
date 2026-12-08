@@ -34,6 +34,7 @@ use Illuminate\Support\Carbon;
  * @property string|null $production_url
  * @property int $next_number
  * @property Carbon|null $archived_at
+ * @property bool $readiness_auto
  */
 #[Fillable(['key', 'name', 'description', 'color', 'github_repos', 'production_url', 'archive_after_days', 'stale_after_days', 'category_id'])]
 class Project extends Model
@@ -308,6 +309,7 @@ class Project extends Model
         return [
             'github_repos' => 'array',
             'archived_at' => 'datetime',
+            'readiness_auto' => 'boolean',
         ];
     }
 

@@ -19,11 +19,12 @@ class CheckIssueReadinessAction
     /**
      * Ask Claude whether the ticket is ready to build, and keep the answer on
      * the issue with a fingerprint of what it read, so the page can tell when
-     * the ticket changed since.
+     * the ticket changed since. Without a user it is an automatic check, which
+     * stays off the timeline so edits do not fill it with checks.
      *
      * @throws ReadinessCheckFailed
      */
-    public function handle(Issue $issue, User $user): void
+    public function handle(Issue $issue, ?User $user): void
     {
         $verdict = $this->checker->check($this->ticket($issue));
 
@@ -38,11 +39,13 @@ class CheckIssueReadinessAction
             'questions' => $this->strings($verdict['questions'] ?? null),
             'fingerprint' => $issue->readinessFingerprint(),
             'checked_at' => now()->toIso8601String(),
-            'checked_by' => $user->id,
+            'checked_by' => $user?->id,
             'posted' => false,
         ]])->save();
 
-        $issue->recordActivity('readiness_checked', ['ready' => $verdict['ready']], $user->id);
+        if ($user !== null) {
+            $issue->recordActivity('readiness_checked', ['ready' => $verdict['ready']], $user->id);
+        }
     }
 
     private function ticket(Issue $issue): string

@@ -6,6 +6,7 @@ namespace App\Observers;
 
 use App\Actions\NotifyIssueWebhooksAction;
 use App\Actions\PushIssueToAzureAction;
+use App\Actions\QueueReadinessCheckAction;
 use App\Actions\ReorderIssueAction;
 use App\Actions\WatchIssueAction;
 use App\Enums\IssuePriority;
@@ -37,12 +38,18 @@ class IssueObserver
         IssueSearch::index($issue);
 
         $this->sendToAzure($issue, created: true);
+
+        app(QueueReadinessCheckAction::class)->handle($issue);
     }
 
     public function updated(Issue $issue): void
     {
         if ($issue->wasChanged(['title', 'description', 'identifier'])) {
             IssueSearch::index($issue);
+        }
+
+        if ($issue->wasChanged(['title', 'description'])) {
+            app(QueueReadinessCheckAction::class)->handle($issue);
         }
 
         if ($issue->wasChanged('status')) {

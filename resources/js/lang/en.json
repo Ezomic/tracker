@@ -216,6 +216,11 @@
     "board": {
         "title": "Board",
         "showArchived": "Show archived",
+        "readinessAuto": "Check with Claude",
+        "readinessAutoHelp": "Claude checks every open ticket once, then again 5 minutes after it changes, and marks it Ready or Needs info. At most 100 checks per project per day.",
+        "readinessPaused": "(paused until tomorrow)",
+        "ready": "Ready",
+        "needsInfo": "Needs info",
         "newIssue": "New issue",
         "empty": "No issues yet.",
         "emptyColumn": "No issues",
