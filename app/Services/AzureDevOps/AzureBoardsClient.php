@@ -1,0 +1,326 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Services\AzureDevOps;
+
+use App\Enums\AzureSyncError;
+use App\Models\AzureSync;
+use App\Support\Cast;
+use Carbon\CarbonImmutable;
+use DateTimeInterface;
+use Illuminate\Http\Client\ConnectionException;
+use Illuminate\Http\Client\PendingRequest;
+use Illuminate\Http\Client\Response;
+use Illuminate\Support\Facades\Http;
+use Throwable;
+
+/**
+ * Read-only access to one Azure DevOps project's boards with a project's own
+ * token. The host is fixed; organization and project names only fill path
+ * segments.
+ */
+class AzureBoardsClient
+{
+    public const string NAME_PATTERN = '/\A[A-Za-z0-9][A-Za-z0-9 ._-]{0,63}\z/';
+
+    private const string HOST = 'https://dev.azure.com';
+
+    private const string API_VERSION = '7.1';
+
+    private const int TIMEOUT_SECONDS = 20;
+
+    /** The work items endpoint takes at most this many ids per call. */
+    private const int BATCH = 200;
+
+    private const string PARENT_LINK = 'System.LinkTypes.Hierarchy-Reverse';
+
+    public function __construct(
+        private readonly string $organization,
+        private readonly string $project,
+        private readonly string $token,
+    ) {}
+
+    public static function for(AzureSync $sync): self
+    {
+        return new self($sync->organization, $sync->azure_project, $sync->token);
+    }
+
+    /** Throws when the token cannot see the project. */
+    public function verify(): void
+    {
+        $this->guard($this->get($this->orgUrl('/_apis/projects/'.$this->segment($this->project))), AzureSyncError::ProjectNotFound);
+    }
+
+    /**
+     * The boards an item can belong to: teams whose board shows exactly one
+     * area, without its child areas. A team spanning several areas, or one
+     * area and its children, shows other boards' items.
+     *
+     * @return list<array{team: string, area: string}>
+     */
+    public function boards(): array
+    {
+        $response = $this->get($this->orgUrl('/_apis/projects/'.$this->segment($this->project).'/teams'), ['$top' => 1000]);
+        $this->guard($response, AzureSyncError::ProjectNotFound);
+
+        $boards = [];
+
+        foreach ($this->list($response, 'value') as $team) {
+            $name = $this->text($team['name'] ?? null);
+            $areas = $this->list($this->teamFieldValues($name), 'values');
+
+            if (count($areas) === 1 && ($areas[0]['includeChildren'] ?? false) !== true) {
+                $boards[] = ['team' => $name, 'area' => $this->text($areas[0]['value'] ?? null)];
+            }
+        }
+
+        usort($boards, fn (array $a, array $b): int => strcasecmp($a['team'], $b['team']));
+
+        return $boards;
+    }
+
+    /**
+     * Ids of the items in these areas, optionally only those changed at or
+     * after a moment.
+     *
+     * @param  list<string>  $areas
+     * @return list<int>
+     */
+    public function idsInAreas(array $areas, ?DateTimeInterface $changedSince = null): array
+    {
+        if ($areas === []) {
+            return [];
+        }
+
+        $quoted = implode(', ', array_map(fn (string $area): string => $this->literal($area), $areas));
+        $query = "SELECT [System.Id] FROM WorkItems WHERE [System.TeamProject] = @project AND [System.AreaPath] IN ({$quoted})";
+
+        if ($changedSince !== null) {
+            $moment = CarbonImmutable::instance($changedSince)->utc()->format('Y-m-d\TH:i:s.v\Z');
+            $query .= " AND [System.ChangedDate] >= '{$moment}'";
+        }
+
+        $response = $this->post($this->projectUrl('/_apis/wit/wiql'), ['timePrecision' => 'true'], ['query' => $query.' ORDER BY [System.Id]']);
+        $this->guard($response);
+
+        return array_map(fn (array $item): int => $this->id($item['id'] ?? null), $this->list($response, 'workItems'));
+    }
+
+    /**
+     * Deleted items, and items the token may no longer see, are left out.
+     *
+     * @param  list<int>  $ids
+     * @return array<int, AzureWorkItem>
+     */
+    public function workItems(array $ids): array
+    {
+        $items = [];
+
+        foreach (array_chunk(array_values(array_unique($ids)), self::BATCH) as $chunk) {
+            $response = $this->get($this->projectUrl('/_apis/wit/workitems'), [
+                'ids' => implode(',', $chunk),
+                '$expand' => 'relations',
+                'errorPolicy' => 'omit',
+            ]);
+            $this->guard($response);
+            $values = $response->json('value');
+
+            if (! is_array($values)) {
+                $this->unreadable();
+            }
+
+            foreach ($values as $value) {
+                if (is_array($value)) {
+                    $item = $this->workItem($value);
+                    $items[$item->id] = $item;
+                }
+            }
+        }
+
+        return $items;
+    }
+
+    private function teamFieldValues(string $team): Response
+    {
+        $url = self::HOST.'/'.$this->segment($this->organization).'/'.$this->segment($this->project).'/'.$this->segment($team).'/_apis/work/teamsettings/teamfieldvalues';
+        $response = $this->get($url);
+        $this->guard($response);
+
+        return $response;
+    }
+
+    /**
+     * @param  array<mixed>  $value
+     */
+    private function workItem(array $value): AzureWorkItem
+    {
+        $fields = $value['fields'] ?? null;
+
+        if (! is_array($fields)) {
+            $this->unreadable();
+        }
+
+        $description = $fields['System.Description'] ?? null;
+
+        return new AzureWorkItem(
+            id: $this->id($value['id'] ?? null),
+            rev: $this->id($value['rev'] ?? null),
+            type: $this->text($fields['System.WorkItemType'] ?? null),
+            title: $this->text($fields['System.Title'] ?? null),
+            state: $this->text($fields['System.State'] ?? null),
+            area: $this->text($fields['System.AreaPath'] ?? null),
+            description: is_string($description) && trim($description) !== '' ? $description : null,
+            parentId: $this->parentId($value['relations'] ?? null),
+            changedAt: $this->moment($fields['System.ChangedDate'] ?? null),
+        );
+    }
+
+    private function parentId(mixed $relations): ?int
+    {
+        if (! is_array($relations)) {
+            return null;
+        }
+
+        foreach ($relations as $relation) {
+            if (is_array($relation) && ($relation['rel'] ?? null) === self::PARENT_LINK) {
+                $url = Cast::string($relation['url'] ?? null);
+
+                return preg_match('#/workItems/(\d+)\z#i', $url, $match) === 1 ? (int) $match[1] : $this->unreadable();
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * @param  array<string, string|int>  $query
+     */
+    private function get(string $url, array $query = []): Response
+    {
+        return $this->send(fn (PendingRequest $request): Response => $request->get($url, $this->withVersion($query)));
+    }
+
+    /**
+     * @param  array<string, string>  $query
+     * @param  array<string, string>  $body
+     */
+    private function post(string $url, array $query, array $body): Response
+    {
+        $target = $url.'?'.http_build_query($this->withVersion($query));
+
+        return $this->send(fn (PendingRequest $request): Response => $request->post($target, $body));
+    }
+
+    /**
+     * @param  callable(PendingRequest): Response  $call
+     */
+    private function send(callable $call): Response
+    {
+        $request = Http::withBasicAuth('', $this->token)
+            ->acceptJson()
+            ->withUserAgent('tracker-azure-sync')
+            ->withoutRedirecting()
+            ->timeout(self::TIMEOUT_SECONDS);
+
+        try {
+            return $call($request);
+        } catch (ConnectionException) {
+            throw new AzureSyncFailed(AzureSyncError::Unreachable);
+        }
+    }
+
+    /**
+     * @param  array<string, string|int>  $query
+     * @return array<string, string|int>
+     */
+    private function withVersion(array $query): array
+    {
+        return $query + ['api-version' => self::API_VERSION];
+    }
+
+    /**
+     * A rejected token can also come back as 203 with a sign-in page, or as a
+     * redirect to one.
+     */
+    private function guard(Response $response, AzureSyncError $notFound = AzureSyncError::AzureError): void
+    {
+        if ($response->status() === 200) {
+            return;
+        }
+
+        throw new AzureSyncFailed(match (true) {
+            $response->status() === 429 => AzureSyncError::RateLimited,
+            $response->status() === 401, $response->status() === 203, $response->redirect() => AzureSyncError::TokenRejected,
+            $response->status() === 403 => AzureSyncError::Forbidden,
+            $response->status() === 404 => $notFound,
+            default => AzureSyncError::AzureError,
+        });
+    }
+
+    /**
+     * @return list<array<mixed>>
+     */
+    private function list(Response $response, string $key): array
+    {
+        $values = $response->json($key);
+
+        if (! is_array($values)) {
+            $this->unreadable();
+        }
+
+        $rows = [];
+
+        foreach ($values as $value) {
+            $rows[] = is_array($value) ? $value : $this->unreadable();
+        }
+
+        return $rows;
+    }
+
+    private function orgUrl(string $path): string
+    {
+        return self::HOST.'/'.$this->segment($this->organization).$path;
+    }
+
+    private function projectUrl(string $path): string
+    {
+        return $this->orgUrl('/'.$this->segment($this->project).$path);
+    }
+
+    private function segment(string $name): string
+    {
+        return rawurlencode($name);
+    }
+
+    private function literal(string $value): string
+    {
+        return "'".str_replace("'", "''", $value)."'";
+    }
+
+    private function id(mixed $value): int
+    {
+        return is_int($value) && $value > 0 ? $value : $this->unreadable();
+    }
+
+    private function text(mixed $value): string
+    {
+        return is_string($value) && $value !== '' ? $value : $this->unreadable();
+    }
+
+    private function moment(mixed $value): CarbonImmutable
+    {
+        try {
+            return CarbonImmutable::parse($this->text($value));
+        } catch (AzureSyncFailed $failed) {
+            throw $failed;
+        } catch (Throwable) {
+            $this->unreadable();
+        }
+    }
+
+    private function unreadable(): never
+    {
+        throw new AzureSyncFailed(AzureSyncError::UnexpectedResponse);
+    }
+}

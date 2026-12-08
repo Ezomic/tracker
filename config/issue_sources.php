@@ -23,4 +23,10 @@ return [
         'label' => 'Flare',
         'url' => $link(env('FLARE_URL'), '/errors/:ref'),
     ],
+
+    // The organization differs per synced project, so there is no fixed link.
+    'azure_devops' => [
+        'label' => 'Azure Boards',
+        'url' => null,
+    ],
 ];

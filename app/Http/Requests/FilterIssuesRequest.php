@@ -23,7 +23,7 @@ class FilterIssuesRequest extends FormRequest
 
     protected function prepareForValidation(): void
     {
-        $keys = ['search', 'project_id', 'status', 'type', 'priority', 'label_id'];
+        $keys = ['search', 'project_id', 'status', 'type', 'priority', 'label_id', 'azure_board'];
 
         $this->merge(array_combine(
             $keys,
@@ -45,6 +45,7 @@ class FilterIssuesRequest extends FormRequest
             'type' => ['nullable', Rule::enum(IssueType::class)],
             'priority' => ['nullable', Rule::enum(IssuePriority::class)],
             'label_id' => ['nullable', 'integer', 'exists:labels,id'],
+            'azure_board' => ['nullable', 'string', 'max:255'],
             'stale' => ['nullable', 'boolean'],
         ];
     }

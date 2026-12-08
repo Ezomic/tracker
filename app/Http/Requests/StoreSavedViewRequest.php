@@ -47,6 +47,7 @@ class StoreSavedViewRequest extends FormRequest
             'criteria.type' => ['nullable', Rule::enum(IssueType::class)],
             'criteria.priority' => ['nullable', Rule::enum(IssuePriority::class)],
             'criteria.label_id' => ['nullable', 'integer', Rule::in($labelIds)],
+            'criteria.azure_board' => ['nullable', 'string', 'max:255'],
         ];
     }
 }

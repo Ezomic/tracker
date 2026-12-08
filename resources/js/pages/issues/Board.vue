@@ -20,6 +20,13 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
 import {
+    Select,
+    SelectContent,
+    SelectItem,
+    SelectTrigger,
+    SelectValue,
+} from '@/components/ui/select';
+import {
     Sheet,
     SheetContent,
     SheetDescription,
@@ -67,8 +74,16 @@ const props = defineProps<{
     project?: { key: string; name: string; links: ProjectLinksType } | null;
     workflowStates: WorkflowStateColumn[];
     showArchived: boolean;
+    azureBoards: string[];
     notes: BoardNote[];
 }>();
+
+const azureBoard = ref('all');
+const boardIssues = computed(() =>
+    azureBoard.value === 'all'
+        ? props.issues
+        : props.issues.filter((issue) => issue.azureBoard === azureBoard.value),
+);
 
 function toggleArchived(value: boolean) {
     router.reload({
@@ -143,7 +158,7 @@ const columns = computed<BoardColumn[]>(() => {
     }));
 });
 
-const epics = computed(() => summarizeEpics(props.issues, columns.value));
+const epics = computed(() => summarizeEpics(boardIssues.value, columns.value));
 const showAllEpics = ref(false);
 const epicFocus = ref<EpicFocus>(null);
 const shownEpics = computed(() =>
@@ -160,7 +175,7 @@ const notesPanelCollapsed = useEpicPanelCollapsed(
 
 // Epics live in the panel, so the columns only hold the work itself.
 const cards = computed(() =>
-    props.issues.filter(
+    boardIssues.value.filter(
         (issue) => !isEpic(issue) && matchesEpicFocus(issue, epicFocus.value),
     ),
 );
@@ -337,6 +352,23 @@ function onDrop(event: DragEvent, column: BoardColumn) {
             <h1 class="text-lg font-medium tracking-tight">{{ heading }}</h1>
             <IssueViewToggle active="board" :project-key="project?.key" />
             <ProjectLinks v-if="project" :links="project.links" />
+            <Select v-if="azureBoards.length > 0" v-model="azureBoard">
+                <SelectTrigger class="h-8 w-auto gap-1.5">
+                    <SelectValue :placeholder="$t('azureSync.board')" />
+                </SelectTrigger>
+                <SelectContent>
+                    <SelectItem value="all">{{
+                        $t('azureSync.allBoards')
+                    }}</SelectItem>
+                    <SelectItem
+                        v-for="name in azureBoards"
+                        :key="name"
+                        :value="name"
+                    >
+                        {{ name }}
+                    </SelectItem>
+                </SelectContent>
+            </Select>
             <Label
                 class="ml-auto flex items-center gap-2 text-sm font-normal text-muted-foreground"
             >

@@ -35,6 +35,7 @@ const props = defineProps<{
     projects: Pick<Project, 'id' | 'key' | 'name' | 'links'>[];
     epics: EpicOption[];
     labels: IssueLabel[];
+    azureBoards: string[];
     filters: IssueFilters;
     savedViews: SavedView[];
 }>();
@@ -75,6 +76,7 @@ const priority = ref(props.filters.priority ?? 'all');
 const labelId = ref(
     props.filters.label_id ? String(props.filters.label_id) : 'all',
 );
+const azureBoard = ref(props.filters.azure_board ?? 'all');
 
 const debouncedSearch = refDebounced(search, 300);
 
@@ -91,13 +93,15 @@ function applyFilters() {
             type: type.value !== 'all' ? type.value : undefined,
             priority: priority.value !== 'all' ? priority.value : undefined,
             label_id: labelId.value !== 'all' ? labelId.value : undefined,
+            azure_board:
+                azureBoard.value !== 'all' ? azureBoard.value : undefined,
         },
         { preserveState: true, replace: true, only: ['issues', 'filters'] },
     );
 }
 
 watch(debouncedSearch, applyFilters);
-watch([projectId, status, type, priority, labelId], applyFilters);
+watch([projectId, status, type, priority, labelId, azureBoard], applyFilters);
 
 function clearFilters() {
     search.value = '';
@@ -106,6 +110,7 @@ function clearFilters() {
     type.value = 'all';
     priority.value = 'all';
     labelId.value = 'all';
+    azureBoard.value = 'all';
 }
 
 const hasActiveFilters = computed(
@@ -115,7 +120,8 @@ const hasActiveFilters = computed(
         status.value !== 'all' ||
         type.value !== 'all' ||
         priority.value !== 'all' ||
-        labelId.value !== 'all',
+        labelId.value !== 'all' ||
+        azureBoard.value !== 'all',
 );
 
 const currentCriteria = computed<Partial<IssueFilters>>(() => {
@@ -145,6 +151,10 @@ const currentCriteria = computed<Partial<IssueFilters>>(() => {
         criteria.label_id = Number(labelId.value);
     }
 
+    if (azureBoard.value !== 'all') {
+        criteria.azure_board = azureBoard.value;
+    }
+
     return criteria;
 });
 
@@ -159,6 +169,7 @@ function applyView(criteria: Partial<IssueFilters>) {
     type.value = criteria.type ?? 'all';
     priority.value = criteria.priority ?? 'all';
     labelId.value = criteria.label_id ? String(criteria.label_id) : 'all';
+    azureBoard.value = criteria.azure_board ?? 'all';
 }
 
 const priorityDot: Record<Issue['priority'], string> = {
@@ -377,6 +388,24 @@ function applyBulk(changes: Record<string, unknown>) {
                         :value="String(label.id)"
                     >
                         {{ label.name }}
+                    </SelectItem>
+                </SelectContent>
+            </Select>
+
+            <Select v-if="azureBoards.length > 0" v-model="azureBoard">
+                <SelectTrigger class="h-8 w-auto gap-1.5">
+                    <SelectValue :placeholder="$t('azureSync.board')" />
+                </SelectTrigger>
+                <SelectContent>
+                    <SelectItem value="all">{{
+                        $t('azureSync.allBoards')
+                    }}</SelectItem>
+                    <SelectItem
+                        v-for="board in azureBoards"
+                        :key="board"
+                        :value="board"
+                    >
+                        {{ board }}
                     </SelectItem>
                 </SelectContent>
             </Select>

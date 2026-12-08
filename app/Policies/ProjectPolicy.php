@@ -51,6 +51,11 @@ class ProjectPolicy
             && $this->atLeast($user, $project, ProjectLevel::Admin);
     }
 
+    public function manageAzureSync(User $user, Project $project): bool
+    {
+        return $this->manageDocsSync($user, $project);
+    }
+
     public function createIssue(User $user, Project $project): bool
     {
         return $this->atLeast($user, $project, ProjectLevel::Write);

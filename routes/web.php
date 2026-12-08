@@ -10,6 +10,7 @@ use App\Http\Controllers\LandingController;
 use App\Http\Controllers\NoteController;
 use App\Http\Controllers\NotificationController;
 use App\Http\Controllers\OrganizationController;
+use App\Http\Controllers\ProjectAzureSyncController;
 use App\Http\Controllers\ProjectDocsSyncController;
 use App\Http\Controllers\ProjectMemberController;
 use App\Http\Controllers\ProjectsController;
@@ -47,6 +48,13 @@ Route::middleware(['auth', 'verified'])->group(function () {
         ->name('projects.docs-sync.update');
     Route::post('projects/{project:key}/docs-sync/run', [ProjectDocsSyncController::class, 'run'])
         ->name('projects.docs-sync.run');
+
+    Route::get('projects/{project:key}/azure-sync', [ProjectAzureSyncController::class, 'show'])
+        ->name('projects.azure-sync.show');
+    Route::put('projects/{project:key}/azure-sync', [ProjectAzureSyncController::class, 'update'])
+        ->name('projects.azure-sync.update');
+    Route::post('projects/{project:key}/azure-sync/run', [ProjectAzureSyncController::class, 'run'])
+        ->name('projects.azure-sync.run');
 
     Route::get('projects/{project:key}/webhooks', [ProjectWebhookController::class, 'index'])
         ->name('projects.webhooks.index');

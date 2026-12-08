@@ -90,6 +90,14 @@ class Project extends Model
     }
 
     /**
+     * @return HasOne<AzureSync, $this>
+     */
+    public function azureSync(): HasOne
+    {
+        return $this->hasOne(AzureSync::class);
+    }
+
+    /**
      * @return HasMany<Invitation, $this>
      */
     public function invitations(): HasMany

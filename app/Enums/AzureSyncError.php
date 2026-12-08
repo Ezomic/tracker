@@ -1,0 +1,31 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Enums;
+
+enum AzureSyncError: string
+{
+    case TokenRejected = 'token_rejected';
+    case ProjectNotFound = 'project_not_found';
+    case Forbidden = 'forbidden';
+    case RateLimited = 'rate_limited';
+    case Unreachable = 'unreachable';
+    case AzureError = 'azure_error';
+    case UnexpectedResponse = 'unexpected_response';
+    case Unexpected = 'unexpected';
+
+    public function description(): string
+    {
+        return match ($this) {
+            self::TokenRejected => 'Azure DevOps rejected the token, or it has expired.',
+            self::ProjectNotFound => 'The Azure DevOps organization or project does not exist, or the token cannot see it.',
+            self::Forbidden => 'The token is not allowed to read work items.',
+            self::RateLimited => 'Azure DevOps rate limit reached. The next run will try again.',
+            self::Unreachable => 'Azure DevOps could not be reached.',
+            self::AzureError => 'Azure DevOps returned an error.',
+            self::UnexpectedResponse => 'Azure DevOps sent an answer that could not be read.',
+            self::Unexpected => 'The sync stopped on an unexpected error.',
+        };
+    }
+}
