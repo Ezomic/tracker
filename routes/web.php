@@ -14,6 +14,7 @@ use App\Http\Controllers\OrganizationController;
 use App\Http\Controllers\ProjectAzureSyncController;
 use App\Http\Controllers\ProjectDocsSyncController;
 use App\Http\Controllers\ProjectMemberController;
+use App\Http\Controllers\ProjectReadinessController;
 use App\Http\Controllers\ProjectsController;
 use App\Http\Controllers\ProjectWebhookController;
 use App\Http\Controllers\SavedViewController;
@@ -47,6 +48,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
         ->name('projects.docs-sync.show');
     Route::put('projects/{project:key}/docs-sync', [ProjectDocsSyncController::class, 'update'])
         ->name('projects.docs-sync.update');
+    Route::put('projects/{project:key}/readiness-auto', [ProjectReadinessController::class, 'update'])->name('projects.readiness-auto.update');
     Route::post('projects/{project:key}/docs-sync/run', [ProjectDocsSyncController::class, 'run'])
         ->name('projects.docs-sync.run');
 

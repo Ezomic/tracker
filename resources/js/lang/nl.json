@@ -216,6 +216,11 @@
     "board": {
         "title": "Bord",
         "showArchived": "Gearchiveerd tonen",
+        "readinessAuto": "Laat Claude controleren",
+        "readinessAutoHelp": "Claude controleert elk open ticket één keer, en opnieuw 5 minuten nadat het is gewijzigd, en markeert het als Klaar of Info nodig. Hooguit 100 controles per project per dag.",
+        "readinessPaused": "(gepauzeerd tot morgen)",
+        "ready": "Klaar",
+        "needsInfo": "Info nodig",
         "newIssue": "Nieuw ticket",
         "empty": "Nog geen tickets.",
         "emptyColumn": "Geen tickets",

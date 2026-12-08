@@ -110,6 +110,8 @@ export interface Issue {
     archivedAt: string | null;
     archiveReason: string | null;
     azureBoard: string | null;
+    /** The last readiness verdict, or null when never checked. */
+    ready?: boolean | null;
     childrenCount: number;
     childrenDoneCount: number;
     parent: IssueParent | null;

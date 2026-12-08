@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { Head, Link, router, usePage } from '@inertiajs/vue3';
 import {
+    CircleAlert,
+    CircleCheck,
     Layers,
     NotebookText,
     PanelRightClose,
@@ -55,6 +57,7 @@ import {
     updateState,
     updateStatus,
 } from '@/routes/issues';
+import { update as updateReadinessAuto } from '@/routes/projects/readiness-auto';
 import type {
     BoardIssue,
     BoardNote,
@@ -75,8 +78,25 @@ const props = defineProps<{
     workflowStates: WorkflowStateColumn[];
     showArchived: boolean;
     azureBoards: string[];
+    readinessAuto: {
+        enabled: boolean;
+        canToggle: boolean;
+        paused: boolean;
+    } | null;
     notes: BoardNote[];
 }>();
+
+function toggleReadinessAuto(value: boolean) {
+    if (!props.project) {
+        return;
+    }
+
+    router.put(
+        updateReadinessAuto({ project: props.project.key }).url,
+        { enabled: value },
+        { preserveScroll: true, preserveState: true },
+    );
+}
 
 const azureBoard = ref('all');
 const boardIssues = computed(() =>
@@ -370,7 +390,26 @@ function onDrop(event: DragEvent, column: BoardColumn) {
                 </SelectContent>
             </Select>
             <Label
+                v-if="readinessAuto"
                 class="ml-auto flex items-center gap-2 text-sm font-normal text-muted-foreground"
+                :title="$t('board.readinessAutoHelp')"
+            >
+                <Switch
+                    :model-value="readinessAuto.enabled"
+                    :disabled="!readinessAuto.canToggle"
+                    @update:model-value="toggleReadinessAuto"
+                />
+                {{ $t('board.readinessAuto') }}
+                <span
+                    v-if="readinessAuto.paused"
+                    class="text-xs text-amber-700 dark:text-amber-400"
+                >
+                    {{ $t('board.readinessPaused') }}
+                </span>
+            </Label>
+            <Label
+                class="flex items-center gap-2 text-sm font-normal text-muted-foreground"
+                :class="{ 'ml-auto': !readinessAuto }"
             >
                 <Switch
                     :model-value="showArchived"
@@ -509,6 +548,26 @@ function onDrop(event: DragEvent, column: BoardColumn) {
                                     class="font-mono text-xs text-muted-foreground"
                                 >
                                     {{ issue.identifier }}
+                                </span>
+                                <span
+                                    v-if="issue.ready != null"
+                                    class="inline-flex shrink-0"
+                                    :title="
+                                        issue.ready
+                                            ? $t('board.ready')
+                                            : $t('board.needsInfo')
+                                    "
+                                >
+                                    <CircleCheck
+                                        v-if="issue.ready"
+                                        class="size-3.5 text-emerald-600 dark:text-emerald-400"
+                                        :aria-label="$t('board.ready')"
+                                    />
+                                    <CircleAlert
+                                        v-else
+                                        class="size-3.5 text-amber-600 dark:text-amber-400"
+                                        :aria-label="$t('board.needsInfo')"
+                                    />
                                 </span>
                                 <Badge
                                     v-if="issue.originatingReport"

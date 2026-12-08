@@ -53,6 +53,7 @@ return [
     'anthropic' => [
         'key' => env('ANTHROPIC_API_KEY'),
         'model' => env('ANTHROPIC_MODEL') ?: 'claude-opus-5-5',
+        'readiness_model' => env('ANTHROPIC_READINESS_MODEL') ?: 'claude-haiku-5-5',
     ],
 
 ];

@@ -80,7 +80,7 @@ final class ClaudeReadinessChecker implements ReadinessChecker
             return $client->messages->create(
                 maxTokens: self::MAX_TOKENS,
                 messages: [['role' => 'user', 'content' => $ticket]],
-                model: Cast::string(config('services.anthropic.model')),
+                model: Cast::string(config('services.anthropic.readiness_model')),
                 outputConfig: OutputConfig::with(
                     effort: 'low',
                     format: JSONOutputFormat::with(schema: $this->schema()),
