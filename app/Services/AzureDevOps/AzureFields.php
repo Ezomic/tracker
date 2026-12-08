@@ -32,8 +32,7 @@ final class AzureFields
     }
 
     /**
-     * The issue's values, with its parent as an Azure id. A parent that is
-     * not in Azure yet counts as a change of its own.
+     * The issue's values, with its parent as an Azure id.
      *
      * @return array{title: string, description: string|null, state: string, parent: int|string|null, board: string|null}
      */
@@ -43,9 +42,24 @@ final class AzureFields
             'title' => $issue->title,
             'description' => self::normalize($issue->description),
             'state' => self::state($issue->status),
-            'parent' => $parent === null ? null : ($parent->external_ref !== null && $parent->source === AzureSync::SOURCE ? (int) $parent->external_ref : "new:{$parent->id}"),
+            'parent' => self::parent($parent),
             'board' => $issue->azure_board,
         ];
+    }
+
+    /**
+     * A parent as Azure sees it: its work item id, "new:{id}" for a tracker
+     * issue that belongs on a board but is not in Azure yet, or null for one
+     * that never goes to Azure (from before the sync, another app's, archived).
+     */
+    public static function parent(?Issue $parent): int|string|null
+    {
+        return match (true) {
+            $parent === null => null,
+            $parent->source === AzureSync::SOURCE => (int) $parent->external_ref,
+            $parent->source === null && $parent->azure_board !== null && $parent->archived_at === null => "new:{$parent->id}",
+            default => null,
+        };
     }
 
     /**

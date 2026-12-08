@@ -29,7 +29,10 @@ class PushIssueToAzureJob implements ShouldBeUniqueUntilProcessing, ShouldQueue
     /** How long to wait for a sync run that holds the project's lock. */
     private const int BUSY_SECONDS = 30;
 
-    public int $tries = 3;
+    /** Waiting for a sync run's lock is no failure; only errors count towards giving up. */
+    public int $tries = 0;
+
+    public int $maxExceptions = 3;
 
     public int $uniqueFor = PullAzureBoardsAction::LOCK_SECONDS;
 
@@ -38,6 +41,11 @@ class PushIssueToAzureJob implements ShouldBeUniqueUntilProcessing, ShouldQueue
         $this->onQueue(SyncProjectDocsJob::QUEUE);
         $this->delay(self::DELAY_SECONDS);
         $this->afterCommit();
+    }
+
+    public function retryUntil(): \DateTimeInterface
+    {
+        return now()->addMinutes(30);
     }
 
     public function uniqueId(): string

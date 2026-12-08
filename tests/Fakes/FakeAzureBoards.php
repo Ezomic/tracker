@@ -38,6 +38,9 @@ final class FakeAzureBoards
 
     private ?int $failWritesWith = null;
 
+    /** The next create is saved, but its answer never arrives. */
+    public bool $loseNextCreate = false;
+
     public function __construct(
         public readonly string $organization = 'acme',
         public readonly string $project = 'Product',
@@ -185,8 +188,14 @@ final class FakeAzureBoards
         }
 
         $id = max([0, ...array_keys($this->items)]) + 100;
-        $this->add($id, 'untitled', ['type' => $type, 'rev' => 0]);
+        $this->add($id, 'untitled', ['type' => $type, 'rev' => 0, 'mine' => true]);
         $this->apply($id, $operations);
+
+        if ($this->loseNextCreate) {
+            $this->loseNextCreate = false;
+
+            return Http::response(['message' => 'gateway timeout'], 504);
+        }
 
         return Http::response($this->payload($this->items[$id]));
     }
@@ -261,6 +270,16 @@ final class FakeAzureBoards
 
     private function wiql(string $query): mixed
     {
+        if (str_contains($query, '[System.CreatedBy] = @Me')) {
+            preg_match("/\[System\.AreaPath\] = '((?:[^']|'')*)'/", $query, $area);
+            preg_match("/\[System\.Title\] = '((?:[^']|'')*)'/", $query, $title);
+            $mine = array_filter($this->items, fn (array $item): bool => ($item['mine'] ?? false)
+                && $item['area'] === str_replace("''", "'", $area[1])
+                && $item['title'] === str_replace("''", "'", $title[1]));
+
+            return Http::response(['workItems' => array_values(array_map(fn (array $item): array => ['id' => $item['id']], $mine))]);
+        }
+
         preg_match('/\[System\.AreaPath\] IN \((.*?)\)/', $query, $in);
         preg_match_all("/'((?:[^']|'')*)'/", $in[1] ?? '', $quoted);
         $areas = array_map(fn (string $area): string => str_replace("''", "'", $area), $quoted[1]);

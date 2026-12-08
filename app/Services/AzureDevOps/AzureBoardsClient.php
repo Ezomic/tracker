@@ -141,6 +141,26 @@ class AzureBoardsClient
         return $items;
     }
 
+    /**
+     * Items with this title in this area that the token's own user created
+     * at or after a moment.
+     *
+     * @return list<int>
+     */
+    public function idsCreatedByMe(string $title, string $area, DateTimeInterface $since): array
+    {
+        $moment = CarbonImmutable::instance($since)->utc()->subMinute()->format('Y-m-d\TH:i:s.v\Z');
+        $query = 'SELECT [System.Id] FROM WorkItems WHERE [System.TeamProject] = @project'
+            ." AND [System.AreaPath] = {$this->literal($area)}"
+            ." AND [System.Title] = {$this->literal($title)}"
+            ." AND [System.CreatedBy] = @Me AND [System.CreatedDate] >= '{$moment}' ORDER BY [System.Id]";
+
+        $response = $this->post($this->projectUrl('/_apis/wit/wiql'), ['timePrecision' => 'true'], ['query' => $query]);
+        $this->guard($response);
+
+        return array_map(fn (array $item): int => $this->id($item['id'] ?? null), $this->list($response, 'workItems'));
+    }
+
     public function workItem(int $id): ?AzureWorkItem
     {
         return $this->workItems([$id])[$id] ?? null;

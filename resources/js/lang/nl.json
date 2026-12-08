@@ -644,7 +644,7 @@
         "azureProject": "Azure DevOps-project",
         "token": "Persoonlijk toegangstoken",
         "tokenKept": "Opgeslagen. Laat leeg om het te behouden.",
-        "tokenHint": "Heeft Work Items (Read) nodig. Het wordt versleuteld opgeslagen en nooit meer getoond.",
+        "tokenHint": "Heeft Work Items (Read & write) nodig. Het wordt versleuteld opgeslagen en nooit meer getoond.",
         "boards": "Borden",
         "boardsAfterSave": "Sla eerst de organisatie, het project en het token op; daarna worden de borden getoond.",
         "defaultBoard": "Standaardbord",

@@ -107,8 +107,10 @@ describe('new issues', function () {
     });
 
     it('creates a parent that is not in Azure yet first, as an Epic', function () {
+        // Filed on a board while pushing was off for a moment: it belongs in Azure but is not there yet.
         $project = pushingProject(['push_enabled' => false]);
         $parent = Issue::factory()->for($project)->create(['title' => 'Ouder']);
+        $parent->forceFill(['azure_board' => 'Control center'])->saveQuietly();
         $project->azureSync->update(['push_enabled' => true]);
 
         $child = Issue::factory()->for($project)->create(['parent_id' => $parent->id]);
@@ -116,6 +118,88 @@ describe('new issues', function () {
         $parent->refresh();
         expect($this->azure->items[(int) $parent->external_ref]['type'])->toBe('Epic')
             ->and($this->azure->items[(int) $child->refresh()->external_ref]['parent'])->toBe((int) $parent->external_ref);
+    });
+});
+
+describe('parents it cannot or need not send', function () {
+    it('never creates a parent from before the sync, and does not keep trying', function () {
+        $project = Project::factory()->create();
+        $before = Issue::factory()->for($project)->create();
+        AzureSync::factory()->for($project)->create(['push_enabled' => true]);
+
+        $child = Issue::factory()->for($project)->create(['parent_id' => $before->id]);
+        pullFrom($project);
+        pullFrom($project);
+
+        expect($this->azure->writes)->toHaveCount(1)
+            ->and($this->azure->items[(int) $child->refresh()->external_ref]['parent'])->toBeNull()
+            ->and($before->refresh()->source)->toBeNull();
+    });
+
+    it('does not keep sending a parent another app filed', function () {
+        $issue = importedIssue($this->azure);
+        $foreign = Issue::factory()->for($issue->project)->create(['source' => 'snag', 'external_ref' => 'x1']);
+
+        $issue->update(['parent_id' => $foreign->id]);
+        pullFrom($issue->project);
+
+        expect($this->azure->writes)->toBe([]);
+    });
+
+    it('keeps the Azure parent of an issue the tracker shows without one', function () {
+        $this->azure
+            ->add(1, 'Epic', ['type' => 'Epic'])
+            ->add(2, 'Issue', ['type' => 'Issue', 'parent' => 1])
+            ->add(3, 'Task', ['parent' => 2]);
+        $project = pushingProject();
+        pullFrom($project);
+        $middle = workItemIssue($project, 2);
+        expect($middle->parent_id)->toBeNull();
+
+        $middle->update(['title' => 'Issue, hernoemd']);
+        pullFrom($project);
+        pullFrom($project);
+
+        expect($this->azure->items[2]['parent'])->toBe(1)
+            ->and($this->azure->items[2]['title'])->toBe('Issue, hernoemd')
+            ->and($this->azure->writes)->toHaveCount(1);
+    });
+});
+
+describe('a lost answer', function () {
+    it('adopts an item whose create answer got lost, instead of making a second', function () {
+        Queue::fake();
+        $project = pushingProject();
+        $issue = Issue::factory()->for($project)->create(['title' => 'Eenmalig']);
+        $this->azure->loseNextCreate = true;
+
+        expect(fn () => app(PushIssueToAzureAction::class)->handle($issue))->toThrow(AzureSyncFailed::class);
+        app(PushIssueToAzureAction::class)->handle($issue);
+
+        $made = array_filter($this->azure->items, fn (array $item): bool => $item['title'] === 'Eenmalig');
+        expect($made)->toHaveCount(1)
+            ->and((int) $issue->refresh()->external_ref)->toBe(array_key_first($made));
+    });
+
+    it('does not adopt an item another issue is already linked to', function () {
+        Queue::fake();
+        $project = pushingProject();
+        $first = Issue::factory()->for($project)->create(['title' => 'Zelfde titel']);
+        app(PushIssueToAzureAction::class)->handle($first);
+        $second = Issue::factory()->for($project)->create(['title' => 'Zelfde titel']);
+
+        app(PushIssueToAzureAction::class)->handle($second);
+
+        expect($second->refresh()->external_ref)->not->toBe($first->refresh()->external_ref)
+            ->and(array_filter($this->azure->items, fn (array $item): bool => $item['title'] === 'Zelfde titel'))->toHaveCount(2);
+    });
+
+    it('keeps retrying while a sync run holds the lock, counting only errors', function () {
+        $job = new PushIssueToAzureJob(Issue::factory()->create());
+
+        expect($job->tries)->toBe(0)
+            ->and($job->maxExceptions)->toBe(3)
+            ->and($job->retryUntil()->greaterThan(now()))->toBeTrue();
     });
 });
 

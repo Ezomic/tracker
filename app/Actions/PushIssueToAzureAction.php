@@ -11,6 +11,7 @@ use App\Services\AzureDevOps\AzureBoardsClient;
 use App\Services\AzureDevOps\AzureFields;
 use App\Services\AzureDevOps\AzureSyncFailed;
 use App\Services\AzureDevOps\AzureWorkItem;
+use App\Support\Cast;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\Cache;
 
@@ -125,13 +126,16 @@ class PushIssueToAzureAction
             ...($parent === null ? [] : [['op' => 'add', 'path' => '/relations/-', 'value' => $client->parentLink($parent)]]),
         ];
 
-        $item = $client->create($issue->children()->exists() ? 'Epic' : 'Task', $operations);
+        // A create whose answer got lost (a timeout, a failed save here) already made the
+        // item; adopt it so a retry makes no duplicate. A create is all or nothing in Azure.
+        $item = $this->createdEarlier($sync, $client, $issue)
+            ?? $client->create($issue->children()->exists() ? 'Epic' : 'Task', $operations);
 
         $issue->forceFill([
             'source' => AzureSync::SOURCE,
             'external_ref' => (string) $item->id,
             'azure_rev' => $item->rev,
-            'azure_synced' => AzureFields::snapshot($item, (string) $issue->azure_board, $issue->description, $item->parentId),
+            'azure_synced' => AzureFields::snapshot($item, (string) $issue->azure_board, $issue->description, $parent),
         ])->save();
 
         $this->makeEpic($client, $sync, $parent);
@@ -163,6 +167,8 @@ class PushIssueToAzureAction
 
         $operations = [];
         $parent = null;
+        // The parent the tracker shows, which nesting may leave unlinked even though Azure has one.
+        $knownParent = $issue->azure_synced['parent'] ?? null;
 
         foreach ($changed as $field) {
             if ($field === 'parent') {
@@ -187,10 +193,30 @@ class PushIssueToAzureAction
 
         $issue->forceFill([
             'azure_rev' => $updated->rev,
-            'azure_synced' => AzureFields::snapshot($updated, (string) $issue->azure_board, $issue->description, $updated->parentId),
+            'azure_synced' => AzureFields::snapshot($updated, (string) $issue->azure_board, $issue->description, in_array('parent', $changed, true) ? $parent : $knownParent),
         ])->save();
 
         $this->makeEpic($client, $sync, $parent);
+    }
+
+    /** An item this token made for the issue since it was filed, that no issue is linked to yet. */
+    private function createdEarlier(AzureSync $sync, AzureBoardsClient $client, Issue $issue): ?AzureWorkItem
+    {
+        $ids = $client->idsCreatedByMe($issue->title, (string) $sync->areaFor($issue->azure_board), $issue->created_at ?? now());
+
+        if ($ids === []) {
+            return null;
+        }
+
+        $linked = Issue::query()
+            ->where('project_id', $issue->project_id)
+            ->where('source', AzureSync::SOURCE)
+            ->whereIn('external_ref', array_map(strval(...), $ids))
+            ->pluck('external_ref')
+            ->all();
+        $free = array_values(array_diff($ids, Cast::ints($linked)));
+
+        return $free === [] ? null : $client->workItem($free[0]);
     }
 
     /** Take over what Azure changed since the last sync, so only tracker changes are left to send. */
@@ -238,20 +264,14 @@ class PushIssueToAzureAction
     private function parentRef(AzureSync $sync, AzureBoardsClient $client, Issue $issue): ?int
     {
         $parent = $issue->parent;
+        $ref = AzureFields::parent($parent);
 
-        if ($parent === null || $parent->archived_at !== null) {
-            return null;
-        }
-
-        if ($parent->source === null) {
-            if ($parent->azure_board === null) {
-                $parent->forceFill(['azure_board' => $issue->azure_board])->save();
-            }
-
+        if ($parent !== null && is_string($ref)) {
             $this->create($sync, $client, $parent);
+            $ref = AzureFields::parent($parent);
         }
 
-        return $parent->source === AzureSync::SOURCE ? (int) $parent->external_ref : null;
+        return is_int($ref) ? $ref : null;
     }
 
     /**

@@ -644,7 +644,7 @@
         "azureProject": "Azure DevOps project",
         "token": "Personal access token",
         "tokenKept": "Stored. Leave empty to keep it.",
-        "tokenHint": "Needs Work Items (Read). It is stored encrypted and never shown again.",
+        "tokenHint": "Needs Work Items (Read & write). It is stored encrypted and never shown again.",
         "boards": "Boards",
         "boardsAfterSave": "Save the organization, project and token first; the boards are listed after that.",
         "defaultBoard": "Default board",

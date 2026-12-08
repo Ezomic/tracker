@@ -720,7 +720,9 @@ const statusDot: Record<Issue['status'], string> = {
                                 <span class="font-medium text-foreground">
                                     {{
                                         item.user?.name ??
-                                        $t('activity.someone')
+                                        (item.type === 'azure_conflict'
+                                            ? 'Azure Boards'
+                                            : $t('activity.someone'))
                                     }}
                                 </span>
                                 {{ describeActivity(item) }}
