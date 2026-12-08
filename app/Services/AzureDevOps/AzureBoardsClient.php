@@ -16,9 +16,9 @@ use Illuminate\Support\Facades\Http;
 use Throwable;
 
 /**
- * Read-only access to one Azure DevOps project's boards with a project's own
- * token. The host is fixed; organization and project names only fill path
- * segments.
+ * Access to one Azure DevOps project's boards with a project's own token. The
+ * host is fixed; organization and project names only fill path segments. It
+ * creates and updates work items, and never deletes one.
  */
 class AzureBoardsClient
 {
@@ -132,13 +132,108 @@ class AzureBoardsClient
 
             foreach ($values as $value) {
                 if (is_array($value)) {
-                    $item = $this->workItem($value);
+                    $item = $this->toWorkItem($value);
                     $items[$item->id] = $item;
                 }
             }
         }
 
         return $items;
+    }
+
+    /**
+     * Items with this title in this area that the token's own user created
+     * at or after a moment.
+     *
+     * @return list<int>
+     */
+    public function idsCreatedByMe(string $title, string $area, DateTimeInterface $since): array
+    {
+        $moment = CarbonImmutable::instance($since)->utc()->subMinute()->format('Y-m-d\TH:i:s.v\Z');
+        $query = 'SELECT [System.Id] FROM WorkItems WHERE [System.TeamProject] = @project'
+            ." AND [System.AreaPath] = {$this->literal($area)}"
+            ." AND [System.Title] = {$this->literal($title)}"
+            ." AND [System.CreatedBy] = @Me AND [System.CreatedDate] >= '{$moment}' ORDER BY [System.Id]";
+
+        $response = $this->post($this->projectUrl('/_apis/wit/wiql'), ['timePrecision' => 'true'], ['query' => $query]);
+        $this->guard($response);
+
+        return array_map(fn (array $item): int => $this->id($item['id'] ?? null), $this->list($response, 'workItems'));
+    }
+
+    public function workItem(int $id): ?AzureWorkItem
+    {
+        return $this->workItems([$id])[$id] ?? null;
+    }
+
+    /**
+     * @param  list<array<string, mixed>>  $operations  JSON Patch operations
+     */
+    public function create(string $type, array $operations): AzureWorkItem
+    {
+        return $this->toWorkItem($this->write('post', $this->createUrl($type), $operations));
+    }
+
+    /**
+     * Has Azure check a create without saving anything.
+     *
+     * @param  list<array<string, mixed>>  $operations  JSON Patch operations
+     */
+    public function validateCreate(string $type, array $operations): void
+    {
+        $this->write('post', $this->createUrl($type), $operations, ['validateOnly' => 'true']);
+    }
+
+    /**
+     * Fails with Changed when the item is no longer at this revision.
+     *
+     * @param  list<array<string, mixed>>  $operations  JSON Patch operations
+     */
+    public function update(int $id, int $rev, array $operations): AzureWorkItem
+    {
+        return $this->toWorkItem($this->write('patch', $this->projectUrl('/_apis/wit/workitems/'.$id), [
+            ['op' => 'test', 'path' => '/rev', 'value' => $rev],
+            ...$operations,
+        ]));
+    }
+
+    /** @return array<string, mixed> */
+    public function parentLink(int $parentId): array
+    {
+        return [
+            'rel' => self::PARENT_LINK,
+            'url' => self::HOST.'/'.$this->segment($this->organization).'/_apis/wit/workItems/'.$parentId,
+        ];
+    }
+
+    /**
+     * @param  'post'|'patch'  $method
+     * @param  list<array<string, mixed>>  $operations
+     * @param  array<string, string>  $query
+     * @return array<mixed>
+     */
+    private function write(string $method, string $url, array $operations, array $query = []): array
+    {
+        $target = $url.'?'.http_build_query($this->withVersion($query + ['$expand' => 'relations']));
+
+        $response = $this->send(fn (PendingRequest $request): Response => $request
+            ->withBody(json_encode($operations, JSON_THROW_ON_ERROR), 'application/json-patch+json')
+            ->{$method}($target));
+
+        // A failed revision test; which of the two Azure sends is not documented.
+        if (in_array($response->status(), [409, 412], true)) {
+            throw new AzureSyncFailed(AzureSyncError::Changed);
+        }
+
+        $this->guard($response);
+        $value = $response->json();
+
+        return is_array($value) ? $value : $this->unreadable();
+    }
+
+    private function createUrl(string $type): string
+    {
+        return $this->projectUrl('/_apis/wit/workitems/$'.$this->segment($type));
     }
 
     private function teamFieldValues(string $team): Response
@@ -153,7 +248,7 @@ class AzureBoardsClient
     /**
      * @param  array<mixed>  $value
      */
-    private function workItem(array $value): AzureWorkItem
+    private function toWorkItem(array $value): AzureWorkItem
     {
         $fields = $value['fields'] ?? null;
 
@@ -162,6 +257,7 @@ class AzureBoardsClient
         }
 
         $description = $fields['System.Description'] ?? null;
+        [$parentId, $parentRelation] = $this->parent($value['relations'] ?? null);
 
         return new AzureWorkItem(
             id: $this->id($value['id'] ?? null),
@@ -171,26 +267,30 @@ class AzureBoardsClient
             state: $this->text($fields['System.State'] ?? null),
             area: $this->text($fields['System.AreaPath'] ?? null),
             description: is_string($description) && trim($description) !== '' ? $description : null,
-            parentId: $this->parentId($value['relations'] ?? null),
+            parentId: $parentId,
             changedAt: $this->moment($fields['System.ChangedDate'] ?? null),
+            parentRelation: $parentRelation,
         );
     }
 
-    private function parentId(mixed $relations): ?int
+    /**
+     * @return array{0: int|null, 1: int|null} the parent's id and the link's position
+     */
+    private function parent(mixed $relations): array
     {
         if (! is_array($relations)) {
-            return null;
+            return [null, null];
         }
 
-        foreach ($relations as $relation) {
+        foreach (array_values($relations) as $index => $relation) {
             if (is_array($relation) && ($relation['rel'] ?? null) === self::PARENT_LINK) {
                 $url = Cast::string($relation['url'] ?? null);
 
-                return preg_match('#/workItems/(\d+)\z#i', $url, $match) === 1 ? (int) $match[1] : $this->unreadable();
+                return preg_match('#/workItems/(\d+)\z#i', $url, $match) === 1 ? [(int) $match[1], $index] : $this->unreadable();
             }
         }
 
-        return null;
+        return [null, null];
     }
 
     /**

@@ -161,7 +161,11 @@ export interface AppNotification {
     read: boolean;
     createdAt: string | null;
     data: {
-        type: 'issue_assigned' | 'comment_mention' | 'issue_commented';
+        type:
+            | 'issue_assigned'
+            | 'comment_mention'
+            | 'issue_commented'
+            | 'azure_conflict';
         issueIdentifier: string;
         issueTitle: string;
         actorName: string;

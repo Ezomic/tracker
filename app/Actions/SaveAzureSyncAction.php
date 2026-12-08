@@ -17,12 +17,13 @@ class SaveAzureSyncAction
      *
      * @param  list<array{team: string, area: string}>  $boards
      */
-    public function handle(Project $project, string $organization, string $azureProject, ?string $token, array $boards, ?string $defaultBoard): AzureSync
+    public function handle(Project $project, string $organization, string $azureProject, ?string $token, array $boards, ?string $defaultBoard, bool $push = false): AzureSync
     {
-        return DB::transaction(function () use ($project, $organization, $azureProject, $token, $boards, $defaultBoard): AzureSync {
+        return DB::transaction(function () use ($project, $organization, $azureProject, $token, $boards, $defaultBoard, $push): AzureSync {
             $sync = $project->azureSync()->firstOrNew();
             $sync->fill([
                 'enabled' => true,
+                'push_enabled' => $push,
                 'organization' => $organization,
                 'azure_project' => $azureProject,
                 'boards' => $boards,

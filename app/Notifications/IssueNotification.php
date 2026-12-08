@@ -13,7 +13,7 @@ class IssueNotification extends Notification
     public function __construct(
         public string $type,
         public Issue $issue,
-        public User $actor,
+        public User|string $actor,
         public ?string $excerpt = null,
     ) {}
 
@@ -34,7 +34,7 @@ class IssueNotification extends Notification
             'type' => $this->type,
             'issueIdentifier' => $this->issue->identifier,
             'issueTitle' => $this->issue->title,
-            'actorName' => $this->actor->name,
+            'actorName' => is_string($this->actor) ? $this->actor : $this->actor->name,
             'excerpt' => $this->excerpt,
         ];
     }

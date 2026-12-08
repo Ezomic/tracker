@@ -12,6 +12,7 @@ enum AzureSyncError: string
     case RateLimited = 'rate_limited';
     case Unreachable = 'unreachable';
     case AzureError = 'azure_error';
+    case Changed = 'changed';
     case UnexpectedResponse = 'unexpected_response';
     case Unexpected = 'unexpected';
 
@@ -20,10 +21,11 @@ enum AzureSyncError: string
         return match ($this) {
             self::TokenRejected => 'Azure DevOps rejected the token, or it has expired.',
             self::ProjectNotFound => 'The Azure DevOps organization or project does not exist, or the token cannot see it.',
-            self::Forbidden => 'The token is not allowed to read work items.',
+            self::Forbidden => 'The token is not allowed to read or write work items.',
             self::RateLimited => 'Azure DevOps rate limit reached. The next run will try again.',
             self::Unreachable => 'Azure DevOps could not be reached.',
             self::AzureError => 'Azure DevOps returned an error.',
+            self::Changed => 'A work item changed in Azure Boards while it was being updated. The next run will try again.',
             self::UnexpectedResponse => 'Azure DevOps sent an answer that could not be read.',
             self::Unexpected => 'The sync stopped on an unexpected error.',
         };

@@ -20,8 +20,9 @@ use Illuminate\Support\Facades\Cache;
 use Throwable;
 
 /**
- * Bring a project's issues up to date with its Azure boards. Reads only:
- * nothing is ever written to Azure.
+ * Bring a project's issues up to date with its Azure boards. When the project
+ * sends its changes too, tracker changes Azure has not seen yet go out first,
+ * which also retries pushes that failed.
  */
 class PullAzureBoardsAction
 {
@@ -40,7 +41,7 @@ class PullAzureBoardsAction
     public function __construct(
         private readonly ApplyAzureWorkItemAction $apply,
         private readonly ArchiveIssueAction $archive,
-        private readonly SetIssueParentAction $parent,
+        private readonly PushIssueToAzureAction $push,
         private readonly RecordAzureSyncFailureAction $failure,
     ) {}
 
@@ -77,7 +78,9 @@ class PullAzureBoardsAction
         }
 
         try {
-            return NotifyIssueWebhooksAction::batch(fn (): AzureSync => $this->pull($sync, AzureBoardsClient::for($sync)));
+            return NotifyIssueWebhooksAction::batch(fn (): AzureSync => PushIssueToAzureAction::withoutPushing(
+                fn (): AzureSync => $this->pull($sync, AzureBoardsClient::for($sync)),
+            ));
         } catch (AzureSyncFailed $failed) {
             return $this->failure->handle($sync, $failed->error);
         } catch (Throwable $exception) {
@@ -96,6 +99,12 @@ class PullAzureBoardsAction
         // synced issue would look gone.
         if ($areas === []) {
             return $this->succeeded($sync, ['imported_count' => 0, 'updated_count' => 0, 'archived_count' => 0], $sync->watermark);
+        }
+
+        if ($sync->push_enabled) {
+            foreach ($this->push->pending($sync) as $issue) {
+                $this->push->push($sync, $client, $issue);
+            }
         }
 
         // From before the first query, so an item changed while this run reads
@@ -201,6 +210,7 @@ class PullAzureBoardsAction
         uasort($items, fn (AzureWorkItem $a, AzureWorkItem $b): int => (self::LINK_ORDER[$a->type] ?? 2) <=> (self::LINK_ORDER[$b->type] ?? 2));
 
         $synced = $this->syncedIssues($project);
+        $byId = $synced->keyBy('id');
         $parentIds = Issue::query()->where('project_id', $project->id)->whereNotNull('parent_id')->pluck('parent_id')->all();
         $hasChildren = array_fill_keys(Cast::ints($parentIds), true);
 
@@ -212,18 +222,15 @@ class PullAzureBoardsAction
                 continue;
             }
 
-            if ($parent !== null && ($parent->parent_id !== null || isset($hasChildren[$issue->id]))) {
+            if ($parent !== null && ! ApplyAzureWorkItemAction::nests($parent, isset($hasChildren[$issue->id]))) {
                 $parent = null;
             }
 
-            if ($issue->parent_id !== $parent?->id) {
-                // The activity log names the parent; set it so it is not lazy loaded.
-                $issue->setRelation('parent', $parent);
-                $this->parent->handle($issue, $parent);
+            $current = $issue->parent_id === null ? null : ($byId->get($issue->parent_id) ?? Issue::query()->find($issue->parent_id));
+            $this->apply->linkParent($issue, $item, $parent, $current);
 
-                if ($parent !== null) {
-                    $hasChildren[$parent->id] = true;
-                }
+            if ($issue->parent_id !== null) {
+                $hasChildren[$issue->parent_id] = true;
             }
         }
     }

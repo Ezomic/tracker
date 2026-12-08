@@ -34,6 +34,7 @@ class SaveAzureSyncRequest extends FormRequest
 
         return [
             'enabled' => ['required', 'boolean'],
+            'push_enabled' => ['sometimes', 'boolean'],
             'organization' => ['required', 'string', 'regex:'.AzureBoardsClient::NAME_PATTERN],
             'azure_project' => ['required', 'string', 'regex:'.AzureBoardsClient::NAME_PATTERN],
             'token' => [$this->storedToken() === null ? 'required' : 'nullable', 'string', 'max:512'],

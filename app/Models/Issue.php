@@ -41,6 +41,7 @@ use Illuminate\Support\Str;
  * @property string|null $external_reporter
  * @property string|null $azure_board
  * @property int|null $azure_rev
+ * @property array{title: string, description: string|null, description_hash: string|null, state: string, parent: int|null, board: string}|null $azure_synced
  * @property IssuePriority $priority
  * @property IssueStatus $status
  * @property int|null $workflow_state_id
@@ -406,6 +407,7 @@ class Issue extends Model
             'closed_at' => 'datetime',
             'archived_at' => 'datetime',
             'azure_rev' => 'integer',
+            'azure_synced' => 'array',
         ];
     }
 }

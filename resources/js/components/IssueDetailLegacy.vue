@@ -118,6 +118,13 @@ function describeActivity(
             return t('activity.prOpened');
         case 'pr_merged':
             return t('activity.prMerged');
+        case 'azure_conflict': {
+            const field = t(`activity.azureFields.${data.field}`);
+
+            return data.lost && data.field !== 'description'
+                ? t('activity.azureConflictLost', { field, lost: data.lost })
+                : t('activity.azureConflict', { field });
+        }
         default:
             return item.type.replace(/_/g, ' ');
     }
@@ -655,7 +662,12 @@ const statusDot: Record<Issue['status'], string> = {
                         />
                         <span>
                             <span class="font-medium text-foreground">
-                                {{ item.user?.name ?? $t('activity.someone') }}
+                                {{
+                                    item.user?.name ??
+                                    (item.type === 'azure_conflict'
+                                        ? 'Azure Boards'
+                                        : $t('activity.someone'))
+                                }}
                             </span>
                             {{ describeActivity(item) }}
                         </span>

@@ -76,6 +76,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::get('issues/{issue:identifier}', [IssueController::class, 'show'])->name('issues.show');
     Route::patch('issues/{issue:identifier}', [IssueController::class, 'update'])->name('issues.update');
     Route::patch('issues/{issue:identifier}/status', [IssueController::class, 'updateStatus'])->name('issues.updateStatus');
+    Route::patch('issues/{issue:identifier}/azure-board', [IssueController::class, 'updateAzureBoard'])->name('issues.updateAzureBoard');
     Route::patch('issues/{issue:identifier}/reorder', [IssueController::class, 'reorder'])->name('issues.reorder');
     Route::patch('issues/{issue:identifier}/state', [IssueController::class, 'updateState'])->name('issues.updateState');
     Route::patch('issues/{issue:identifier}/parent', [IssueController::class, 'updateParent'])->name('issues.updateParent');

@@ -25,6 +25,7 @@ const props = defineProps<{
     canArchive: boolean;
     currentUserId: number;
     attachments: IssueAttachment[];
+    azureBoardOptions: string[];
 }>();
 
 // Temporary scaffolding for comparing the TRACK-137 redesign against what it
