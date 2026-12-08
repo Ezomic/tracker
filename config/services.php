@@ -21,6 +21,11 @@ return [
         'docs_organization_id' => env('GITHUB_DOCS_ORGANIZATION_ID'),
     ],
 
+    'notion' => [
+        'api_key' => env('NOTION_API_KEY'),
+        'version' => '2026-03-11',
+    ],
+
     'postmark' => [
         'key' => env('POSTMARK_API_KEY'),
     ],
