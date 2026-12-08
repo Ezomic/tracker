@@ -1,0 +1,151 @@
+<?php
+
+declare(strict_types=1);
+
+use App\Enums\IssueStatus;
+use App\Enums\OrganizationRole;
+use App\Enums\ProjectLevel;
+use App\Models\Issue;
+use App\Models\Project;
+use App\Models\User;
+use Illuminate\Http\Client\Request;
+use Illuminate\Support\Facades\Http;
+use Inertia\Testing\AssertableInertia;
+
+/**
+ * A project in the trusted organization with Claude's repository chosen, its
+ * owner, and a backlog ticket.
+ *
+ * @return array{0: User, 1: Project, 2: Issue}
+ */
+function agentProject(): array
+{
+    config()->set('services.github.agent_token', 'ghp-test');
+    [$organization, $user] = organizationWith(OrganizationRole::Owner);
+    trustForDocsSync($organization);
+    $project = projectInOrganization($organization, $user, [
+        'key' => 'AGT',
+        'github_repos' => ['https://github.com/Ezomic/tracker'],
+        'agent_repo' => 'https://github.com/Ezomic/tracker',
+    ]);
+    $issue = Issue::factory()->create(['project_id' => $project->id, 'title' => 'Export to PDF', 'status' => IssueStatus::Backlog]);
+
+    return [$user, $project, $issue];
+}
+
+function fakeGitHubActions(int $dispatchStatus = 200, array $dispatchBody = ['workflow_run_id' => 7, 'html_url' => 'https://github.com/Ezomic/tracker/actions/runs/7']): void
+{
+    Http::fake([
+        'api.github.com/repos/Ezomic/tracker/actions/workflows/claude-ticket.yml/dispatches' => Http::response($dispatchBody, $dispatchStatus),
+        'api.github.com/repos/Ezomic/tracker' => Http::response(['default_branch' => 'main']),
+    ]);
+}
+
+it('starts the workflow on the default branch with the ticket, and moves the ticket to in progress', function () {
+    [$user, , $issue] = agentProject();
+    fakeGitHubActions();
+
+    $this->actingAs($user)->post("/issues/{$issue->identifier}/agent")->assertRedirect()->assertSessionHasNoErrors();
+
+    Http::assertSent(fn (Request $request) => str_ends_with($request->url(), '/dispatches')
+        && $request->hasHeader('Authorization', 'Bearer ghp-test')
+        && $request['ref'] === 'main'
+        && $request['inputs']['identifier'] === $issue->identifier
+        && $request['inputs']['branch'] === $issue->branch_name
+        && str_contains($request['inputs']['ticket'], 'Export to PDF'));
+    expect($issue->refresh()->status)->toBe(IssueStatus::InProgress)
+        ->and($issue->activities()->where('type', 'agent_started')->sole()->data)->toBe(['url' => 'https://github.com/Ezomic/tracker/actions/runs/7']);
+});
+
+it('links to the workflow runs when GitHub gives no run', function () {
+    [$user, , $issue] = agentProject();
+    fakeGitHubActions(204, []);
+
+    $this->actingAs($user)->post("/issues/{$issue->identifier}/agent")->assertSessionHasNoErrors();
+
+    expect($issue->activities()->where('type', 'agent_started')->sole()->data['url'])
+        ->toBe('https://github.com/Ezomic/tracker/actions/workflows/claude-ticket.yml');
+});
+
+it('leaves a ticket that is already further along where it is', function () {
+    [$user, , $issue] = agentProject();
+    $issue->forceFill(['status' => IssueStatus::InReview])->save();
+    fakeGitHubActions();
+
+    $this->actingAs($user)->post("/issues/{$issue->identifier}/agent");
+
+    expect($issue->refresh()->status)->toBe(IssueStatus::InReview);
+});
+
+it('starts one run for a double click', function () {
+    [$user, , $issue] = agentProject();
+    fakeGitHubActions();
+
+    $this->actingAs($user)->post("/issues/{$issue->identifier}/agent")->assertSessionHasNoErrors();
+    $this->actingAs($user)->post("/issues/{$issue->identifier}/agent")->assertSessionHasErrors('agent');
+
+    Http::assertSentCount(2);
+});
+
+it('explains a missing workflow and lets you try again after fixing it', function () {
+    [$user, , $issue] = agentProject();
+    Http::fake([
+        'api.github.com/repos/Ezomic/tracker/actions/workflows/claude-ticket.yml/dispatches' => Http::sequence()
+            ->push(['message' => 'Not Found'], 404)
+            ->push(['html_url' => 'https://github.com/Ezomic/tracker/actions/runs/8']),
+        'api.github.com/repos/Ezomic/tracker' => Http::response(['default_branch' => 'main']),
+    ]);
+
+    $this->actingAs($user)->post("/issues/{$issue->identifier}/agent")->assertSessionHasErrors(['agent' => __('The repository :repository has no :workflow workflow, or the token cannot see it.', ['repository' => 'Ezomic/tracker', 'workflow' => '.github/workflows/claude-ticket.yml'])]);
+
+    expect($issue->refresh()->status)->toBe(IssueStatus::Backlog);
+
+    $this->actingAs($user)->post("/issues/{$issue->identifier}/agent")->assertSessionHasNoErrors();
+});
+
+it('refuses members who cannot manage the project', function () {
+    [, $project, $issue] = agentProject();
+    Http::fake();
+
+    $this->actingAs(member($project, ProjectLevel::Write))->post("/issues/{$issue->identifier}/agent")->assertForbidden();
+
+    Http::assertNothingSent();
+});
+
+it('refuses without a token, without a chosen repository, or outside the trusted organization', function (Closure $break) {
+    [$user, $project, $issue] = agentProject();
+    $break($project);
+    Http::fake();
+
+    $this->actingAs($user)->post("/issues/{$issue->identifier}/agent")->assertForbidden();
+
+    Http::assertNothingSent();
+})->with([
+    'no token' => fn () => config()->set('services.github.agent_token', ''),
+    'no repository' => fn (Project $project) => $project->forceFill(['agent_repo' => null])->save(),
+    'repository no longer linked' => fn (Project $project) => $project->forceFill(['github_repos' => ['https://github.com/Ezomic/other']])->save(),
+    'untrusted organization' => fn () => config()->set('services.github.docs_organization_id', null),
+]);
+
+it('shows the button only to project admins when it can run', function () {
+    [$user, $project, $issue] = agentProject();
+
+    $this->actingAs($user)->get("/issues/{$issue->identifier}")->assertOk()->assertInertia(fn (AssertableInertia $page) => $page
+        ->where('agentRepository', 'Ezomic/tracker'));
+
+    $this->actingAs(member($project, ProjectLevel::Write))->get("/issues/{$issue->identifier}")->assertOk()->assertInertia(fn (AssertableInertia $page) => $page
+        ->where('agentRepository', null));
+});
+
+it('saves the repository Claude works in, only from the linked ones', function () {
+    [$user, $project] = agentProject();
+    $repos = ['https://github.com/Ezomic/tracker', 'Ezomic/infra'];
+
+    $this->actingAs($user)->patch("/projects/{$project->id}", ['name' => 'Agent', 'github_repos' => $repos, 'agent_repo' => 'Ezomic/infra'])
+        ->assertSessionHasNoErrors();
+    expect($project->refresh()->agent_repo)->toBe('Ezomic/infra');
+
+    $this->actingAs($user)->patch("/projects/{$project->id}", ['name' => 'Agent', 'github_repos' => $repos, 'agent_repo' => 'someone/else'])
+        ->assertSessionHasErrors('agent_repo');
+    expect($project->refresh()->agent_repo)->toBe('Ezomic/infra');
+});

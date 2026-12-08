@@ -19,6 +19,7 @@ import {
 import { useDebounceFn } from '@vueuse/core';
 import { computed, reactive, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
+import AgentPanel from '@/components/AgentPanel.vue';
 import AutoTextarea from '@/components/AutoTextarea.vue';
 import InputError from '@/components/InputError.vue';
 import IssueAttachments from '@/components/IssueAttachments.vue';
@@ -92,6 +93,7 @@ const props = defineProps<{
     azureBoardOptions?: string[];
     readiness?: IssueReadiness | null;
     canCheckReadiness?: boolean;
+    agentRepository?: string | null;
 }>();
 
 const { t } = useI18n();
@@ -387,6 +389,8 @@ function describeActivity(
             return t('activity.prOpened');
         case 'pr_merged':
             return t('activity.prMerged');
+        case 'agent_started':
+            return t('activity.agentStarted');
         case 'readiness_checked':
             return data.ready
                 ? t('activity.readinessReady')
@@ -775,6 +779,12 @@ const statusDot: Record<Issue['status'], string> = {
                 :identifier="issue.identifier"
                 :readiness="readiness ?? null"
                 :can-check="canCheckReadiness ?? false"
+            />
+            <AgentPanel
+                v-if="agentRepository"
+                :identifier="issue.identifier"
+                :repository="agentRepository"
+                :readiness="readiness ?? null"
             />
             <div v-if="labels.length > 0" class="grid gap-2">
                 <Label class="text-xs text-muted-foreground">

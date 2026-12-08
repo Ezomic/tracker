@@ -20,6 +20,20 @@ class UpdateProjectRequest extends FormRequest
     }
 
     /**
+     * The repos the project will have after this save: the submitted list, or
+     * the stored one when the form leaves it out.
+     *
+     * @return list<string>
+     */
+    private function linkedRepos(Project $project): array
+    {
+        $submitted = $this->input('github_repos');
+        $repos = is_array($submitted) ? $submitted : ($project->github_repos ?? []);
+
+        return array_values(array_filter($repos, is_string(...)));
+    }
+
+    /**
      * @return array<string, ValidationRule|array<mixed>|string>
      */
     public function rules(): array
@@ -36,6 +50,7 @@ class UpdateProjectRequest extends FormRequest
             'production_url' => ['nullable', 'url', 'max:255'],
             'archive_after_days' => ['nullable', 'integer', 'min:1', 'max:3650'],
             'stale_after_days' => ['nullable', 'integer', 'min:1', 'max:3650'],
+            'agent_repo' => ['nullable', 'string', Rule::in($this->linkedRepos($project))],
             'category_id' => [
                 'nullable',
                 'integer',

@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace App\Services;
 
 use App\Models\Organization;
+use App\Models\Project;
+use App\Support\TrustedOrganization;
 
 /**
  * The optional third-party integrations. Each one is on only when every
@@ -43,6 +45,18 @@ class Integrations
     public function readinessCheck(?Organization $organization): bool
     {
         return $this->drafting($organization);
+    }
+
+    /**
+     * Starting Claude on a ticket in the project's repository: needs the agent
+     * token, a chosen repository, and the project in the trusted organization,
+     * since the token is shared by the whole instance.
+     */
+    public function agent(Project $project): bool
+    {
+        return $this->allFilled(['services.github.agent_token'])
+            && $project->agentRepository() !== null
+            && TrustedOrganization::owns($project);
     }
 
     /**

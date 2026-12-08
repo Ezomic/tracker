@@ -83,6 +83,8 @@ export interface Project {
     projectTypeId: number | null;
     level: ProjectLevel;
     githubRepos: string[];
+    /** The linked repo Claude works in, or null. */
+    agentRepo?: string | null;
     productionUrl: string | null;
     archiveAfterDays: number | null;
     links: ProjectLinks;

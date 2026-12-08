@@ -105,6 +105,39 @@ const description = ref(props.project.description ?? '');
                     <InputError :message="errors.github_repos" />
                 </div>
 
+                <div v-if="project.githubRepos.length > 0" class="grid gap-2">
+                    <Label :for="`agent-repo-${project.id}`">{{
+                        $t('projects.agentRepo')
+                    }}</Label>
+                    <Select
+                        name="agent_repo"
+                        :default-value="project.agentRepo ?? ''"
+                    >
+                        <SelectTrigger
+                            :id="`agent-repo-${project.id}`"
+                            class="w-full"
+                        >
+                            <SelectValue :placeholder="$t('common.none')" />
+                        </SelectTrigger>
+                        <SelectContent>
+                            <SelectItem value="">{{
+                                $t('common.none')
+                            }}</SelectItem>
+                            <SelectItem
+                                v-for="repo in project.githubRepos"
+                                :key="repo"
+                                :value="repo"
+                            >
+                                {{ repo }}
+                            </SelectItem>
+                        </SelectContent>
+                    </Select>
+                    <p class="text-xs text-muted-foreground">
+                        {{ $t('projects.agentRepoHelp') }}
+                    </p>
+                    <InputError :message="errors.agent_repo" />
+                </div>
+
                 <div class="grid gap-2">
                     <Label :for="`production_url-${project.id}`">
                         {{ $t('projects.productionUrl') }}
