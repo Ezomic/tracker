@@ -37,6 +37,15 @@ class Integrations
     }
 
     /**
+     * Checking with Claude whether a ticket is ready to build. The same switch
+     * as drafting: the organization agreed to send ticket text to Claude.
+     */
+    public function readinessCheck(?Organization $organization): bool
+    {
+        return $this->drafting($organization);
+    }
+
+    /**
      * @param  list<string>  $keys
      */
     private function allFilled(array $keys): bool

@@ -25,6 +25,7 @@ import IssueAttachments from '@/components/IssueAttachments.vue';
 import IssuePropertyBar from '@/components/IssuePropertyBar.vue';
 import LabelBadge from '@/components/LabelBadge.vue';
 import MarkdownEditor from '@/components/MarkdownEditor.vue';
+import ReadinessPanel from '@/components/ReadinessPanel.vue';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
 import {
@@ -73,6 +74,7 @@ import type {
     IssueAttachment,
     IssueComment,
     IssueLabel,
+    IssueReadiness,
     IssueUser,
     TimelineItem,
 } from '@/types';
@@ -88,6 +90,8 @@ const props = defineProps<{
     currentUserId: number;
     attachments: IssueAttachment[];
     azureBoardOptions?: string[];
+    readiness?: IssueReadiness | null;
+    canCheckReadiness?: boolean;
 }>();
 
 const { t } = useI18n();
@@ -383,6 +387,10 @@ function describeActivity(
             return t('activity.prOpened');
         case 'pr_merged':
             return t('activity.prMerged');
+        case 'readiness_checked':
+            return data.ready
+                ? t('activity.readinessReady')
+                : t('activity.readinessNotReady');
         case 'azure_conflict': {
             const field = t(`activity.azureFields.${data.field}`);
 
@@ -762,6 +770,12 @@ const statusDot: Record<Issue['status'], string> = {
         <aside
             class="flex flex-col gap-6 p-4 lg:sticky lg:top-0 lg:border-l lg:border-sidebar-border/70 lg:p-6 dark:lg:border-sidebar-border"
         >
+            <ReadinessPanel
+                v-if="canCheckReadiness || readiness"
+                :identifier="issue.identifier"
+                :readiness="readiness ?? null"
+                :can-check="canCheckReadiness ?? false"
+            />
             <div v-if="labels.length > 0" class="grid gap-2">
                 <Label class="text-xs text-muted-foreground">
                     {{ $t('issue.labels') }}

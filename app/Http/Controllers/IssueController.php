@@ -43,6 +43,7 @@ use App\Models\SavedView;
 use App\Models\User;
 use App\Models\WorkflowState;
 use App\Services\CurrentOrganization;
+use App\Services\Integrations;
 use App\Support\Cast;
 use App\Support\IssueSearch;
 use App\Support\Staleness;
@@ -178,7 +179,7 @@ class IssueController extends Controller
         return to_route('issues.show', $issue);
     }
 
-    public function show(Request $request, Issue $issue): Response
+    public function show(Request $request, Issue $issue, Integrations $integrations): Response
     {
         $this->authorize('view', $issue);
 
@@ -202,7 +203,33 @@ class IssueController extends Controller
             'currentUserId' => $this->currentUser($request)->id,
             'attachments' => $this->serializeAttachments($this->currentUser($request), $issue),
             'azureBoardOptions' => $issue->azure_board === null ? [] : array_values(AzureSync::pushingFor($issue->project_id)?->teamsByArea() ?? []),
+            'readiness' => $this->serializeReadiness($issue),
+            'canCheckReadiness' => $this->currentUser($request)->can('update', $issue)
+                && $integrations->readinessCheck($issue->project->organization),
         ]);
+    }
+
+    /**
+     * @return array<string, mixed>|null
+     */
+    private function serializeReadiness(Issue $issue): ?array
+    {
+        $readiness = $issue->readiness;
+
+        if ($readiness === null) {
+            return null;
+        }
+
+        return [
+            'ready' => $readiness['ready'],
+            'summary' => $readiness['summary'],
+            'missing' => $readiness['missing'],
+            'questions' => $readiness['questions'],
+            'checkedAt' => $readiness['checked_at'],
+            'checkedBy' => User::query()->whereKey($readiness['checked_by'])->value('name'),
+            'posted' => $readiness['posted'],
+            'stale' => $readiness['fingerprint'] !== $issue->readinessFingerprint(),
+        ];
     }
 
     /**

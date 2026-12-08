@@ -6,6 +6,7 @@ use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\InvitationController;
 use App\Http\Controllers\IssueController;
 use App\Http\Controllers\IssueDraftController;
+use App\Http\Controllers\IssueReadinessController;
 use App\Http\Controllers\LandingController;
 use App\Http\Controllers\NoteController;
 use App\Http\Controllers\NotificationController;
@@ -86,6 +87,8 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::delete('issues/{issue:identifier}/links/{link}', [IssueController::class, 'unlink'])->name('issues.links.destroy');
     Route::post('issues/{issue:identifier}/watch', [IssueController::class, 'watch'])->name('issues.watch');
     Route::delete('issues/{issue:identifier}/watch', [IssueController::class, 'unwatch'])->name('issues.unwatch');
+    Route::post('issues/{issue:identifier}/readiness', [IssueReadinessController::class, 'store'])->middleware('throttle:readiness-checks')->name('issues.readiness.store');
+    Route::post('issues/{issue:identifier}/readiness/comment', [IssueReadinessController::class, 'comment'])->name('issues.readiness.comment');
 
     Route::post('issues/{issue:identifier}/comments', [CommentController::class, 'store'])->name('issues.comments.store');
     Route::patch('issues/{issue:identifier}/comments/{comment}', [CommentController::class, 'update'])->name('issues.comments.update');
