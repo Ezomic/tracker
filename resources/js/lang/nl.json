@@ -624,6 +624,46 @@
         "deleteConfirm": "De notitie \"{title}\" verwijderen?",
         "fromGitHub": "Van GitHub"
     },
+    "azureSync": {
+        "title": "Azure Boards",
+        "headTitle": "{project} Azure Boards",
+        "description": "Houd {project} gelijk met borden in Azure DevOps. Werkitems op de aangevinkte borden worden geïmporteerd en elke vijf minuten op wijzigingen gecontroleerd.",
+        "backToProjects": "Terug naar projecten",
+        "enabled": "Synchroniseren met Azure Boards",
+        "organization": "Azure DevOps-organisatie",
+        "azureProject": "Azure DevOps-project",
+        "token": "Persoonlijk toegangstoken",
+        "tokenKept": "Opgeslagen. Laat leeg om het te behouden.",
+        "tokenHint": "Heeft Work Items (Read) nodig. Het wordt versleuteld opgeslagen en nooit meer getoond.",
+        "boards": "Borden",
+        "boardsAfterSave": "Sla eerst de organisatie, het project en het token op; daarna worden de borden getoond.",
+        "defaultBoard": "Standaardbord",
+        "defaultBoardHint": "Waar een nieuw issue terechtkomt als het geen bovenliggend issue heeft.",
+        "lastSync": "Laatste synchronisatie",
+        "syncNow": "Nu synchroniseren",
+        "syncing": "Bezig met synchroniseren",
+        "never": "Nog niet gesynchroniseerd.",
+        "counts": "{imported} geïmporteerd, {updated} bijgewerkt, {archived} gearchiveerd.",
+        "lastSuccess": "Laatste geslaagde synchronisatie: {when}.",
+        "noSuccess": "Nog geen geslaagde synchronisatie.",
+        "readOnly": "Voorlopig leest de synchronisatie alleen uit Azure. Wijzigingen hier worden nog niet teruggestuurd.",
+        "board": "Azure-bord",
+        "allBoards": "Alle borden",
+        "status": {
+            "succeeded": "Geslaagd",
+            "failed": "Mislukt"
+        },
+        "errors": {
+            "token_rejected": "Azure DevOps heeft het token geweigerd, of het is verlopen.",
+            "project_not_found": "De Azure DevOps-organisatie of het project bestaat niet, of het token kan het niet zien.",
+            "forbidden": "Het token mag geen werkitems lezen.",
+            "rate_limited": "Limiet van Azure DevOps bereikt. De volgende run probeert het opnieuw.",
+            "unreachable": "Azure DevOps is niet bereikbaar.",
+            "azure_error": "Azure DevOps gaf een foutmelding.",
+            "unexpected_response": "Azure DevOps stuurde een antwoord dat niet te lezen was.",
+            "unexpected": "De synchronisatie stopte door een onverwachte fout."
+        }
+    },
     "docsSync": {
         "title": "GitHub-documenten",
         "headTitle": "{project} GitHub-documenten",

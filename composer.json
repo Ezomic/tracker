@@ -19,6 +19,7 @@
         "laravel/sanctum": "^4.0",
         "laravel/tinker": "^3.0",
         "laravel/wayfinder": "^0.1.14",
+        "league/html-to-markdown": "^5.2",
         "thijssensoftware/flare-client": "^0.4.1",
         "thijssensoftware/id-client": "^0.4.1",
         "thijssensoftware/snag-client": "^0.1.0"

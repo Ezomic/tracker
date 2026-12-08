@@ -96,6 +96,7 @@ export interface Issue {
     createdAt: string;
     archivedAt: string | null;
     archiveReason: string | null;
+    azureBoard: string | null;
     childrenCount: number;
     childrenDoneCount: number;
     parent: IssueParent | null;
@@ -145,6 +146,7 @@ export interface IssueFilters {
     type: Issue['type'] | null;
     priority: Issue['priority'] | null;
     label_id: number | null;
+    azure_board: string | null;
 }
 
 export interface SavedView {

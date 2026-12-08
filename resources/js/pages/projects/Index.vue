@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { Form, Head, Link } from '@inertiajs/vue3';
-import { Archive, Plus, Search, Users } from '@lucide/vue';
+import { Archive, KanbanSquare, Plus, Search, Users } from '@lucide/vue';
 import { computed, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 import ProjectsController from '@/actions/App/Http/Controllers/ProjectsController';
@@ -31,6 +31,7 @@ import {
     SelectValue,
 } from '@/components/ui/select';
 import { board, index } from '@/routes/projects';
+import { show as azureSync } from '@/routes/projects/azure-sync';
 import { index as membersIndex } from '@/routes/projects/members';
 import type { Project, ProjectCategory, ProjectTypeOption } from '@/types';
 
@@ -477,6 +478,20 @@ function archiveLabel(days: number | null): string {
                                     <Users class="size-4" />
                                     <span class="sr-only">{{
                                         $t('projects.members')
+                                    }}</span>
+                                </Link>
+                            </Button>
+                            <Button
+                                v-if="project.canSyncAzure"
+                                variant="ghost"
+                                size="icon"
+                                class="size-8"
+                                as-child
+                            >
+                                <Link :href="azureSync(project.key)">
+                                    <KanbanSquare class="size-4" />
+                                    <span class="sr-only">{{
+                                        $t('azureSync.title')
                                     }}</span>
                                 </Link>
                             </Button>

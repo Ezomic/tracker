@@ -89,6 +89,7 @@ export interface Project {
     openCount: number;
     issuesCount: number;
     keyLocked: boolean;
+    canSyncAzure: boolean;
 }
 
 export interface ProjectTypeOption {

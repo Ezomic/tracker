@@ -83,10 +83,12 @@ class IssueController extends Controller
                 ->when($request->string('type')->toString() ?: null, fn (Builder $query, string $type) => $query->where('type', $type))
                 ->when($request->string('priority')->toString() ?: null, fn (Builder $query, string $priority) => $query->where('priority', $priority))
                 ->when($request->integer('label_id') ?: null, fn (Builder $query, int $labelId) => $query->whereHas('labels', fn (Builder $q) => $q->where('labels.id', $labelId)))
+                ->when($request->string('azure_board')->toString() ?: null, fn (Builder $query, string $board) => $query->where('azure_board', $board))
                 ->when($request->boolean('stale'), fn (Builder $query) => Staleness::scope($query))
                 ->latest()
                 ->get()
                 ->map($this->serialize(...)),
+            'azureBoards' => $this->azureBoards($project),
             'projects' => Project::query()
                 ->visibleTo($user)
                 ->inOrganization($organization)
@@ -322,6 +324,7 @@ class IssueController extends Controller
             ],
             'workflowStates' => $this->boardStates($project, $organization),
             'showArchived' => $showArchived,
+            'azureBoards' => $this->azureBoards($project),
             'notes' => $this->boardNotes($user, $organization, $project),
         ]);
     }
@@ -572,6 +575,27 @@ class IssueController extends Controller
             ->all();
     }
 
+    /**
+     * The Azure boards a project's issues sit on, for its board filter. Only
+     * within one project: board names mean nothing across projects.
+     *
+     * @return list<string>
+     */
+    private function azureBoards(?Project $project): array
+    {
+        if ($project === null) {
+            return [];
+        }
+
+        return Cast::strings(Issue::query()
+            ->where('project_id', $project->id)
+            ->whereNotNull('azure_board')
+            ->distinct()
+            ->orderBy('azure_board')
+            ->pluck('azure_board')
+            ->all());
+    }
+
     private function githubRepoBase(Issue $issue): ?string
     {
         if ($issue->github_pr_url !== null
@@ -659,6 +683,7 @@ class IssueController extends Controller
             'createdAt' => $issue->created_at?->toIso8601String(),
             'archivedAt' => $issue->archived_at?->toIso8601String(),
             'archiveReason' => $issue->archive_reason,
+            'azureBoard' => $issue->azure_board,
             'childrenCount' => $issue->children_count
                 ?? ($issue->relationLoaded('children') ? $issue->children->count() : 0),
             'childrenDoneCount' => Cast::int($issue->getAttribute('children_done_count') ?? 0),

@@ -1,4 +1,5 @@
 export * from './auth';
+export * from './azureSync';
 export * from './dashboard';
 export * from './docsSync';
 export * from './integrations';

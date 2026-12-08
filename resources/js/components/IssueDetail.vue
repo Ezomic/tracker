@@ -911,6 +911,13 @@ const statusDot: Record<Issue['status'], string> = {
                 </p>
             </div>
 
+            <div v-if="issue.azureBoard" class="grid gap-1.5">
+                <Label class="text-xs text-muted-foreground">
+                    {{ $t('azureSync.board') }}
+                </Label>
+                <p class="text-sm">{{ issue.azureBoard }}</p>
+            </div>
+
             <div v-if="issue.externalReporter" class="grid gap-1.5">
                 <Label class="text-xs text-muted-foreground">
                     {{ $t('issue.externalReporter') }}

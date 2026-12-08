@@ -39,6 +39,8 @@ use Illuminate\Support\Str;
  * @property string|null $source
  * @property string|null $external_ref
  * @property string|null $external_reporter
+ * @property string|null $azure_board
+ * @property int|null $azure_rev
  * @property IssuePriority $priority
  * @property IssueStatus $status
  * @property int|null $workflow_state_id
@@ -403,6 +405,7 @@ class Issue extends Model
             'status' => IssueStatus::class,
             'closed_at' => 'datetime',
             'archived_at' => 'datetime',
+            'azure_rev' => 'integer',
         ];
     }
 }

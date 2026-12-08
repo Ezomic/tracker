@@ -50,6 +50,7 @@ class ProjectsController extends Controller
             'projects' => $this->currentUser($request)->projects()
                 ->notArchived()
                 ->inOrganization($organization)
+                ->with('organization')
                 ->withCount([
                     'issues',
                     'issues as open_count' => fn (Builder $query) => $query
@@ -58,7 +59,7 @@ class ProjectsController extends Controller
                 ])
                 ->orderBy('key')
                 ->get()
-                ->map(function (Project $project): array {
+                ->map(function (Project $project) use ($request): array {
                     /** @var Pivot $pivot */
                     $pivot = $project->getAttribute('pivot');
 
@@ -78,6 +79,7 @@ class ProjectsController extends Controller
                         'openCount' => Cast::int($project->getAttribute('open_count')),
                         'issuesCount' => Cast::int($project->getAttribute('issues_count')),
                         'keyLocked' => Cast::int($project->getAttribute('issues_count')) > 0,
+                        'canSyncAzure' => $this->currentUser($request)->can('manageAzureSync', $project),
                     ];
                 }),
         ]);
