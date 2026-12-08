@@ -7,6 +7,7 @@ import {
     Sparkles,
 } from '@lucide/vue';
 import { computed, ref } from 'vue';
+import ImproveTicketDialog from '@/components/ImproveTicketDialog.vue';
 import { Button } from '@/components/ui/button';
 import { Spinner } from '@/components/ui/spinner';
 import { comment, store } from '@/routes/issues/readiness';
@@ -16,7 +17,10 @@ const props = defineProps<{
     identifier: string;
     readiness: IssueReadiness | null;
     canCheck: boolean;
+    description: string;
 }>();
+
+defineEmits<{ improved: [description: string] }>();
 
 const page = usePage();
 const error = computed(() => page.props.errors?.readiness);
@@ -168,5 +172,13 @@ const checkedAt = computed(() =>
                 }}
             </p>
         </template>
+
+        <ImproveTicketDialog
+            v-if="canCheck"
+            :identifier="identifier"
+            :description="description"
+            :emphasised="readiness !== null && !readiness.ready"
+            @accept="(text) => $emit('improved', text)"
+        />
     </section>
 </template>

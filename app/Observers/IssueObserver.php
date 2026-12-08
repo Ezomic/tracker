@@ -7,6 +7,7 @@ namespace App\Observers;
 use App\Actions\NotifyIssueWebhooksAction;
 use App\Actions\PushIssueToAzureAction;
 use App\Actions\QueueReadinessCheckAction;
+use App\Actions\RecordDescriptionRevisionAction;
 use App\Actions\ReorderIssueAction;
 use App\Actions\WatchIssueAction;
 use App\Enums\IssuePriority;
@@ -102,6 +103,10 @@ class IssueObserver
 
         if ($issue->wasChanged('description')) {
             $issue->recordActivityCollapsing('description_edited');
+
+            // Still the text from before this save: the original syncs after the updated event.
+            $previous = $issue->getOriginal('description');
+            app(RecordDescriptionRevisionAction::class)->handle($issue, is_string($previous) ? $previous : null, auth()->user());
         }
 
         if ($issue->wasChanged('archived_at')) {

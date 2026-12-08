@@ -27,7 +27,7 @@ export interface DraftForm {
     description: string;
 }
 
-function xsrfToken(cookie: string): string {
+export function xsrfToken(cookie: string): string {
     const match = cookie.match(/(?:^|;\s*)XSRF-TOKEN=([^;]*)/);
 
     return match ? decodeURIComponent(match[1]) : '';

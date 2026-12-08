@@ -3,10 +3,12 @@
 use App\Http\Controllers\AttachmentController;
 use App\Http\Controllers\CommentController;
 use App\Http\Controllers\DashboardController;
+use App\Http\Controllers\DescriptionRevisionController;
 use App\Http\Controllers\InvitationController;
 use App\Http\Controllers\IssueAgentController;
 use App\Http\Controllers\IssueController;
 use App\Http\Controllers\IssueDraftController;
+use App\Http\Controllers\IssueImproveController;
 use App\Http\Controllers\IssueReadinessController;
 use App\Http\Controllers\LandingController;
 use App\Http\Controllers\NoteController;
@@ -91,6 +93,8 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::post('issues/{issue:identifier}/watch', [IssueController::class, 'watch'])->name('issues.watch');
     Route::delete('issues/{issue:identifier}/watch', [IssueController::class, 'unwatch'])->name('issues.unwatch');
     Route::post('issues/{issue:identifier}/readiness', [IssueReadinessController::class, 'store'])->middleware('throttle:readiness-checks')->name('issues.readiness.store');
+    Route::post('issues/{issue:identifier}/description-revisions', [DescriptionRevisionController::class, 'store'])->name('issues.description-revisions.store');
+    Route::post('issues/{issue:identifier}/improve', IssueImproveController::class)->middleware('throttle:issue-drafts')->name('issues.improve');
     Route::post('issues/{issue:identifier}/agent', [IssueAgentController::class, 'store'])->middleware('throttle:readiness-checks')->name('issues.agent.store');
     Route::post('issues/{issue:identifier}/readiness/comment', [IssueReadinessController::class, 'comment'])->name('issues.readiness.comment');
 
