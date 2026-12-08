@@ -42,6 +42,7 @@ use Illuminate\Support\Str;
  * @property string|null $azure_board
  * @property int|null $azure_rev
  * @property array{title: string, description: string|null, description_hash: string|null, state: string, parent: int|null, board: string}|null $azure_synced
+ * @property array{ready: bool, summary: string, missing: list<string>, questions: list<string>, fingerprint: string, checked_at: string, checked_by: int, posted: bool}|null $readiness
  * @property IssuePriority $priority
  * @property IssueStatus $status
  * @property int|null $workflow_state_id
@@ -279,6 +280,19 @@ class Issue extends Model
     }
 
     /**
+     * What a readiness check reads, hashed: a check is out of date once this
+     * differs from the one stored with it.
+     */
+    public function readinessFingerprint(): string
+    {
+        return sha1((string) json_encode([
+            $this->title,
+            $this->description,
+            $this->comments()->orderBy('id')->pluck('body')->all(),
+        ]));
+    }
+
+    /**
      * Record a timeline event against this issue, attributed to the current user.
      *
      * @param  array<string, mixed>  $data
@@ -408,6 +422,7 @@ class Issue extends Model
             'archived_at' => 'datetime',
             'azure_rev' => 'integer',
             'azure_synced' => 'array',
+            'readiness' => 'array',
         ];
     }
 }

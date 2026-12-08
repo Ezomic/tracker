@@ -79,8 +79,8 @@
     "organizationSettings": {
         "title": "Organization",
         "description": "Settings for {name}",
-        "aiDrafting": "Draft issues from text with Claude",
-        "aiDraftingHelp": "Adds a Draft from text box to the New issue dialog. The pasted text is sent to Anthropic to write the draft and is not stored."
+        "aiDrafting": "Use Claude for drafting and readiness checks",
+        "aiDraftingHelp": "Adds a Draft from text box to the New issue dialog, and a Ready to build? check on each ticket. The pasted text or the ticket is sent to Anthropic for this; the pasted text is not stored."
     },
     "projectTypes": {
         "title": "Project types",
@@ -362,6 +362,21 @@
         "empty": "No comments yet.",
         "delete": "Delete comment"
     },
+    "readiness": {
+        "title": "Ready to build?",
+        "check": "Check with Claude",
+        "checkAgain": "Check again",
+        "none": "Not checked yet. Claude reads the ticket and says what is missing before someone can build it.",
+        "ready": "Ready to build",
+        "notReady": "Needs more information",
+        "missing": "Missing",
+        "questions": "Questions for the writer",
+        "postQuestions": "Post as comment",
+        "posted": "Posted as a comment.",
+        "stale": "The ticket changed since this check.",
+        "checkedBy": "Checked by {name}, {date}",
+        "checkedAt": "Checked {date}"
+    },
     "activity": {
         "title": "Activity",
         "empty": "No activity yet.",
@@ -384,6 +399,8 @@
         "attachmentRemoved": "removed the attachment {name}",
         "prOpened": "opened a pull request",
         "prMerged": "merged the pull request",
+        "readinessReady": "checked with Claude: ready to build",
+        "readinessNotReady": "checked with Claude: needs more information",
         "azureConflict": "kept the {field} from Azure Boards, which changed it too",
         "azureConflictLost": "kept the {field} from Azure Boards, which changed it too (the tracker had \"{lost}\")",
         "azureFields": {

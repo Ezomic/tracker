@@ -11,6 +11,7 @@ import type {
     Issue,
     IssueAttachment,
     IssueLabel,
+    IssueReadiness,
     IssueUser,
     TimelineItem,
 } from '@/types';
@@ -26,6 +27,8 @@ const props = defineProps<{
     currentUserId: number;
     attachments: IssueAttachment[];
     azureBoardOptions: string[];
+    readiness: IssueReadiness | null;
+    canCheckReadiness: boolean;
 }>();
 
 // Temporary scaffolding for comparing the TRACK-137 redesign against what it

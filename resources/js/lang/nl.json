@@ -79,8 +79,8 @@
     "organizationSettings": {
         "title": "Organisatie",
         "description": "Instellingen voor {name}",
-        "aiDrafting": "Tickets opstellen uit tekst met Claude",
-        "aiDraftingHelp": "Voegt een vak Opstellen uit tekst toe aan het venster Nieuw ticket. De geplakte tekst gaat naar Anthropic om het concept te schrijven en wordt niet bewaard."
+        "aiDrafting": "Claude gebruiken voor opstellen en controles",
+        "aiDraftingHelp": "Voegt een vak Opstellen uit tekst toe aan het venster Nieuw ticket, en een controle Klaar om te bouwen? op elk ticket. De geplakte tekst of het ticket gaat hiervoor naar Anthropic; de geplakte tekst wordt niet bewaard."
     },
     "projectTypes": {
         "title": "Projecttypes",
@@ -362,6 +362,21 @@
         "empty": "Nog geen reacties.",
         "delete": "Reactie verwijderen"
     },
+    "readiness": {
+        "title": "Klaar om te bouwen?",
+        "check": "Laat Claude controleren",
+        "checkAgain": "Opnieuw controleren",
+        "none": "Nog niet gecontroleerd. Claude leest het ticket en zegt wat er ontbreekt voordat iemand het kan bouwen.",
+        "ready": "Klaar om te bouwen",
+        "notReady": "Er ontbreekt informatie",
+        "missing": "Ontbreekt",
+        "questions": "Vragen aan de schrijver",
+        "postQuestions": "Plaats als reactie",
+        "posted": "Geplaatst als reactie.",
+        "stale": "Het ticket is gewijzigd sinds deze controle.",
+        "checkedBy": "Gecontroleerd door {name}, {date}",
+        "checkedAt": "Gecontroleerd {date}"
+    },
     "activity": {
         "title": "Activiteit",
         "empty": "Nog geen activiteit.",
@@ -384,6 +399,8 @@
         "attachmentRemoved": "verwijderde de bijlage {name}",
         "prOpened": "opende een pull request",
         "prMerged": "voegde de pull request samen",
+        "readinessReady": "liet Claude controleren: klaar om te bouwen",
+        "readinessNotReady": "liet Claude controleren: er ontbreekt informatie",
         "azureConflict": "nam {field} over uit Azure Boards, dat het ook had gewijzigd",
         "azureConflictLost": "nam {field} over uit Azure Boards, dat het ook had gewijzigd (in de tracker stond \"{lost}\")",
         "azureFields": {

@@ -13,6 +13,19 @@ export interface IssueComment {
     user: IssueUser | null;
 }
 
+export interface IssueReadiness {
+    ready: boolean;
+    summary: string;
+    missing: string[];
+    questions: string[];
+    checkedAt: string;
+    checkedBy: string | null;
+    /** The questions were already posted as a comment. */
+    posted: boolean;
+    /** The ticket changed after this check. */
+    stale: boolean;
+}
+
 export interface IssueAttachment {
     id: number;
     name: string;

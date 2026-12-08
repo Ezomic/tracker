@@ -92,6 +92,9 @@ class AppServiceProvider extends ServiceProvider
 
         // Each draft is a paid call to Claude.
         RateLimiter::for('issue-drafts', fn (Request $request): Limit => Limit::perHour(20)->by($this->apiRateKey($request)));
+
+        // So is each readiness check.
+        RateLimiter::for('readiness-checks', fn (Request $request): Limit => Limit::perHour(30)->by($this->apiRateKey($request)));
     }
 
     private function apiRateKey(Request $request): string

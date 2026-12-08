@@ -1,0 +1,184 @@
+<?php
+
+declare(strict_types=1);
+
+use App\Enums\OrganizationRole;
+use App\Enums\ProjectLevel;
+use App\Models\Issue;
+use App\Models\Project;
+use App\Models\User;
+use App\Services\Readiness\ReadinessChecker;
+use App\Services\Readiness\ReadinessCheckFailed;
+use Inertia\Testing\AssertableInertia;
+use Tests\Fakes\FakeReadinessChecker;
+
+/**
+ * A ticket in an organization that switched Claude on, and a user who can edit it.
+ *
+ * @return array{0: User, 1: Issue, 2: Project}
+ */
+function readinessTicket(): array
+{
+    config()->set('services.anthropic.key', 'test-key');
+    [$organization, $user] = organizationWith(OrganizationRole::Owner);
+    $organization->forceFill(['ai_drafting_enabled' => true])->save();
+    $project = projectInOrganization($organization, $user);
+    $issue = Issue::factory()->create([
+        'project_id' => $project->id,
+        'title' => 'Export the board to PDF',
+        'description' => 'Add an export button.',
+    ]);
+
+    return [$user, $issue, $project];
+}
+
+/**
+ * @param  array<string, mixed>|ReadinessCheckFailed  $result
+ */
+function fakeReadiness(array|ReadinessCheckFailed $result): FakeReadinessChecker
+{
+    $checker = new FakeReadinessChecker($result);
+    app()->instance(ReadinessChecker::class, $checker);
+
+    return $checker;
+}
+
+function notReady(): array
+{
+    return [
+        'ready' => false,
+        'summary' => 'The layout of the PDF is not described.',
+        'missing' => ['What the PDF should contain', '  '],
+        'questions' => ['Which columns go in the PDF?', 'Who may export?'],
+    ];
+}
+
+it('stores the verdict with what it read and logs it on the timeline', function () {
+    [$user, $issue] = readinessTicket();
+    $checker = fakeReadiness(notReady());
+
+    $this->actingAs($user)->post("/issues/{$issue->identifier}/readiness")->assertRedirect();
+
+    $issue->refresh();
+    expect($issue->readiness)->toMatchArray([
+        'ready' => false,
+        'summary' => 'The layout of the PDF is not described.',
+        'missing' => ['What the PDF should contain'],
+        'questions' => ['Which columns go in the PDF?', 'Who may export?'],
+        'checked_by' => $user->id,
+        'posted' => false,
+        'fingerprint' => $issue->readinessFingerprint(),
+    ])
+        ->and($issue->activities()->where('type', 'readiness_checked')->sole()->data)->toBe(['ready' => false])
+        ->and($checker->tickets[0])->toContain('Export the board to PDF')->toContain('Add an export button.');
+});
+
+it('sends the parent epic and the comments along', function () {
+    [$user, $issue, $project] = readinessTicket();
+    $epic = Issue::factory()->create(['project_id' => $project->id, 'title' => 'Reporting', 'description' => 'Everything about reports.']);
+    $issue->forceFill(['parent_id' => $epic->id])->save();
+    $issue->comments()->create(['user_id' => $user->id, 'body' => 'A4, landscape.']);
+    $checker = fakeReadiness(notReady());
+
+    $this->actingAs($user)->post("/issues/{$issue->identifier}/readiness");
+
+    expect($checker->tickets[0])
+        ->toContain('Parent epic: Reporting')
+        ->toContain('Everything about reports.')
+        ->toContain('A4, landscape.')
+        ->toContain($user->name);
+});
+
+it('keeps the old verdict and shows an error when Claude fails', function () {
+    [$user, $issue] = readinessTicket();
+    fakeReadiness(new ReadinessCheckFailed('api_error'));
+
+    $this->actingAs($user)->post("/issues/{$issue->identifier}/readiness")->assertSessionHasErrors('readiness');
+
+    expect($issue->refresh()->readiness)->toBeNull();
+});
+
+it('treats an answer without a verdict as a failure', function () {
+    [$user, $issue] = readinessTicket();
+    fakeReadiness(['summary' => 'Looks fine']);
+
+    $this->actingAs($user)->post("/issues/{$issue->identifier}/readiness")->assertSessionHasErrors('readiness');
+
+    expect($issue->refresh()->readiness)->toBeNull();
+});
+
+it('refuses users who cannot edit the ticket', function () {
+    [, $issue, $project] = readinessTicket();
+    $checker = fakeReadiness(notReady());
+    $reader = member($project, ProjectLevel::Read);
+
+    $this->actingAs($reader)->post("/issues/{$issue->identifier}/readiness")->assertForbidden();
+
+    expect($checker->tickets)->toBe([]);
+});
+
+it('refuses when the organization has Claude switched off', function () {
+    [$user, $issue, $project] = readinessTicket();
+    $project->organization->forceFill(['ai_drafting_enabled' => false])->save();
+    $checker = fakeReadiness(notReady());
+
+    $this->actingAs($user)->post("/issues/{$issue->identifier}/readiness")->assertForbidden();
+
+    expect($checker->tickets)->toBe([]);
+});
+
+it('refuses when the server has no API key', function () {
+    [$user, $issue] = readinessTicket();
+    config()->set('services.anthropic.key', '');
+    $checker = fakeReadiness(notReady());
+
+    $this->actingAs($user)->post("/issues/{$issue->identifier}/readiness")->assertForbidden();
+
+    expect($checker->tickets)->toBe([]);
+});
+
+it('shows the verdict on the ticket page and marks it stale after an edit', function () {
+    [$user, $issue] = readinessTicket();
+    fakeReadiness(notReady());
+    $this->actingAs($user)->post("/issues/{$issue->identifier}/readiness");
+
+    $this->get("/issues/{$issue->identifier}")->assertOk()->assertInertia(fn (AssertableInertia $page) => $page
+        ->where('canCheckReadiness', true)
+        ->where('readiness.ready', false)
+        ->where('readiness.questions', ['Which columns go in the PDF?', 'Who may export?'])
+        ->where('readiness.checkedBy', $user->name)
+        ->where('readiness.stale', false));
+
+    $issue->update(['description' => 'Add an export button. Landscape A4.']);
+
+    $this->get("/issues/{$issue->identifier}")->assertOk()->assertInertia(fn (AssertableInertia $page) => $page
+        ->where('readiness.stale', true));
+});
+
+it('posts the questions as one comment, once, without making the check stale', function () {
+    [$user, $issue] = readinessTicket();
+    fakeReadiness(notReady());
+    $this->actingAs($user)->post("/issues/{$issue->identifier}/readiness");
+
+    $this->post("/issues/{$issue->identifier}/readiness/comment")->assertRedirect();
+    $this->post("/issues/{$issue->identifier}/readiness/comment")->assertRedirect();
+
+    $comment = $issue->comments()->sole();
+    expect($comment->user_id)->toBe($user->id)
+        ->and($comment->body)->toContain('- Which columns go in the PDF?')->toContain('- Who may export?')
+        ->and($issue->refresh()->readiness['posted'])->toBeTrue();
+
+    $this->get("/issues/{$issue->identifier}")->assertOk()->assertInertia(fn (AssertableInertia $page) => $page
+        ->where('readiness.stale', false)
+        ->where('readiness.posted', true));
+});
+
+it('posts nothing when the check had no questions', function () {
+    [$user, $issue] = readinessTicket();
+    fakeReadiness(['ready' => true, 'summary' => 'Clear enough.', 'missing' => [], 'questions' => []]);
+    $this->actingAs($user)->post("/issues/{$issue->identifier}/readiness");
+
+    $this->post("/issues/{$issue->identifier}/readiness/comment")->assertRedirect();
+
+    expect($issue->comments()->count())->toBe(0);
+});
