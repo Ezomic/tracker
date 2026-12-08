@@ -19,7 +19,8 @@ withDefaults(defineProps<Props>(), {
 <template>
     <AppShell variant="sidebar">
         <AppSidebar />
-        <AppContent variant="sidebar" class="overflow-x-hidden">
+        <!-- clip, not hidden: hidden makes this a scroll box, which stops sticky panels sticking to the window. min-w-0 lets it shrink beside the sidebar, which hidden did implicitly. -->
+        <AppContent variant="sidebar" class="min-w-0 overflow-x-clip">
             <AppSidebarHeader :breadcrumbs="breadcrumbs" />
             <slot />
         </AppContent>
