@@ -8,6 +8,7 @@ use App\Enums\OrganizationRole;
 use App\Enums\ProjectLevel;
 use App\Models\Project;
 use App\Models\User;
+use App\Support\TrustedOrganization;
 
 class ProjectPolicy
 {
@@ -31,9 +32,15 @@ class ProjectPolicy
         return $this->atLeast($user, $project, ProjectLevel::Admin);
     }
 
+    /**
+     * The Notion token is one for the whole instance and every account owns an
+     * organization, so admin rights alone would let anyone write into any
+     * database it can see. Trust is decided as for docs sync.
+     */
     public function manageNotion(User $user, Project $project): bool
     {
-        return $this->atLeast($user, $project, ProjectLevel::Admin);
+        return TrustedOrganization::owns($project)
+            && $this->atLeast($user, $project, ProjectLevel::Admin);
     }
 
     public function delete(User $user, Project $project): bool

@@ -8,6 +8,7 @@ use App\Enums\OrganizationRole;
 use App\Enums\ProjectLevel;
 use App\Jobs\SyncIssueToNotionJob;
 use App\Models\Issue;
+use App\Models\Organization;
 use App\Models\Project;
 use App\Models\User;
 use Illuminate\Http\Client\Request;
@@ -19,7 +20,7 @@ const DB_HEX = '0123456789abcdef0123456789abcdef';
 beforeEach(function () {
     configureNotion();
     fakeNotion();
-    $this->project = Project::factory()->create(['key' => 'MIR']);
+    $this->project = Project::factory()->create(['key' => 'MIR', 'organization_id' => trustForDocsSync()->id]);
     $this->admin = member($this->project);
 });
 
@@ -257,12 +258,27 @@ describe('who may touch it', function () {
     })->with(['a read member', 'a write member', 'an outsider', 'a member of another project only', 'an organisation member'])
         ->with(fn () => notionRequests());
 
+    it('refuses an admin whose organization is not the trusted one, and changes nothing', function (string $trusted, string $verb, string $uri, array $payload = []) {
+        $project = linkedProject();
+        $project->forceFill(['notion_database_id' => str_repeat('d', 32), 'notion_data_source_id' => 'ds-keep', 'notion_title_property' => 'Name'])->save();
+        config()->set('services.github.docs_organization_id', $trusted === 'another' ? (string) Organization::factory()->create()->id : null);
+        Queue::fake();
+        Http::fake();
+
+        $this->actingAs($this->admin)->{$verb}($uri, $payload)->assertForbidden();
+
+        Http::assertNothingSent();
+        Queue::assertNothingPushed();
+        expect(linkedProject()->notion_data_source_id)->toBe('ds-keep');
+    })->with(['another', 'none'])->with(fn () => notionRequests());
+
     it('sends guests to log in', function (string $verb, string $uri, array $payload = []) {
         $this->{$verb}($uri, $payload)->assertRedirect('/login');
     })->with(fn () => array_values(notionRequests()));
 
     it('lets an organisation owner administer a project they have no direct grant on', function () {
         [$organization, $owner] = organizationWith(OrganizationRole::Owner);
+        trustForDocsSync($organization);
         $project = Project::factory()->create(['key' => 'ORG', 'organization_id' => $organization->id]);
 
         $this->actingAs($owner)->put('/projects/ORG/notion', ['database' => DB_HEX])->assertSessionHasNoErrors();

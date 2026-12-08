@@ -29,8 +29,10 @@ class MirrorIssueToNotionAction
 
     public function forget(Issue $issue): void
     {
-        if ($issue->notion_page_id !== null && $this->mirrors($issue)) {
-            $this->guarded(fn () => TrashNotionPageJob::dispatch($issue->notion_page_id));
+        $pageId = $issue->notion_page_id;
+
+        if ($pageId !== null && $this->mirrors($issue)) {
+            $this->guarded(fn () => TrashNotionPageJob::dispatch($pageId));
         }
     }
 
