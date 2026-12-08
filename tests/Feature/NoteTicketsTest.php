@@ -13,6 +13,7 @@ use App\Models\User;
 use App\Services\Planning\ClaudeTicketPlanner;
 use App\Services\Planning\TicketPlanFailed;
 use App\Services\Planning\TicketPlanner;
+use App\Support\ClaudeUsageTag;
 use GuzzleHttp\Client as Guzzle;
 use GuzzleHttp\Handler\MockHandler;
 use GuzzleHttp\HandlerStack;
@@ -149,7 +150,7 @@ it('asks Claude with the note, the context in the system prompt, and a strict sc
     ]))]));
     $stack->push(Middleware::history($history));
 
-    $tickets = (new ClaudeTicketPlanner(new Guzzle(['handler' => $stack])))->plan('# Meeting', 'Epics: (none)');
+    $tickets = (new ClaudeTicketPlanner(new Guzzle(['handler' => $stack])))->plan('# Meeting', 'Epics: (none)', new ClaudeUsageTag('notes', null, null));
 
     $body = json_decode((string) $history[0]['request']->getBody(), true);
     expect($tickets)->toBe([['title' => 'A']])

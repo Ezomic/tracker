@@ -175,6 +175,22 @@
         "invitedTo": "You've been invited to join {organization}",
         "acceptInvitation": "Accept invitation"
     },
+    "claudeSpend": {
+        "title": "Claude API spend",
+        "month": "This month",
+        "total": "Since tracking started",
+        "nothing": "No Claude calls yet.",
+        "noProject": "Deleted project",
+        "agentRuns": "Dev agent runs this month on the subscription: {n}",
+        "since": "since {date}",
+        "bill": "Real bill",
+        "features": {
+            "readiness": "Readiness",
+            "improve": "Improve",
+            "notes": "Notes",
+            "drafting": "Drafting"
+        }
+    },
     "dashboard": {
         "title": "Dashboard",
         "welcomeTitle": "Welcome aboard",

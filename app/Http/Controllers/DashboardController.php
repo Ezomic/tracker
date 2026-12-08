@@ -12,6 +12,7 @@ use App\Models\Project;
 use App\Models\User;
 use App\Services\CurrentOrganization;
 use App\Support\Cast;
+use App\Support\ClaudeSpend;
 use App\Support\Staleness;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
@@ -54,6 +55,9 @@ class DashboardController extends Controller
             'stale' => $this->stale($user),
             'completedByWeek' => $weekly['payload'],
             'metrics' => $this->metrics($counts, $weekly['totals'], $weekly['cycles']),
+            'claudeSpend' => $this->organization !== null && ($this->organization->roleFor($user)?->manages() ?? false)
+                ? ClaudeSpend::for($this->organization)
+                : null,
         ]);
     }
 

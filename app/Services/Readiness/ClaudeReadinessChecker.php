@@ -10,7 +10,9 @@ use Anthropic\Messages\Message;
 use Anthropic\Messages\OutputConfig;
 use Anthropic\Messages\TextBlock;
 use Anthropic\RequestOptions;
+use App\Actions\RecordClaudeUsageAction;
 use App\Support\Cast;
+use App\Support\ClaudeUsageTag;
 use GuzzleHttp\Client as Guzzle;
 use Illuminate\Container\Attributes\Give;
 use Illuminate\Support\Facades\Log;
@@ -43,9 +45,10 @@ final class ClaudeReadinessChecker implements ReadinessChecker
         private readonly ClientInterface $transporter,
     ) {}
 
-    public function check(string $ticket): array
+    public function check(string $ticket, ClaudeUsageTag $tag): array
     {
         $message = $this->send($ticket);
+        app(RecordClaudeUsageAction::class)->handle($tag, $message->model, $message->usage->inputTokens, $message->usage->outputTokens);
         $usage = [
             'model' => $message->model,
             'input_tokens' => $message->usage->inputTokens,

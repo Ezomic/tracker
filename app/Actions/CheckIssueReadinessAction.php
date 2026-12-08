@@ -8,6 +8,7 @@ use App\Models\Issue;
 use App\Models\User;
 use App\Services\Readiness\ReadinessChecker;
 use App\Services\Readiness\ReadinessCheckFailed;
+use App\Support\ClaudeUsageTag;
 use App\Support\TicketText;
 
 class CheckIssueReadinessAction
@@ -26,7 +27,7 @@ class CheckIssueReadinessAction
      */
     public function handle(Issue $issue, ?User $user): void
     {
-        $verdict = $this->checker->check(TicketText::for($issue));
+        $verdict = $this->checker->check(TicketText::for($issue), ClaudeUsageTag::for(ClaudeUsageTag::READINESS, $issue->project));
 
         if (! is_bool($verdict['ready'] ?? null)) {
             throw new ReadinessCheckFailed('unreadable');

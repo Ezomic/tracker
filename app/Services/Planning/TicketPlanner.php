@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Services\Planning;
 
+use App\Support\ClaudeUsageTag;
 use Illuminate\Container\Attributes\Bind;
 
 #[Bind(ClaudeTicketPlanner::class)]
@@ -18,5 +19,5 @@ interface TicketPlanner
      *
      * @throws TicketPlanFailed
      */
-    public function plan(string $note, string $context): array;
+    public function plan(string $note, string $context, ClaudeUsageTag $tag): array;
 }

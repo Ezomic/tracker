@@ -10,6 +10,7 @@ use App\Models\User;
 use App\Services\Improving\ClaudeTicketImprover;
 use App\Services\Improving\TicketImproveFailed;
 use App\Services\Improving\TicketImprover;
+use App\Support\ClaudeUsageTag;
 use GuzzleHttp\Client as Guzzle;
 use GuzzleHttp\Handler\MockHandler;
 use GuzzleHttp\HandlerStack;
@@ -96,7 +97,7 @@ it('asks Claude with the drafting model and a one-field schema', function () {
     ]))]));
     $stack->push(Middleware::history($history));
 
-    $text = (new ClaudeTicketImprover(new Guzzle(['handler' => $stack])))->improve('# TRACK-1 Export');
+    $text = (new ClaudeTicketImprover(new Guzzle(['handler' => $stack])))->improve('# TRACK-1 Export', new ClaudeUsageTag('improve', null, null));
 
     $body = json_decode((string) $history[0]['request']->getBody(), true);
     expect($text)->toBe("## Doel\nExport.")
@@ -113,5 +114,5 @@ it('fails on an empty or unreadable answer', function (string $text) {
         'stop_reason' => 'end_turn', 'stop_sequence' => null, 'usage' => ['input_tokens' => 10, 'output_tokens' => 10],
     ]))]));
 
-    (new ClaudeTicketImprover(new Guzzle(['handler' => $stack])))->improve('# TRACK-1');
+    (new ClaudeTicketImprover(new Guzzle(['handler' => $stack])))->improve('# TRACK-1', new ClaudeUsageTag('improve', null, null));
 })->throws(TicketImproveFailed::class)->with(['empty' => '{"description":"   "}', 'not json' => 'Here you go']);

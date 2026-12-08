@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use App\Services\Readiness\ClaudeReadinessChecker;
 use App\Services\Readiness\ReadinessCheckFailed;
+use App\Support\ClaudeUsageTag;
 use GuzzleHttp\Client as Guzzle;
 use GuzzleHttp\Exception\ConnectException;
 use GuzzleHttp\Handler\MockHandler;
@@ -52,7 +53,7 @@ it('sends the ticket with the instructions and a strict schema, and returns the 
     $history = [];
     $checker = readinessCheckerAnswering([readinessReply('{"ready":true,"summary":"Clear.","missing":[],"questions":[]}')], $history);
 
-    $verdict = $checker->check('# TRACK-1 Fix the typo');
+    $verdict = $checker->check('# TRACK-1 Fix the typo', new ClaudeUsageTag('readiness', null, null));
 
     $body = json_decode((string) $history[0]['request']->getBody(), true);
     expect($verdict)->toBe(['ready' => true, 'summary' => 'Clear.', 'missing' => [], 'questions' => []])
@@ -65,7 +66,7 @@ it('sends the ticket with the instructions and a strict schema, and returns the 
 });
 
 it('fails on a refusal, a cut-off answer, unreadable text or a network error', function (Response|Throwable $answer) {
-    readinessCheckerAnswering([$answer])->check('# TRACK-1');
+    readinessCheckerAnswering([$answer])->check('# TRACK-1', new ClaudeUsageTag('readiness', null, null));
 })->throws(ReadinessCheckFailed::class)->with([
     'refusal' => fn () => readinessReply('', ['stop_reason' => 'refusal']),
     'cut off' => fn () => readinessReply('{"ready":', ['stop_reason' => 'max_tokens']),

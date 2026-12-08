@@ -5,6 +5,7 @@ import { computed } from 'vue';
 import { useI18n } from 'vue-i18n';
 import ActiveProjects from '@/components/dashboard/ActiveProjects.vue';
 import AttentionList from '@/components/dashboard/AttentionList.vue';
+import ClaudeSpendCard from '@/components/dashboard/ClaudeSpendCard.vue';
 import CompletedPerWeek from '@/components/dashboard/CompletedPerWeek.vue';
 import Panel from '@/components/dashboard/Panel.vue';
 import ProjectWeekMatrix from '@/components/dashboard/ProjectWeekMatrix.vue';
@@ -16,6 +17,7 @@ import { dashboard } from '@/routes';
 import { index as projectsIndex } from '@/routes/projects';
 import type {
     ActiveByProject,
+    ClaudeSpend,
     CompletedByWeek,
     DashboardMetrics,
     DashboardStats,
@@ -33,6 +35,7 @@ const props = defineProps<{
     stale: StaleRow[];
     completedByWeek: CompletedByWeek;
     metrics: DashboardMetrics;
+    claudeSpend: ClaudeSpend | null;
 }>();
 
 defineOptions({
@@ -133,6 +136,9 @@ const cycleValue = computed(() =>
                 </Panel>
                 <Panel :title="t('dashboard.statusBreakdown')">
                     <StatusThroughput :breakdown="statusBreakdown" />
+                </Panel>
+                <Panel v-if="claudeSpend" :title="t('claudeSpend.title')">
+                    <ClaudeSpendCard :spend="claudeSpend" />
                 </Panel>
             </div>
         </div>

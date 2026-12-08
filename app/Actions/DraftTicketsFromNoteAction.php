@@ -11,6 +11,7 @@ use App\Models\Issue;
 use App\Models\Note;
 use App\Services\Planning\TicketPlanFailed;
 use App\Services\Planning\TicketPlanner;
+use App\Support\ClaudeUsageTag;
 use Illuminate\Support\Collection;
 
 class DraftTicketsFromNoteAction
@@ -36,7 +37,7 @@ class DraftTicketsFromNoteAction
     {
         $epics = $this->epics($note);
         $open = $this->openTickets($note);
-        $proposals = $this->planner->plan("# {$note->title}\n\n{$note->body}", $this->context($epics, $open));
+        $proposals = $this->planner->plan("# {$note->title}\n\n{$note->body}", $this->context($epics, $open), ClaudeUsageTag::for(ClaudeUsageTag::NOTES, $note->project));
 
         $drafts = [];
 

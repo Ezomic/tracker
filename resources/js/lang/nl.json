@@ -175,6 +175,22 @@
         "invitedTo": "Je bent uitgenodigd voor {organization}",
         "acceptInvitation": "Uitnodiging accepteren"
     },
+    "claudeSpend": {
+        "title": "Uitgaven aan de Claude API",
+        "month": "Deze maand",
+        "total": "Sinds het bijhouden",
+        "nothing": "Nog geen aanroepen naar Claude.",
+        "noProject": "Verwijderd project",
+        "agentRuns": "Runs van de dev-agent deze maand op het abonnement: {n}",
+        "since": "sinds {date}",
+        "bill": "Echte rekening",
+        "features": {
+            "readiness": "Controle",
+            "improve": "Verbeteren",
+            "notes": "Notities",
+            "drafting": "Opstellen"
+        }
+    },
     "dashboard": {
         "title": "Dashboard",
         "welcomeTitle": "Welkom aan boord",
