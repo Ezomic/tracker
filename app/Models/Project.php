@@ -35,8 +35,9 @@ use Illuminate\Support\Carbon;
  * @property int $next_number
  * @property Carbon|null $archived_at
  * @property bool $readiness_auto
+ * @property string|null $agent_repo
  */
-#[Fillable(['key', 'name', 'description', 'color', 'github_repos', 'production_url', 'archive_after_days', 'stale_after_days', 'category_id'])]
+#[Fillable(['key', 'name', 'description', 'color', 'github_repos', 'production_url', 'archive_after_days', 'stale_after_days', 'category_id', 'agent_repo'])]
 class Project extends Model
 {
     /** @use HasFactory<ProjectFactory> */
@@ -221,6 +222,19 @@ class Project extends Model
     public function hasIssues(): bool
     {
         return $this->issues()->exists();
+    }
+
+    /**
+     * The repository Claude works in, as "owner/name", while it is still one
+     * of the project's linked repos.
+     */
+    public function agentRepository(): ?string
+    {
+        $chosen = $this->agent_repo;
+
+        return $chosen !== null && in_array($chosen, $this->github_repos ?? [], true)
+            ? $this->repoSlug($chosen)
+            : null;
     }
 
     /**

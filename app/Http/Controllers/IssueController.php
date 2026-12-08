@@ -207,6 +207,9 @@ class IssueController extends Controller
             'readiness' => $this->serializeReadiness($issue),
             'canCheckReadiness' => $this->currentUser($request)->can('update', $issue)
                 && $integrations->readinessCheck($issue->project->organization),
+            'agentRepository' => $this->currentUser($request)->can('update', $issue->project) && $integrations->agent($issue->project)
+                ? $issue->project->agentRepository()
+                : null,
         ]);
     }
 

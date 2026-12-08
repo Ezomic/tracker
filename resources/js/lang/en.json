@@ -367,6 +367,15 @@
         "empty": "No comments yet.",
         "delete": "Delete comment"
     },
+    "agent": {
+        "start": "Let Claude build this",
+        "confirmTitle": "Let Claude build this ticket?",
+        "confirmBody": "Claude starts in {repository} on this ticket's branch and opens a draft pull request. It never merges. The ticket moves to In progress.",
+        "notChecked": "This ticket has not been checked yet. Claude only knows what the ticket says.",
+        "notReady": "The last check says this ticket needs more information.",
+        "stale": "The ticket changed since it was checked.",
+        "confirm": "Start Claude"
+    },
     "readiness": {
         "title": "Ready to build?",
         "check": "Check with Claude",
@@ -404,6 +413,7 @@
         "attachmentRemoved": "removed the attachment {name}",
         "prOpened": "opened a pull request",
         "prMerged": "merged the pull request",
+        "agentStarted": "started Claude on this ticket",
         "readinessReady": "checked with Claude: ready to build",
         "readinessNotReady": "checked with Claude: needs more information",
         "azureConflict": "kept the {field} from Azure Boards, which changed it too",
@@ -433,6 +443,8 @@
         "keyLocked": "The key can't change once a project has issues.",
         "productionUrl": "Production URL",
         "githubRepos": "GitHub repos",
+        "agentRepo": "Claude works in",
+        "agentRepoHelp": "The repo Claude builds tickets in when someone presses Let Claude build this. It needs the claude-ticket workflow.",
         "category": "Category",
         "type": "Project type",
         "typeHint": "Sets the board lanes. Existing issues move to the matching lane of the new type.",

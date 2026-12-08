@@ -74,6 +74,7 @@ class ProjectsController extends Controller
                         'role' => Cast::string($pivot->getAttribute('role')),
                         'githubRepos' => $project->github_repos ?? [],
                         'productionUrl' => $project->production_url,
+                        'agentRepo' => $project->agent_repo,
                         'archiveAfterDays' => $project->archive_after_days,
                         'links' => $project->links(),
                         'openCount' => Cast::int($project->getAttribute('open_count')),

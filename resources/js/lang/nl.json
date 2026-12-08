@@ -367,6 +367,15 @@
         "empty": "Nog geen reacties.",
         "delete": "Reactie verwijderen"
     },
+    "agent": {
+        "start": "Laat Claude dit bouwen",
+        "confirmTitle": "Claude dit ticket laten bouwen?",
+        "confirmBody": "Claude begint in {repository} op de branch van dit ticket en opent een concept-pull request. Claude voegt nooit samen. Het ticket gaat naar In uitvoering.",
+        "notChecked": "Dit ticket is nog niet gecontroleerd. Claude weet alleen wat er in het ticket staat.",
+        "notReady": "Volgens de laatste controle ontbreekt er informatie in dit ticket.",
+        "stale": "Het ticket is gewijzigd sinds de controle.",
+        "confirm": "Start Claude"
+    },
     "readiness": {
         "title": "Klaar om te bouwen?",
         "check": "Laat Claude controleren",
@@ -404,6 +413,7 @@
         "attachmentRemoved": "verwijderde de bijlage {name}",
         "prOpened": "opende een pull request",
         "prMerged": "voegde de pull request samen",
+        "agentStarted": "zette Claude aan het werk op dit ticket",
         "readinessReady": "liet Claude controleren: klaar om te bouwen",
         "readinessNotReady": "liet Claude controleren: er ontbreekt informatie",
         "azureConflict": "nam {field} over uit Azure Boards, dat het ook had gewijzigd",
@@ -433,6 +443,8 @@
         "keyLocked": "De sleutel kan niet meer wijzigen zodra een project tickets heeft.",
         "productionUrl": "Productie-URL",
         "githubRepos": "GitHub-repositories",
+        "agentRepo": "Claude werkt in",
+        "agentRepoHelp": "De repository waarin Claude tickets bouwt als iemand op Laat Claude dit bouwen drukt. Die heeft de workflow claude-ticket nodig.",
         "category": "Categorie",
         "type": "Projecttype",
         "typeHint": "Bepaalt de bordbanen. Bestaande tickets verhuizen naar de bijbehorende baan van het nieuwe type.",

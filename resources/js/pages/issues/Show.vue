@@ -29,6 +29,7 @@ const props = defineProps<{
     azureBoardOptions: string[];
     readiness: IssueReadiness | null;
     canCheckReadiness: boolean;
+    agentRepository: string | null;
 }>();
 
 // Temporary scaffolding for comparing the TRACK-137 redesign against what it

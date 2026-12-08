@@ -17,6 +17,8 @@ return [
     'github' => [
         'webhook_secret' => env('GITHUB_WEBHOOK_SECRET'),
         'docs_token' => env('GITHUB_DOCS_TOKEN'),
+        // Starts the Claude workflow (Actions: write); trusted organization only, like the docs token.
+        'agent_token' => env('GITHUB_AGENT_TOKEN'),
         // The only organization whose projects may use that token. Unset: none.
         'docs_organization_id' => env('GITHUB_DOCS_ORGANIZATION_ID'),
     ],

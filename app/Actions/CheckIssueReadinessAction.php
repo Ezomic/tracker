@@ -4,11 +4,11 @@ declare(strict_types=1);
 
 namespace App\Actions;
 
-use App\Models\Comment;
 use App\Models\Issue;
 use App\Models\User;
 use App\Services\Readiness\ReadinessChecker;
 use App\Services\Readiness\ReadinessCheckFailed;
+use App\Support\TicketText;
 
 class CheckIssueReadinessAction
 {
@@ -26,7 +26,7 @@ class CheckIssueReadinessAction
      */
     public function handle(Issue $issue, ?User $user): void
     {
-        $verdict = $this->checker->check($this->ticket($issue));
+        $verdict = $this->checker->check(TicketText::for($issue));
 
         if (! is_bool($verdict['ready'] ?? null)) {
             throw new ReadinessCheckFailed('unreadable');
@@ -46,25 +46,6 @@ class CheckIssueReadinessAction
         if ($user !== null) {
             $issue->recordActivity('readiness_checked', ['ready' => $verdict['ready']], $user->id);
         }
-    }
-
-    private function ticket(Issue $issue): string
-    {
-        $parts = ["# {$issue->identifier} {$issue->title}", $issue->description ?: '(no description)'];
-
-        if ($issue->parent !== null) {
-            $parts[] = "## Parent epic: {$issue->parent->title}\n\n".($issue->parent->description ?: '(no description)');
-        }
-
-        $comments = $issue->comments()->with('user')->orderBy('created_at')->orderBy('id')->get();
-
-        if ($comments->isNotEmpty()) {
-            $parts[] = "## Comments\n\n".$comments
-                ->map(fn (Comment $comment): string => '**'.($comment->user->name ?? 'A former member')."** ({$comment->created_at->toDateString()}):\n{$comment->body}")
-                ->implode("\n\n");
-        }
-
-        return implode("\n\n", $parts);
     }
 
     /**
