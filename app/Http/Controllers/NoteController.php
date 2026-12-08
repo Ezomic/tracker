@@ -10,6 +10,7 @@ use App\Http\Requests\FilterNotesRequest;
 use App\Http\Requests\SaveNoteRequest;
 use App\Models\Note;
 use App\Models\Project;
+use App\Services\Integrations;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -72,6 +73,8 @@ class NoteController extends Controller
             'can' => [
                 'update' => $user->can('update', $note),
                 'delete' => $user->can('delete', $note),
+                'createTickets' => $user->can('createIssue', $project)
+                    && app(Integrations::class)->readinessCheck($project->organization),
             ],
         ]);
     }
