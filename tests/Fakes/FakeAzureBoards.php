@@ -28,7 +28,15 @@ final class FakeAzureBoards
     /** @var list<array{method: string, url: string}> */
     public array $requests = [];
 
+    /** @var list<array{method: string, id: int|null, type: string|null, operations: list<array<string, mixed>>}> */
+    public array $writes = [];
+
+    /** Runs before a write is applied, as if someone changed the item in Azure meanwhile. */
+    public ?\Closure $beforeWrite = null;
+
     private ?int $failWith = null;
+
+    private ?int $failWritesWith = null;
 
     public function __construct(
         public readonly string $organization = 'acme',
@@ -100,6 +108,33 @@ final class FakeAzureBoards
         return $this;
     }
 
+    public function failWrites(?int $status): self
+    {
+        $this->failWritesWith = $status;
+
+        return $this;
+    }
+
+    /**
+     * The values writes set on a field, in order.
+     *
+     * @return list<mixed>
+     */
+    public function written(string $field): array
+    {
+        $values = [];
+
+        foreach ($this->writes as $write) {
+            foreach ($write['operations'] as $operation) {
+                if (($operation['path'] ?? null) === "/fields/{$field}") {
+                    $values[] = $operation['value'];
+                }
+            }
+        }
+
+        return $values;
+    }
+
     /**
      * @return list<string>
      */
@@ -133,8 +168,86 @@ final class FakeAzureBoards
             str_ends_with($url, '/_apis/work/teamsettings/teamfieldvalues') => $this->teamFieldValues($url, $project),
             $url === $project.'/_apis/wit/wiql' => $this->wiql((string) $request['query']),
             $url === $project.'/_apis/wit/workitems' => $this->workItems($request),
+            $request->method() === 'POST' && str_starts_with($url, $project.'/_apis/wit/workitems/$') => $this->create($request, rawurldecode(substr($url, strlen($project.'/_apis/wit/workitems/$')))),
+            $request->method() === 'PATCH' && preg_match('#^'.preg_quote($project, '#').'/_apis/wit/workitems/(\d+)$#', $url, $id) === 1 => $this->update($request, (int) $id[1]),
             default => Http::response(['message' => 'Not Found'], 404),
         };
+    }
+
+    private function create(Request $request, string $type): mixed
+    {
+        /** @var list<array<string, mixed>> $operations */
+        $operations = json_decode($request->body(), true);
+        $this->writes[] = ['method' => 'POST', 'id' => null, 'type' => $type, 'operations' => $operations];
+
+        if ($this->failWritesWith !== null) {
+            return Http::response(['message' => 'failed'], $this->failWritesWith);
+        }
+
+        $id = max([0, ...array_keys($this->items)]) + 100;
+        $this->add($id, 'untitled', ['type' => $type, 'rev' => 0]);
+        $this->apply($id, $operations);
+
+        return Http::response($this->payload($this->items[$id]));
+    }
+
+    private function update(Request $request, int $id): mixed
+    {
+        /** @var list<array<string, mixed>> $operations */
+        $operations = json_decode($request->body(), true);
+        $this->writes[] = ['method' => 'PATCH', 'id' => $id, 'type' => null, 'operations' => $operations];
+
+        if ($this->beforeWrite !== null) {
+            $hook = $this->beforeWrite;
+            $this->beforeWrite = null;
+            $hook($this);
+        }
+
+        if ($this->failWritesWith !== null) {
+            return Http::response(['message' => 'failed'], $this->failWritesWith);
+        }
+
+        if (! isset($this->items[$id])) {
+            return Http::response(['message' => 'Not Found'], 404);
+        }
+
+        if ($operations[0]['op'] === 'test' && $operations[0]['value'] !== $this->items[$id]['rev']) {
+            return Http::response(['message' => 'TF26071: This work item has been changed by someone else since you opened it.'], 412);
+        }
+
+        $this->apply($id, array_slice($operations, $operations[0]['op'] === 'test' ? 1 : 0));
+
+        return Http::response($this->payload($this->items[$id]));
+    }
+
+    /**
+     * @param  list<array<string, mixed>>  $operations
+     */
+    private function apply(int $id, array $operations): void
+    {
+        $fields = [];
+
+        foreach ($operations as $operation) {
+            $path = $operation['path'];
+
+            if ($path === '/relations/-') {
+                preg_match('#/workItems/(\d+)$#', $operation['value']['url'], $parent);
+                $fields['parent'] = (int) $parent[1];
+            } elseif (str_starts_with($path, '/relations/') && $operation['op'] === 'remove') {
+                $fields['parent'] ??= null;
+            } else {
+                $key = match ($path) {
+                    '/fields/System.Title' => 'title',
+                    '/fields/System.Description' => 'description',
+                    '/fields/System.State' => 'state',
+                    '/fields/System.AreaPath' => 'area',
+                    '/fields/System.WorkItemType' => 'type',
+                };
+                $fields[$key] = $key === 'description' && $operation['value'] === '' ? null : $operation['value'];
+            }
+        }
+
+        $this->change($id, $fields);
     }
 
     private function teamFieldValues(string $url, string $project): mixed

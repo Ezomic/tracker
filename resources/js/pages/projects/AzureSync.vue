@@ -223,6 +223,22 @@ function when(iso: string): string {
                         </p>
                         <InputError :message="form.errors.default_board" />
                     </div>
+
+                    <div class="grid gap-1">
+                        <div class="flex items-center gap-3">
+                            <Switch
+                                id="azure-sync-push"
+                                v-model="form.push_enabled"
+                            />
+                            <Label for="azure-sync-push">
+                                {{ $t('azureSync.push') }}
+                            </Label>
+                        </div>
+                        <p class="text-xs text-muted-foreground">
+                            {{ $t('azureSync.pushHint') }}
+                        </p>
+                        <InputError :message="form.errors.push_enabled" />
+                    </div>
                 </template>
 
                 <Button type="submit" :disabled="form.processing">

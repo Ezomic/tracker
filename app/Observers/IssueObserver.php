@@ -5,12 +5,15 @@ declare(strict_types=1);
 namespace App\Observers;
 
 use App\Actions\NotifyIssueWebhooksAction;
+use App\Actions\PushIssueToAzureAction;
 use App\Actions\ReorderIssueAction;
 use App\Actions\WatchIssueAction;
 use App\Enums\IssuePriority;
 use App\Enums\IssueStatus;
 use App\Enums\IssueType;
 use App\Enums\WebhookEvent;
+use App\Jobs\PushIssueToAzureJob;
+use App\Models\AzureSync;
 use App\Models\Issue;
 use App\Models\User;
 use App\Notifications\IssueNotification;
@@ -32,6 +35,8 @@ class IssueObserver
         app(WatchIssueAction::class)->autoWatch($issue, $issue->owner);
 
         IssueSearch::index($issue);
+
+        $this->sendToAzure($issue, created: true);
     }
 
     public function updated(Issue $issue): void
@@ -104,11 +109,48 @@ class IssueObserver
                 ($archived ? WebhookEvent::Archived : WebhookEvent::Restored)->value,
             );
         }
+
+        if ($issue->wasChanged(['title', 'description', 'status', 'parent_id', 'azure_board'])) {
+            $this->sendToAzure($issue, created: false);
+        }
     }
 
     public function deleted(Issue $issue): void
     {
         IssueSearch::forget($issue);
+    }
+
+    /**
+     * Queue the push for a project that sends its changes to Azure. A new
+     * issue joins its parent's board, else the default one; issues from before
+     * the sync, and those another app filed, stay out of Azure.
+     */
+    private function sendToAzure(Issue $issue, bool $created): void
+    {
+        $ours = $created ? $issue->source === null : $issue->azure_board !== null;
+
+        if (PushIssueToAzureAction::paused() || ! $ours || ! in_array($issue->source, [null, AzureSync::SOURCE], true)) {
+            return;
+        }
+
+        $sync = AzureSync::pushingFor($issue->project_id);
+
+        if ($sync === null) {
+            return;
+        }
+
+        if ($created) {
+            $board = $issue->parent_id === null ? null : Issue::query()->whereKey($issue->parent_id)->value('azure_board');
+            $board = is_string($board) ? $board : $sync->default_board;
+
+            if ($board === null) {
+                return;
+            }
+
+            $issue->forceFill(['azure_board' => $board])->saveQuietly();
+        }
+
+        PushIssueToAzureJob::dispatch($issue);
     }
 
     /**

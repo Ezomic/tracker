@@ -18,5 +18,7 @@ final readonly class AzureWorkItem
         public ?string $description,
         public ?int $parentId,
         public CarbonImmutable $changedAt,
+        /** Position of the parent link in the item's relations, for removing it. */
+        public ?int $parentRelation = null,
     ) {}
 }

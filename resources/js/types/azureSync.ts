@@ -1,5 +1,6 @@
 export interface AzureSyncSettings {
     enabled: boolean;
+    push_enabled: boolean;
     organization: string;
     azure_project: string;
     boards: string[];

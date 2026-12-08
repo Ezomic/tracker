@@ -249,6 +249,7 @@
         "assigned": "{actor} wees je {identifier} toe",
         "mentioned": "{actor} noemde je in {identifier}",
         "commented": "{actor} reageerde op {identifier}",
+        "azureConflict": "{identifier} is ook in Azure Boards gewijzigd; de versie uit Azure is aangehouden",
         "justNow": "zojuist",
         "minutesAgo": "{count} min geleden",
         "hoursAgo": "{count} u geleden"
@@ -383,6 +384,15 @@
         "attachmentRemoved": "verwijderde de bijlage {name}",
         "prOpened": "opende een pull request",
         "prMerged": "voegde de pull request samen",
+        "azureConflict": "nam {field} over uit Azure Boards, dat het ook had gewijzigd",
+        "azureConflictLost": "nam {field} over uit Azure Boards, dat het ook had gewijzigd (in de tracker stond \"{lost}\")",
+        "azureFields": {
+            "title": "de titel",
+            "description": "de beschrijving",
+            "state": "de status",
+            "board": "het bord",
+            "parent": "het bovenliggende issue"
+        },
         "committed": "committe",
         "someone": "Iemand",
         "edited": "bewerkt",
@@ -639,6 +649,8 @@
         "boardsAfterSave": "Sla eerst de organisatie, het project en het token op; daarna worden de borden getoond.",
         "defaultBoard": "Standaardbord",
         "defaultBoardHint": "Waar een nieuw issue terechtkomt als het geen bovenliggend issue heeft.",
+        "push": "Wijzigingen uit de tracker naar Azure Boards sturen",
+        "pushHint": "Nieuwe issues en wijzigingen in titel, beschrijving, status, bovenliggend issue en bord gaan naar Azure. Als Azure hetzelfde veld ook wijzigde, blijft de versie uit Azure staan. Er wordt nooit iets in Azure verwijderd.",
         "lastSync": "Laatste synchronisatie",
         "syncNow": "Nu synchroniseren",
         "syncing": "Bezig met synchroniseren",
@@ -656,10 +668,11 @@
         "errors": {
             "token_rejected": "Azure DevOps heeft het token geweigerd, of het is verlopen.",
             "project_not_found": "De Azure DevOps-organisatie of het project bestaat niet, of het token kan het niet zien.",
-            "forbidden": "Het token mag geen werkitems lezen.",
+            "forbidden": "Het token mag geen werkitems lezen of wijzigen.",
             "rate_limited": "Limiet van Azure DevOps bereikt. De volgende run probeert het opnieuw.",
             "unreachable": "Azure DevOps is niet bereikbaar.",
             "azure_error": "Azure DevOps gaf een foutmelding.",
+            "changed": "Een werkitem werd in Azure Boards gewijzigd terwijl het werd bijgewerkt. De volgende run probeert het opnieuw.",
             "unexpected_response": "Azure DevOps stuurde een antwoord dat niet te lezen was.",
             "unexpected": "De synchronisatie stopte door een onverwachte fout."
         }

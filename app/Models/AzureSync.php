@@ -22,6 +22,7 @@ use Illuminate\Support\Carbon;
  * @property int $id
  * @property int $project_id
  * @property bool $enabled
+ * @property bool $push_enabled
  * @property string $organization
  * @property string $azure_project
  * @property string $token
@@ -38,7 +39,7 @@ use Illuminate\Support\Carbon;
  * @property Carbon|null $succeeded_at
  * @property-read Project $project
  */
-#[Fillable(['project_id', 'enabled', 'organization', 'azure_project', 'token', 'boards', 'default_board', 'watermark', 'status', 'error', 'imported_count', 'updated_count', 'archived_count', 'requested_at', 'finished_at', 'succeeded_at'])]
+#[Fillable(['project_id', 'enabled', 'push_enabled', 'organization', 'azure_project', 'token', 'boards', 'default_board', 'watermark', 'status', 'error', 'imported_count', 'updated_count', 'archived_count', 'requested_at', 'finished_at', 'succeeded_at'])]
 #[Hidden(['token'])]
 class AzureSync extends Model
 {
@@ -77,6 +78,23 @@ class AzureSync extends Model
         return $teams;
     }
 
+    public function areaFor(?string $board): ?string
+    {
+        $area = array_search($board, $this->teamsByArea(), true);
+
+        return is_string($area) ? $area : null;
+    }
+
+    /** The sync that sends this project's changes to Azure, if it does. */
+    public static function pushingFor(int $projectId): ?self
+    {
+        return self::query()
+            ->where('project_id', $projectId)
+            ->where('enabled', true)
+            ->where('push_enabled', true)
+            ->first();
+    }
+
     /**
      * @return array<string, string>
      */
@@ -84,6 +102,7 @@ class AzureSync extends Model
     {
         return [
             'enabled' => 'boolean',
+            'push_enabled' => 'boolean',
             'token' => 'encrypted',
             'boards' => 'array',
             'watermark' => 'datetime',

@@ -58,6 +58,7 @@ import {
     unarchive,
     watch as watchIssue,
     update,
+    updateAzureBoard,
     updateStatus,
 } from '@/routes/issues';
 import {
@@ -86,6 +87,7 @@ const props = defineProps<{
     canArchive: boolean;
     currentUserId: number;
     attachments: IssueAttachment[];
+    azureBoardOptions?: string[];
 }>();
 
 const { t } = useI18n();
@@ -140,6 +142,21 @@ const save = useDebounceFn(() => {
 }, 600);
 
 watch(form, save);
+
+// The board moves the work item in Azure, so it saves on its own.
+const azureBoard = ref(props.issue.azureBoard);
+
+watch(azureBoard, (value) => {
+    if (value === null) {
+        return;
+    }
+
+    router.patch(
+        updateAzureBoard({ issue: props.issue.identifier }).url,
+        { board: value },
+        { preserveScroll: true, preserveState: true },
+    );
+});
 
 // Status has its own endpoint because a plain PATCH ignores the field.
 const status = ref(props.issue.status);
@@ -366,6 +383,13 @@ function describeActivity(
             return t('activity.prOpened');
         case 'pr_merged':
             return t('activity.prMerged');
+        case 'azure_conflict': {
+            const field = t(`activity.azureFields.${data.field}`);
+
+            return data.lost && data.field !== 'description'
+                ? t('activity.azureConflictLost', { field, lost: data.lost })
+                : t('activity.azureConflict', { field });
+        }
         default:
             return item.type.replace(/_/g, ' ');
     }
@@ -915,7 +939,24 @@ const statusDot: Record<Issue['status'], string> = {
                 <Label class="text-xs text-muted-foreground">
                     {{ $t('azureSync.board') }}
                 </Label>
-                <p class="text-sm">{{ issue.azureBoard }}</p>
+                <Select
+                    v-if="(azureBoardOptions ?? []).length > 1"
+                    v-model="azureBoard"
+                >
+                    <SelectTrigger id="issue-azure-board" class="w-full">
+                        <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                        <SelectItem
+                            v-for="board in azureBoardOptions"
+                            :key="board"
+                            :value="board"
+                        >
+                            {{ board }}
+                        </SelectItem>
+                    </SelectContent>
+                </Select>
+                <p v-else class="text-sm">{{ issue.azureBoard }}</p>
             </div>
 
             <div v-if="issue.externalReporter" class="grid gap-1.5">

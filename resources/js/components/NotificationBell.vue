@@ -25,6 +25,7 @@ const messageKey: Record<AppNotification['data']['type'], string> = {
     issue_assigned: 'notifications.assigned',
     comment_mention: 'notifications.mentioned',
     issue_commented: 'notifications.commented',
+    azure_conflict: 'notifications.azureConflict',
 };
 
 function describe(notification: AppNotification): string {

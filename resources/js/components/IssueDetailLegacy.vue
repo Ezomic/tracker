@@ -118,6 +118,13 @@ function describeActivity(
             return t('activity.prOpened');
         case 'pr_merged':
             return t('activity.prMerged');
+        case 'azure_conflict': {
+            const field = t(`activity.azureFields.${data.field}`);
+
+            return data.lost && data.field !== 'description'
+                ? t('activity.azureConflictLost', { field, lost: data.lost })
+                : t('activity.azureConflict', { field });
+        }
         default:
             return item.type.replace(/_/g, ' ');
     }

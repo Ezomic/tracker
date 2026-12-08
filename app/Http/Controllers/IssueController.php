@@ -21,12 +21,14 @@ use App\Http\Requests\BulkUpdateIssuesRequest;
 use App\Http\Requests\FilterIssuesRequest;
 use App\Http\Requests\StoreIssueLinkRequest;
 use App\Http\Requests\StoreIssueWebRequest;
+use App\Http\Requests\UpdateIssueAzureBoardRequest;
 use App\Http\Requests\UpdateIssueParentRequest;
 use App\Http\Requests\UpdateIssueRequest;
 use App\Http\Requests\UpdateIssueStateRequest;
 use App\Http\Requests\UpdateIssueStatusRequest;
 use App\Models\Activity;
 use App\Models\Attachment;
+use App\Models\AzureSync;
 use App\Models\Comment;
 use App\Models\Commit;
 use App\Models\Issue;
@@ -199,6 +201,7 @@ class IssueController extends Controller
             'canArchive' => $this->currentUser($request)->can('update', $issue),
             'currentUserId' => $this->currentUser($request)->id,
             'attachments' => $this->serializeAttachments($this->currentUser($request), $issue),
+            'azureBoardOptions' => $issue->azure_board === null ? [] : array_values(AzureSync::pushingFor($issue->project_id)?->teamsByArea() ?? []),
         ]);
     }
 
@@ -452,6 +455,13 @@ class IssueController extends Controller
             'status' => $status,
             'closed_at' => $status === IssueStatus::Done ? now() : null,
         ])->save();
+
+        return back();
+    }
+
+    public function updateAzureBoard(UpdateIssueAzureBoardRequest $request, Issue $issue): RedirectResponse
+    {
+        $issue->forceFill(['azure_board' => $request->string('board')->toString()])->save();
 
         return back();
     }
