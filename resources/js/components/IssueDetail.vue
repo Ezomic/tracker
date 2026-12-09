@@ -103,6 +103,7 @@ const props = defineProps<{
     readiness?: IssueReadiness | null;
     canCheckReadiness?: boolean;
     agentRepository?: string | null;
+    agentRepositories?: string[];
     descriptionRevisions?: DescriptionRevision[];
 }>();
 
@@ -881,6 +882,7 @@ const statusDot: Record<Issue['status'], string> = {
                 v-if="agentRepository"
                 :identifier="issue.identifier"
                 :repository="agentRepository"
+                :repositories="agentRepositories ?? [agentRepository]"
                 :readiness="readiness ?? null"
             />
             <div v-if="labels.length > 0" class="grid gap-2">

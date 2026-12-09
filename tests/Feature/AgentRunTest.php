@@ -10,6 +10,7 @@ use App\Models\Issue;
 use App\Models\Project;
 use App\Models\User;
 use Illuminate\Http\Client\Request;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
 use Inertia\Testing\AssertableInertia;
 
@@ -71,6 +72,32 @@ it('hands the agent the open questions with their suggested answers as assumptio
 
     Http::assertSent(fn (Request $request) => str_ends_with($request->url(), '/dispatches')
         && str_ends_with($request['inputs']['ticket'], "## Assumed answers to open questions\n\n- **Who may export?** Admins only.\n- **Which paper size?** (no assumption: ask this in the pull request)"));
+});
+
+it('starts in another linked repository when one is picked, and refuses one that is not linked', function () {
+    [$user, $project, $issue] = agentProject();
+    $project->forceFill(['github_repos' => ['https://github.com/Ezomic/tracker', 'Ezomic/infra']])->save();
+    Http::fake([
+        'api.github.com/repos/Ezomic/infra/actions/workflows/claude-ticket.yml/dispatches' => Http::response(['workflow_run_id' => 8, 'html_url' => 'https://github.com/Ezomic/infra/actions/runs/8']),
+        'api.github.com/repos/Ezomic/infra' => Http::response(['default_branch' => 'main']),
+    ]);
+
+    $this->actingAs($user)->post("/issues/{$issue->identifier}/agent", ['repository' => 'Ezomic/infra'])->assertRedirect()->assertSessionHasNoErrors();
+    Http::assertSent(fn (Request $request) => $request->url() === 'https://api.github.com/repos/Ezomic/infra/actions/workflows/claude-ticket.yml/dispatches');
+
+    Cache::flush();
+    $this->actingAs($user)->post("/issues/{$issue->identifier}/agent", ['repository' => 'someone/else'])
+        ->assertSessionHasErrors(['agent' => __('Claude can only be started in a repository linked to this project.')]);
+    Http::assertSentCount(2);
+});
+
+it('offers every linked repository on the ticket, the chosen one first', function () {
+    [$user, $project, $issue] = agentProject();
+    $project->forceFill(['github_repos' => ['Ezomic/infra', 'https://github.com/Ezomic/tracker']])->save();
+
+    $this->actingAs($user)->get("/issues/{$issue->identifier}")->assertInertia(fn (AssertableInertia $page) => $page
+        ->where('agentRepository', 'Ezomic/tracker')
+        ->where('agentRepositories', ['Ezomic/tracker', 'Ezomic/infra']));
 });
 
 it('names the run after the Azure work item for a ticket synced from Azure', function () {

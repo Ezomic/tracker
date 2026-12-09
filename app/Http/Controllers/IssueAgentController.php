@@ -18,8 +18,14 @@ class IssueAgentController extends Controller
     {
         $this->authorize('update', $issue->project);
 
-        $repository = $issue->project->agentRepository();
-        abort_unless($repository !== null && $integrations->agent($issue->project), 403);
+        abort_unless($integrations->agent($issue->project), 403);
+
+        // Any linked repository may be picked for this run; the project's choice is the default.
+        $repository = $request->string('repository')->toString() ?: $issue->project->agentRepository();
+
+        if (! in_array($repository, $issue->project->agentRepositories(), true)) {
+            return back()->withErrors(['agent' => __('Claude can only be started in a repository linked to this project.')]);
+        }
 
         try {
             $action->handle($issue, $this->currentUser($request), $repository);

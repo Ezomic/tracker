@@ -219,6 +219,9 @@ class IssueController extends Controller
             'agentRepository' => $this->currentUser($request)->can('update', $issue->project) && $integrations->agent($issue->project)
                 ? $issue->project->agentRepository()
                 : null,
+            'agentRepositories' => $this->currentUser($request)->can('update', $issue->project) && $integrations->agent($issue->project)
+                ? $issue->project->agentRepositories()
+                : [],
         ]);
     }
 

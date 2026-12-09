@@ -41,6 +41,7 @@
     "Claude is starting on this ticket.":"Claude begint aan dit ticket.",
     "Claude was started on this ticket a few minutes ago. Wait for that run first.": "Claude is een paar minuten geleden al op dit ticket gestart. Wacht eerst die run af.",
     "The repository :repository has no :workflow workflow, or the token cannot see it.": "De repository :repository heeft geen workflow :workflow, of het token kan die niet zien.",
+    "Claude can only be started in a repository linked to this project.": "Claude kan alleen starten in een repository die aan dit project gekoppeld is.",
     "The GitHub token may not start workflows in :repository.": "Het GitHub-token mag geen workflows starten in :repository.",
     "GitHub did not start the workflow. Try again in a moment.": "GitHub heeft de workflow niet gestart. Probeer het zo opnieuw.",
     "Questions before this ticket can be built:":"Vragen voordat dit ticket gebouwd kan worden:",
