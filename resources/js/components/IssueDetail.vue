@@ -903,6 +903,7 @@ const statusDot: Record<Issue['status'], string> = {
                 :repository="agentRepository"
                 :repositories="agentRepositories ?? [agentRepository]"
                 :readiness="readiness ?? null"
+                :can-draft="canCheckReadiness ?? false"
             />
             <div v-if="labels.length > 0" class="grid gap-2">
                 <Label class="text-xs text-muted-foreground">

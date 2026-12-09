@@ -188,7 +188,8 @@
             "readiness": "Controle",
             "improve": "Verbeteren",
             "notes": "Notities",
-            "drafting": "Opstellen"
+            "drafting": "Opstellen",
+            "agent_context": "Runcontext"
         }
     },
     "dashboard": {
@@ -404,6 +405,8 @@
         "context": "Extra context (optioneel)",
         "contextPlaceholder": "Bijvoorbeeld: gebruik voorlopig nepdata, de echte lijst volgt later.",
         "contextHint": "Claude leest dit na het ticket en volgt het waar die verschillen. Het blijft ook als jouw reactie op het ticket staan.",
+        "drafting": "AI stelt context voor deze run op…",
+        "draftFailed": "AI kon geen context opstellen. Schrijf zelf iets, of laat het leeg.",
         "startAll": "Laat Claude startklare bouwen ({n})",
         "startAllTitle": "Claude {n} ticket laten bouwen? | Claude {n} tickets laten bouwen?",
         "startAllBody": "Claude begint aan elk backlog-ticket dat Klaar of Kan starten is, met een pull request per ticket, in de repository die de check koos, anders in {repository}. Een ticket dat meerdere repositories nodig heeft, gaat verder in de volgende zodra de pull request is samengevoegd. Epics worden overgeslagen. Claude voegt nooit samen. De tickets gaan naar In uitvoering."

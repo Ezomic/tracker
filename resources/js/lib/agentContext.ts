@@ -1,0 +1,117 @@
+import { ref } from 'vue';
+import { xsrfToken } from '@/lib/issueDraft';
+
+export type AgentContextResult = { context: string } | { error: string | null };
+
+/**
+ * Ask the AI for extra context for a run in the repository. Nothing is saved;
+ * the dialog prefills it for the person to edit. An error without a message
+ * means a network failure.
+ */
+export async function requestAgentContext(
+    url: string,
+    repository: string,
+    cookie: string = document.cookie,
+): Promise<AgentContextResult> {
+    try {
+        const response = await fetch(url, {
+            method: 'POST',
+            credentials: 'same-origin',
+            headers: {
+                Accept: 'application/json',
+                'Content-Type': 'application/json',
+                'X-Requested-With': 'XMLHttpRequest',
+                'X-XSRF-TOKEN': xsrfToken(cookie),
+            },
+            body: JSON.stringify({ repository }),
+        });
+        const body = await response.json().catch(() => null);
+
+        if (response.ok && typeof body?.context === 'string') {
+            return { context: body.context };
+        }
+
+        // Only our own failure carries a message meant for people; a throttle's is not translated.
+        return {
+            error:
+                response.status === 502 && typeof body?.message === 'string'
+                    ? body.message
+                    : null,
+        };
+    } catch {
+        return { error: null };
+    }
+}
+
+/**
+ * The start dialog's context box and its AI draft. A draft only ever fills a
+ * box the person has not edited, a newer request or a start makes an older
+ * answer count for nothing, and a box that already holds this repository's
+ * draft is not asked for again.
+ */
+export function createContextDraft(
+    request: (repository: string) => Promise<AgentContextResult>,
+) {
+    const text = ref('');
+    const drafting = ref(false);
+    const failed = ref(false);
+    const message = ref<string | null>(null);
+    let lastDraft = '';
+    let draftedFor: string | null = null;
+    let generation = 0;
+
+    const edited = (): boolean => text.value !== lastDraft;
+
+    async function draft(repository: string): Promise<void> {
+        if (edited() || (draftedFor === repository && !failed.value)) {
+            return;
+        }
+
+        const current = ++generation;
+        // Another repository's draft says what to do there, not here.
+        text.value = lastDraft = '';
+        draftedFor = null;
+        drafting.value = true;
+        failed.value = false;
+        message.value = null;
+
+        const result = await request(repository);
+
+        if (current !== generation) {
+            return;
+        }
+
+        drafting.value = false;
+
+        if (edited()) {
+            return;
+        }
+
+        if ('context' in result) {
+            text.value = lastDraft = result.context;
+            draftedFor = repository;
+
+            return;
+        }
+
+        failed.value = true;
+        message.value = result.error;
+    }
+
+    /** Whatever is still being drafted is no longer wanted. */
+    function stop(): void {
+        generation++;
+        drafting.value = false;
+    }
+
+    /** After a start: an empty box, and the next open drafts afresh. */
+    function clear(): void {
+        stop();
+        text.value = lastDraft = '';
+        draftedFor = null;
+        failed.value = false;
+        message.value = null;
+    }
+
+    return { text, drafting, failed, message, draft, stop, clear };
+}

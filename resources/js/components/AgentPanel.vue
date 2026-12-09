@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { router, usePage } from '@inertiajs/vue3';
 import { Bot } from '@lucide/vue';
-import { computed, ref } from 'vue';
+import { computed, ref, watch } from 'vue';
 import { Button } from '@/components/ui/button';
 import {
     Dialog,
@@ -22,7 +22,8 @@ import {
     SelectValue,
 } from '@/components/ui/select';
 import { Spinner } from '@/components/ui/spinner';
-import { store } from '@/routes/issues/agent';
+import { createContextDraft, requestAgentContext } from '@/lib/agentContext';
+import { context as contextRoute, store } from '@/routes/issues/agent';
 import type { IssueReadiness } from '@/types';
 
 const props = defineProps<{
@@ -30,6 +31,7 @@ const props = defineProps<{
     repository: string;
     repositories: string[];
     readiness: IssueReadiness | null;
+    canDraft?: boolean;
 }>();
 
 const page = usePage();
@@ -38,7 +40,29 @@ const contextError = computed(() => page.props.errors?.context);
 const open = ref(false);
 const starting = ref(false);
 const chosen = ref(props.repository);
-const context = ref('');
+const {
+    text: context,
+    drafting,
+    failed: draftFailed,
+    message: draftMessage,
+    draft,
+    stop: stopDrafting,
+    clear: clearContext,
+} = createContextDraft((repository) =>
+    requestAgentContext(
+        contextRoute({ issue: props.identifier }).url,
+        repository,
+    ),
+);
+
+function draftIfAllowed(): void {
+    if (props.canDraft && open.value) {
+        void draft(chosen.value);
+    }
+}
+
+watch(open, (isOpen) => (isOpen ? draftIfAllowed() : stopDrafting()));
+watch(chosen, draftIfAllowed);
 
 const warning = computed(() => {
     if (!props.readiness) {
@@ -53,14 +77,13 @@ const warning = computed(() => {
 });
 
 function start(): void {
+    stopDrafting();
     router.post(
         store({ issue: props.identifier }).url,
         { repository: chosen.value, context: context.value },
         {
             preserveScroll: true,
-            onSuccess: () => {
-                context.value = '';
-            },
+            onSuccess: clearContext,
             onStart: () => {
                 starting.value = true;
             },
@@ -124,6 +147,16 @@ function start(): void {
                         :placeholder="$t('agent.contextPlaceholder')"
                         class="flex w-full rounded-md border border-input bg-transparent px-3 py-2 text-sm shadow-xs outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 dark:bg-input/30"
                     />
+                    <p
+                        v-if="drafting"
+                        class="flex items-center gap-2 text-xs text-muted-foreground"
+                    >
+                        <Spinner class="size-3" />
+                        {{ $t('agent.drafting') }}
+                    </p>
+                    <p v-else-if="draftFailed" class="text-xs text-destructive">
+                        {{ draftMessage ?? $t('agent.draftFailed') }}
+                    </p>
                     <p class="text-xs text-muted-foreground">
                         {{ $t('agent.contextHint') }}
                     </p>
@@ -140,7 +173,7 @@ function start(): void {
                             $t('common.cancel')
                         }}</Button>
                     </DialogClose>
-                    <Button :disabled="starting" @click="start">
+                    <Button :disabled="starting || drafting" @click="start">
                         <Spinner v-if="starting" />
                         {{ $t('agent.confirm') }}
                     </Button>

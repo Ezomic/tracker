@@ -1,14 +1,17 @@
 <?php
 
+use App\Enums\IssueStatus;
 use App\Enums\OrganizationRole;
 use App\Enums\ProjectLevel;
 use App\Models\Invitation;
+use App\Models\Issue;
 use App\Models\Organization;
 use App\Models\Project;
 use App\Models\User;
 use App\Services\Webhooks\HostResolver;
 use App\Support\ReadinessCriteria;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Str;
 use Tests\TestCase;
 
@@ -180,4 +183,33 @@ function projectInOrganization(Organization $organization, User $member, array $
 function readinessCriteria(string $rating = 'met', array $overrides = []): array
 {
     return [...array_fill_keys(ReadinessCriteria::KEYS, $rating), ...$overrides];
+}
+
+/**
+ * A project in the trusted organization with Claude's repository chosen, its
+ * owner, and a backlog ticket.
+ *
+ * @return array{0: User, 1: Project, 2: Issue}
+ */
+function agentProject(): array
+{
+    config()->set('services.github.agent_token', 'ghp-test');
+    [$organization, $user] = organizationWith(OrganizationRole::Owner);
+    trustForDocsSync($organization);
+    $project = projectInOrganization($organization, $user, [
+        'key' => 'AGT',
+        'github_repos' => ['https://github.com/Ezomic/tracker'],
+        'agent_repo' => 'https://github.com/Ezomic/tracker',
+    ]);
+    $issue = Issue::factory()->create(['project_id' => $project->id, 'title' => 'Export to PDF', 'status' => IssueStatus::Backlog]);
+
+    return [$user, $project, $issue];
+}
+
+function fakeGitHubActions(int $dispatchStatus = 200, array $dispatchBody = ['workflow_run_id' => 7, 'html_url' => 'https://github.com/Ezomic/tracker/actions/runs/7']): void
+{
+    Http::fake([
+        'api.github.com/repos/Ezomic/tracker/actions/workflows/claude-ticket.yml/dispatches' => Http::response($dispatchBody, $dispatchStatus),
+        'api.github.com/repos/Ezomic/tracker' => Http::response(['default_branch' => 'main']),
+    ]);
 }
