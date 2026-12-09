@@ -415,6 +415,40 @@ class Issue extends Model
     }
 
     /**
+     * The watcher count and whether the user watches, loaded with the query as
+     * `watcher_count` and `watching`. Asking each issue for them on its own cost
+     * two queries per card on the board.
+     *
+     * @param  Builder<Issue>  $query
+     * @return Builder<Issue>
+     */
+    public function scopeWithWatchers(Builder $query, User $user): Builder
+    {
+        return $query
+            ->withCount(['watchers as watcher_count' => fn (Builder $watchers) => self::activeWatchers($watchers)])
+            ->withExists(['watchers as watching' => fn (Builder $watchers) => self::activeWatchers($watchers)->where('users.id', $user->id)]);
+    }
+
+    /**
+     * The same as withWatchers(), for an issue that is already loaded.
+     */
+    public function loadWatchers(User $user): self
+    {
+        return $this
+            ->loadCount(['watchers as watcher_count' => fn (Builder $watchers) => self::activeWatchers($watchers)])
+            ->loadExists(['watchers as watching' => fn (Builder $watchers) => self::activeWatchers($watchers)->where('users.id', $user->id)]);
+    }
+
+    /**
+     * @param  Builder<User>  $watchers
+     * @return Builder<User>
+     */
+    private static function activeWatchers(Builder $watchers): Builder
+    {
+        return $watchers->where('issue_watchers.watching', true);
+    }
+
+    /**
      * @param  Builder<Issue>  $query
      * @return Builder<Issue>
      */

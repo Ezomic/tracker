@@ -82,6 +82,7 @@ class IssueController extends Controller
                 // of while staying reachable at their own URL (TRACK-236).
                 ->when($project === null && ! isset($filters['project_id']), fn (Builder $query) => $query->inActiveProject())
                 ->withCount('children')
+                ->withWatchers($user)
                 ->with(['project', 'labels', 'assignee'])
                 ->when($project?->id, fn (Builder $query, int $projectId) => $query->where('project_id', $projectId))
                 ->when($request->string('search')->toString() ?: null, fn (Builder $query, string $search) => IssueSearch::apply($query, $search))
@@ -195,6 +196,7 @@ class IssueController extends Controller
             'activities' => fn (Relation $query) => $query->with('user')->orderBy('created_at')->orderBy('id'),
             'commits' => fn (Relation $query) => $query->orderBy('committed_at')->orderBy('id'),
         ]);
+        $issue->loadWatchers($this->currentUser($request));
 
         return Inertia::render('issues/Show', [
             'issue' => $this->serialize($issue),
@@ -362,6 +364,7 @@ class IssueController extends Controller
                 // The epic panel and the chips on child cards name the parent,
                 // so it must pass the same filters as the cards themselves.
                 ->withCount(['children' => fn (Builder $children) => $children->whereIn($children->qualifyColumn('id'), $visibleIds), 'commits'])
+                ->withWatchers($user)
                 ->with(['project', 'labels', 'assignee', 'parent' => fn (Relation $parent) => $parent->whereIn('issues.id', $boardIds)])
                 ->when($project?->id, fn (Builder $query, int $projectId) => $query->where('project_id', $projectId))
                 // Position first, then creation date as the tiebreak so lanes
@@ -747,11 +750,9 @@ class IssueController extends Controller
                     'status' => $link->relatedIssue->status->value,
                 ],
             ])->all() : [],
-            'watcherCount' => $issue->watchers()->wherePivot('watching', true)->count(),
-            'watching' => $issue->watchers()
-                ->wherePivot('watching', true)
-                ->where('users.id', auth()->id())
-                ->exists(),
+            // Loaded with the query (Issue::withWatchers / loadWatchers), not per issue.
+            'watcherCount' => Cast::int($issue->getAttribute('watcher_count')),
+            'watching' => (bool) $issue->getAttribute('watching'),
             'assignee' => $this->serializeUser($issue->relationLoaded('assignee') ? $issue->assignee : null),
             'createdAt' => $issue->created_at?->toIso8601String(),
             'archivedAt' => $issue->archived_at?->toIso8601String(),

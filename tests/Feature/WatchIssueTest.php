@@ -178,3 +178,41 @@ it('drops watchers when the issue is deleted', function () {
 
     expect(DB::table('issue_watchers')->count())->toBe(0);
 });
+
+it('sends the active watcher count and whether the viewer watches, on every page', function (string $url, string $path) {
+    $this->issue->watchers()->attach($this->user, ['watching' => true]);
+    $this->issue->watchers()->attach(User::factory()->create(), ['watching' => true]);
+    // Someone who muted the issue is not counted.
+    $this->issue->watchers()->attach(User::factory()->create(), ['watching' => false]);
+    $other = Issue::factory()->for($this->project)->create(['identifier' => 'THI-2']);
+    $other->watchers()->attach(User::factory()->create(), ['watching' => true]);
+
+    $this->actingAs($this->user)->get($url)->assertInertia(fn ($page) => $page->where($path, fn ($issues) => collect(isset($issues['identifier']) ? [$issues] : $issues)
+        ->mapWithKeys(fn ($issue) => [$issue['identifier'] => [$issue['watcherCount'], $issue['watching']]])
+        ->only(['THI-1', 'THI-2'])
+        ->sortKeys()
+        ->all() === array_filter([
+            'THI-1' => [2, true],
+            'THI-2' => str_contains($url, 'THI-1') ? null : [1, false],
+        ])));
+})->with([
+    'board' => ['/issues/board', 'issues'],
+    'list' => ['/issues', 'issues'],
+    'issue page' => ['/issues/THI-1', 'issue'],
+]);
+
+it('asks for watchers once for the whole board, not once per card', function () {
+    $queries = function (): int {
+        DB::flushQueryLog();
+        DB::enableQueryLog();
+        $this->actingAs($this->user)->get('/issues/board')->assertOk();
+        DB::disableQueryLog();
+
+        return collect(DB::getQueryLog())->filter(fn (array $query) => str_contains($query['query'], 'issue_watchers'))->count();
+    };
+
+    $few = $queries();
+    Issue::factory()->for($this->project)->count(5)->create();
+
+    expect($queries())->toBe($few);
+});
