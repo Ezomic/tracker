@@ -53,6 +53,47 @@ export async function requestAgentContext(
     }
 }
 
+export type Blocker = {
+    identifier: string;
+    title: string;
+    status: string;
+};
+
+/**
+ * The tickets this one is blocked by that are not done yet: Claude would
+ * build on work that is not there.
+ */
+export function openBlockers(
+    links: { relation: string; issue: Blocker }[],
+): Blocker[] {
+    return links
+        .filter(
+            (link) =>
+                link.relation === 'blocked_by' && link.issue.status !== 'done',
+        )
+        .map((link) => link.issue);
+}
+
+/**
+ * How the dialog words a readiness gain: a rise names both scores, no rise
+ * says the score stays.
+ */
+export function gainMessage(gain: ReadinessGain): {
+    key: 'agent.readinessGain' | 'agent.readinessSame';
+    params: Record<string, number>;
+} {
+    return gain.after > gain.before
+        ? {
+              key: 'agent.readinessGain',
+              params: {
+                  before: gain.before,
+                  after: gain.after,
+                  added: gain.after - gain.before,
+              },
+          }
+        : { key: 'agent.readinessSame', params: { score: gain.before } };
+}
+
 /**
  * The start dialog's context box and its AI draft. A draft only ever fills a
  * box the person has not edited, a newer request or a start makes an older
