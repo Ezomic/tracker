@@ -25,21 +25,35 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          # The merge commit and its first parent (main), to see what the PR changes.
+          fetch-depth: 2
+
+      # Mutating every class on every PR took 35 to 65 minutes. Only the PHP files
+      # this PR adds or changes in the mutated folders are tested; none means no run.
+      - name: Changed files
+        id: changed
+        run: |
+          paths=$(git diff --name-only --diff-filter=AMR HEAD^1 HEAD -- app/Actions app/Enums app/Services app/Support | { grep '\.php$' || true; } | paste -sd, -)
+          echo "paths=$paths" >> "$GITHUB_OUTPUT"
+          echo "Mutating: ${paths:-nothing}"
 
       - name: Setup PHP
+        if: steps.changed.outputs.paths != ''
         uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # v2
         with:
           php-version: '8.5'
           tools: composer:v2
-          coverage: xdebug
+          coverage: pcov
 
       - name: Setup Node
+        if: steps.changed.outputs.paths != ''
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v6
         with:
           node-version: '22'
           cache: npm
 
       - name: Cache Composer packages
+        if: steps.changed.outputs.paths != ''
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.cache/composer
@@ -47,19 +61,27 @@ jobs:
           restore-keys: ${{ runner.os }}-composer-
 
       - name: Install Node Dependencies
+        if: steps.changed.outputs.paths != ''
         run: npm ci
 
       - name: Install Dependencies
+        if: steps.changed.outputs.paths != ''
         run: composer install --no-interaction --prefer-dist --optimize-autoloader
 
       - name: Copy Environment File
+        if: steps.changed.outputs.paths != ''
         run: cp .env.example .env
 
       - name: Generate Application Key
+        if: steps.changed.outputs.paths != ''
         run: php artisan key:generate
 
       - name: Build Assets
+        if: steps.changed.outputs.paths != ''
         run: npm run build
 
       - name: Mutation tests
-        run: composer test:mutation
+        if: steps.changed.outputs.paths != ''
+        env:
+          MUTATE_PATHS: ${{ steps.changed.outputs.paths }}
+        run: vendor/bin/pest --mutate --covered-only --parallel --min=65 --ignore-min-score-on-zero-mutations --path="$MUTATE_PATHS"
