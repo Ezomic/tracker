@@ -15,6 +15,7 @@ export async function requestAgentContext(
     url: string,
     repository: string,
     cookie: string = document.cookie,
+    clean: boolean = false,
 ): Promise<AgentContextResult> {
     try {
         const response = await fetch(url, {
@@ -26,7 +27,9 @@ export async function requestAgentContext(
                 'X-Requested-With': 'XMLHttpRequest',
                 'X-XSRF-TOKEN': xsrfToken(cookie),
             },
-            body: JSON.stringify({ repository }),
+            body: JSON.stringify(
+                clean ? { repository, clean } : { repository },
+            ),
         });
         const body = await response.json().catch(() => null);
 
@@ -97,11 +100,14 @@ export function gainMessage(gain: ReadinessGain): {
 /**
  * The start dialog's context box and its AI draft. A draft only ever fills a
  * box the person has not edited, a newer request or a start makes an older
- * answer count for nothing, and a box that already holds this repository's
- * draft is not asked for again.
+ * answer count for nothing, and a box that already holds the draft for this
+ * repository and kind of run (clean or not) is not asked for again.
  */
 export function createContextDraft(
-    request: (repository: string) => Promise<AgentContextResult>,
+    request: (
+        repository: string,
+        clean: boolean,
+    ) => Promise<AgentContextResult>,
 ) {
     const text = ref('');
     const drafting = ref(false);
@@ -115,8 +121,13 @@ export function createContextDraft(
     let draftedFor: string | null = null;
     let generation = 0;
 
-    async function draft(repository: string): Promise<void> {
-        if (edited.value || (draftedFor === repository && !failed.value)) {
+    async function draft(
+        repository: string,
+        clean: boolean = false,
+    ): Promise<void> {
+        const key = `${repository}|${clean}`;
+
+        if (edited.value || (draftedFor === key && !failed.value)) {
             return;
         }
 
@@ -129,7 +140,7 @@ export function createContextDraft(
         failed.value = false;
         message.value = null;
 
-        const result = await request(repository);
+        const result = await request(repository, clean);
 
         if (current !== generation) {
             return;
@@ -143,7 +154,7 @@ export function createContextDraft(
 
         if ('context' in result) {
             text.value = lastDraft.value = result.context;
-            draftedFor = repository;
+            draftedFor = key;
             gain.value = result.gain;
 
             return;

@@ -91,6 +91,7 @@ class FinishAgentRunAction
             'user_id' => null,
             'author_name' => self::AUTHOR,
             'body' => $body,
+            'from_agent_run' => true,
         ]);
     }
 

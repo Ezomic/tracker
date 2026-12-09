@@ -20,10 +20,11 @@ use Illuminate\Support\Carbon;
  * @property string|null $author_name
  * @property string $body
  * @property Carbon|null $edited_at
+ * @property bool $from_agent_run
  * @property Carbon $created_at
  */
 #[ObservedBy([CommentObserver::class])]
-#[Fillable(['issue_id', 'user_id', 'author_name', 'body'])]
+#[Fillable(['issue_id', 'user_id', 'author_name', 'body', 'from_agent_run'])]
 class Comment extends Model
 {
     /** @use HasFactory<CommentFactory> */
@@ -52,6 +53,7 @@ class Comment extends Model
     {
         return [
             'edited_at' => 'datetime',
+            'from_agent_run' => 'boolean',
         ];
     }
 }

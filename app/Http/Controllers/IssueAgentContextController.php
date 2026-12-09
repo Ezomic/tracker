@@ -18,7 +18,7 @@ class IssueAgentContextController extends Controller
         abort_unless($integrations->agent($issue->project) && $integrations->claude($issue->project), 403);
 
         try {
-            return response()->json($action->handle($issue, $request->repository($issue)));
+            return response()->json($action->handle($issue, $request->repository($issue), $request->boolean('clean')));
         } catch (AgentContextDraftFailed) {
             return response()->json(['message' => __('AI could not draft context for this run. Write your own, or leave it empty.')], 502);
         }

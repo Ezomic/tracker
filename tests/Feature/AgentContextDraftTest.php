@@ -299,3 +299,18 @@ it('fails when Claude cannot be reached', function () {
 
     (new ClaudeAgentContextDrafter(new Guzzle(['handler' => $stack])))->draft('# TRACK-1', new ClaudeUsageTag(ClaudeUsageTag::AGENT_CONTEXT, null, null));
 })->throws(AgentContextDraftFailed::class, 'api_error');
+
+it('drafts for a clean run without what earlier runs left on the ticket, as a draft of its own', function () {
+    [$user, $issue] = draftableAgentTicket();
+    $issue->comments()->create(['user_id' => null, 'author_name' => 'Claude', 'body' => 'Claude stopped. Old notes.', 'from_agent_run' => true]);
+    $issue->comments()->create(['user_id' => $user->id, 'body' => 'Use a CSV.']);
+    $drafter = fakeContextDrafter('- Start over.');
+
+    $this->actingAs($user)->postJson("/issues/{$issue->identifier}/agent/context")->assertOk();
+    $this->actingAs($user)->postJson("/issues/{$issue->identifier}/agent/context", ['clean' => true])->assertOk();
+    $this->actingAs($user)->postJson("/issues/{$issue->identifier}/agent/context", ['clean' => true])->assertOk();
+
+    expect($drafter->tickets)->toHaveCount(2)
+        ->and($drafter->tickets[0])->toContain('Old notes.')->toContain('Use a CSV.')
+        ->and($drafter->tickets[1])->not->toContain('Old notes.')->toContain('Use a CSV.');
+});

@@ -27,6 +27,7 @@ class StartAgentRunRequest extends FormRequest
         return [
             'repository' => ['nullable', 'string'],
             'context' => ['nullable', 'string', 'max:'.self::CONTEXT_MAX],
+            'clean' => ['sometimes', 'boolean'],
         ];
     }
 

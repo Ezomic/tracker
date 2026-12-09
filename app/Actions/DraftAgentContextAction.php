@@ -27,12 +27,13 @@ class DraftAgentContextAction
      * the ticket: the person edits it and it only lands there when the run
      * starts. One draft per version of the ticket, its check and the
      * repository, so reopening the dialog costs nothing; a failure is not kept.
+     * $clean drafts for a clean run, without what earlier runs left on the ticket.
      *
      * @return array{context: string, score_before: int|null, score_after: int|null}
      *
      * @throws AgentContextDraftFailed
      */
-    public function handle(Issue $issue, string $repository): array
+    public function handle(Issue $issue, string $repository, bool $clean = false): array
     {
         $key = sha1(json_encode([
             $issue->id,
@@ -41,12 +42,13 @@ class DraftAgentContextAction
             // The ticket text carries the parent epic, which the fingerprint leaves out.
             $issue->parent === null ? null : [$issue->parent->title, $issue->parent->description],
             $repository,
+            $clean,
             ClaudeAgentContextDrafter::VERSION,
         ], JSON_THROW_ON_ERROR));
 
         /** @var array{context: string, criteria: array<string, string>} $draft */
         $draft = Cache::remember($key, self::CACHE_SECONDS, fn (): array => $this->drafter->draft(
-            $this->ticket($issue, $repository),
+            $this->ticket($issue, $repository, $clean),
             ClaudeUsageTag::for(ClaudeUsageTag::AGENT_CONTEXT, $issue->project),
         ));
         $current = $issue->readiness['criteria'] ?? null;
@@ -86,9 +88,9 @@ class DraftAgentContextAction
         return $raised;
     }
 
-    private function ticket(Issue $issue, string $repository): string
+    private function ticket(Issue $issue, string $repository, bool $clean): string
     {
-        $parts = [TicketText::for($issue)];
+        $parts = [TicketText::for($issue, withEarlierRuns: ! $clean)];
         $readiness = $issue->readiness;
 
         if ($readiness !== null) {

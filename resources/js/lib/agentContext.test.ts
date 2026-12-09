@@ -41,6 +41,17 @@ describe('requestAgentContext', () => {
         expect(JSON.parse(init.body)).toEqual({ repository: 'owner/app' });
     });
 
+    it('asks for a clean run only when asked to', async () => {
+        const fetchMock = respond(200, { context: '- Start over.' });
+
+        await requestAgentContext('/u', 'owner/app', '', true);
+
+        expect(JSON.parse(fetchMock.mock.calls[0][1].body)).toEqual({
+            repository: 'owner/app',
+            clean: true,
+        });
+    });
+
     it('keeps an empty draft as a draft', async () => {
         respond(200, { context: '' });
 
@@ -119,6 +130,25 @@ function pending() {
 }
 
 describe('createContextDraft', () => {
+    it('drafts again for a clean run, and not again for the same kind of run', async () => {
+        const { request, answer } = pending();
+        const box = createContextDraft(request);
+
+        const first = box.draft('owner/app');
+        await answer(0, { context: '- Build on it.', gain: null });
+        await first;
+        const second = box.draft('owner/app', true);
+        expect(box.text.value).toBe('');
+        await answer(1, { context: '- Start over.', gain: null });
+        await second;
+        await box.draft('owner/app', true);
+
+        expect(request).toHaveBeenCalledTimes(2);
+        expect(request).toHaveBeenNthCalledWith(1, 'owner/app', false);
+        expect(request).toHaveBeenNthCalledWith(2, 'owner/app', true);
+        expect(box.text.value).toBe('- Start over.');
+    });
+
     it('fills an untouched box with the draft', async () => {
         const { request, answer } = pending();
         const box = createContextDraft(request);

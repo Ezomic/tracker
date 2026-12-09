@@ -39,6 +39,9 @@ const props = defineProps<{
     readiness: IssueReadiness | null;
     canDraft?: boolean;
     blockers?: Blocker[];
+    /** A dev agent ran on this ticket before, so a clean run is offered. */
+    earlierRuns?: boolean;
+    pullRequest?: string | null;
 }>();
 
 const page = usePage();
@@ -47,6 +50,8 @@ const contextError = computed(() => page.props.errors?.context);
 const open = ref(false);
 const starting = ref(false);
 const chosen = ref(props.repository);
+/** Start over on a new branch, without what earlier runs left on the ticket. */
+const clean = ref(false);
 const {
     text: context,
     drafting,
@@ -57,21 +62,24 @@ const {
     draft,
     stop: stopDrafting,
     clear: clearContext,
-} = createContextDraft((repository) =>
+} = createContextDraft((repository, isClean) =>
     requestAgentContext(
         contextRoute({ issue: props.identifier }).url,
         repository,
+        undefined,
+        isClean,
     ),
 );
 
 function draftIfAllowed(): void {
     if (props.canDraft && open.value) {
-        void draft(chosen.value);
+        void draft(chosen.value, clean.value);
     }
 }
 
 watch(open, (isOpen) => (isOpen ? draftIfAllowed() : stopDrafting()));
 watch(chosen, draftIfAllowed);
+watch(clean, draftIfAllowed);
 // A newer check changes what the draft and its scores rest on: an untouched
 // draft goes, so the next open drafts against the new check.
 watch(
@@ -99,10 +107,17 @@ function start(): void {
     stopDrafting();
     router.post(
         store({ issue: props.identifier }).url,
-        { repository: chosen.value, context: context.value },
+        {
+            repository: chosen.value,
+            context: context.value,
+            clean: clean.value,
+        },
         {
             preserveScroll: true,
-            onSuccess: clearContext,
+            onSuccess: () => {
+                clearContext();
+                clean.value = false;
+            },
             onStart: () => {
                 starting.value = true;
             },
@@ -153,6 +168,42 @@ function start(): void {
                         </SelectContent>
                     </Select>
                 </div>
+                <fieldset
+                    v-if="earlierRuns"
+                    class="grid gap-2"
+                    data-test="agent-run-kind"
+                >
+                    <legend class="mb-2 text-sm font-medium">
+                        {{ $t('agent.runKind') }}
+                    </legend>
+                    <label
+                        v-for="option in [false, true]"
+                        :key="String(option)"
+                        class="flex cursor-pointer gap-2 rounded-md border px-3 py-2 text-sm has-[:checked]:border-primary"
+                    >
+                        <input
+                            v-model="clean"
+                            type="radio"
+                            :name="`agent-run-kind-${identifier}`"
+                            :value="option"
+                            class="mt-0.5"
+                        />
+                        <span class="grid gap-0.5">
+                            <span class="font-medium">{{
+                                $t(option ? 'agent.clean' : 'agent.continue')
+                            }}</span>
+                            <span class="text-xs text-muted-foreground">{{
+                                option
+                                    ? $t(
+                                          pullRequest
+                                              ? 'agent.cleanHintPr'
+                                              : 'agent.cleanHint',
+                                      )
+                                    : $t('agent.continueHint')
+                            }}</span>
+                        </span>
+                    </label>
+                </fieldset>
                 <div class="grid gap-2">
                     <Label :for="`agent-context-${identifier}`">{{
                         $t('agent.context')
