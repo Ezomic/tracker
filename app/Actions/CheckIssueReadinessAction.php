@@ -9,6 +9,7 @@ use App\Models\User;
 use App\Services\Readiness\ReadinessChecker;
 use App\Services\Readiness\ReadinessCheckFailed;
 use App\Support\ClaudeUsageTag;
+use App\Support\ReadinessCriteria;
 use App\Support\TicketImages;
 use App\Support\TicketText;
 
@@ -28,17 +29,21 @@ class CheckIssueReadinessAction
      */
     public function handle(Issue $issue, ?User $user): void
     {
-        $verdict = $this->checker->check(TicketText::for($issue), ClaudeUsageTag::for(ClaudeUsageTag::READINESS, $issue->project), TicketImages::for($issue));
+        $verdict = $this->checker->check($this->ticket($issue), ClaudeUsageTag::for(ClaudeUsageTag::READINESS, $issue->project), TicketImages::for($issue));
 
-        if (! is_bool($verdict['ready'] ?? null)) {
+        if (! is_array($verdict['criteria'] ?? null)) {
             throw new ReadinessCheckFailed('unreadable');
         }
 
+        $criteria = ReadinessCriteria::from($verdict['criteria']);
+        $ready = ReadinessCriteria::ready($criteria);
         [$questions, $suggestions] = $this->questions($verdict['questions'] ?? null, $verdict['suggestions'] ?? null);
 
         $issue->forceFill(['readiness' => [
-            'ready' => $verdict['ready'],
-            'score' => $this->score($verdict['ready'], $verdict['score'] ?? null),
+            'ready' => $ready,
+            'can_start' => ReadinessCriteria::canStart($criteria),
+            'score' => ReadinessCriteria::score($criteria),
+            'criteria' => $criteria,
             'summary' => is_string($verdict['summary'] ?? null) ? trim($verdict['summary']) : '',
             'missing' => $this->strings($verdict['missing'] ?? null),
             'questions' => $questions,
@@ -50,21 +55,34 @@ class CheckIssueReadinessAction
         ]])->save();
 
         if ($user !== null) {
-            $issue->recordActivity('readiness_checked', ['ready' => $verdict['ready']], $user->id);
+            $issue->recordActivity('readiness_checked', ['ready' => $ready], $user->id);
         }
     }
 
     /**
-     * A ready ticket is 100; one that is not stays below it, whatever Claude
-     * said, so the percentage and the verdict never disagree.
+     * The ticket, followed by what the last check said about it, so a new check
+     * revises that verdict instead of starting over.
      */
-    private function score(bool $ready, mixed $score): ?int
+    private function ticket(Issue $issue): string
     {
-        if ($ready) {
-            return 100;
+        $text = TicketText::for($issue);
+        $previous = $issue->readiness;
+
+        if ($previous === null || ! isset($previous['criteria'])) {
+            return $text;
         }
 
-        return is_int($score) ? max(0, min(99, $score)) : null;
+        $lines = ['## Previous check of this ticket'];
+
+        foreach ($previous['criteria'] as $key => $rating) {
+            $lines[] = "- {$key}: {$rating}";
+        }
+
+        foreach ($previous['missing'] as $item) {
+            $lines[] = "- Missing then: {$item}";
+        }
+
+        return $text."\n\n".implode("\n", $lines);
     }
 
     /**

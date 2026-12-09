@@ -126,7 +126,7 @@ it('hands the ticket\'s images to the readiness check and to Improve', function 
     $issue = Issue::factory()->create(['project_id' => $project->id]);
     Storage::disk(Attachment::DISK)->put('attachments/shot.png', pngBytes());
     Attachment::factory()->create(['issue_id' => $issue->id, 'path' => 'attachments/shot.png', 'mime_type' => 'image/png', 'size' => 70]);
-    app()->instance(ReadinessChecker::class, $checker = new FakeReadinessChecker(['ready' => true, 'summary' => 'Clear.', 'missing' => [], 'questions' => []]));
+    app()->instance(ReadinessChecker::class, $checker = new FakeReadinessChecker(['criteria' => readinessCriteria(), 'summary' => 'Clear.', 'missing' => [], 'questions' => []]));
     app()->instance(TicketImprover::class, $improver = new FakeTicketImprover('Better.'));
 
     $this->actingAs($user)->post("/issues/{$issue->identifier}/readiness")->assertRedirect();

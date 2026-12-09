@@ -552,6 +552,9 @@ function onDrop(event: DragEvent, column: BoardColumn) {
                                     v-if="issue.ready != null"
                                     :ready="issue.ready"
                                     :score="issue.readinessScore ?? null"
+                                    :can-start="
+                                        issue.readinessCanStart ?? false
+                                    "
                                 />
                                 <Badge
                                     v-if="issue.originatingReport"

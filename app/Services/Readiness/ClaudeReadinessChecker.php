@@ -15,12 +15,12 @@ use Anthropic\RequestOptions;
 use App\Actions\RecordClaudeUsageAction;
 use App\Support\Cast;
 use App\Support\ClaudeUsageTag;
+use App\Support\ReadinessCriteria;
 use App\Support\TicketImages;
 use GuzzleHttp\Client as Guzzle;
 use Illuminate\Container\Attributes\Give;
 use Illuminate\Support\Facades\Log;
 use Psr\Http\Client\ClientInterface;
-use stdClass;
 use Throwable;
 
 final class ClaudeReadinessChecker implements ReadinessChecker
@@ -36,11 +36,21 @@ final class ClaudeReadinessChecker implements ReadinessChecker
 
         A ticket is ready when a developer knows what to change, what the result should look like, and how to tell it is done. For a bug that means what happens, what should happen instead, and where or how it shows up. Small, plain tickets ("fix the typo on the login page") are ready as they are: do not ask for detail the work does not need, and do not ask about implementation choices a developer can make on their own. What the project context settles counts as known: do not list it as missing or ask about it.
 
-        A section headed Decisions (Beslissingen in Dutch) holds answers the writer accepted to earlier questions. They are settled: never ask a question again that a decision answers, also not reworded. Where a decision conflicts with an image or with the rest of the ticket, name that conflict once under missing, saying which decision and what it conflicts with, and ask which one holds. Decisions that settle what was missing raise the score.
+        A section headed Decisions (Beslissingen in Dutch) holds answers the writer accepted to earlier questions. They are settled: never ask a question again that a decision answers, also not reworded. Where a decision conflicts with an image or with the rest of the ticket, name that conflict once under missing, saying which decision and what it conflicts with, and ask which one holds.
+
+        Rate the ticket on a fixed checklist. Each point is "met" (a developer can build it as written, small choices left to them), "partial" (named but open in a way that changes what gets built), "missing" (not there at all) or "n/a" (this ticket does not need it; a typo fix needs no roles or error cases):
+        - goal: why the change is wanted.
+        - result: what it should do or look like when done; for a bug, what happens and what should happen instead.
+        - acceptance: how to tell it is done.
+        - roles: who may do or see what.
+        - data: the fields, values and validation involved.
+        - errors: what happens when something fails or input is wrong.
+        - consistency: the description, decisions, images and epic agree. "partial" for a conflict a builder can resolve with a sensible choice, "missing" when they contradict on what to build.
+
+        The message may end with the previous check of this ticket. Start from its ratings and change one only when the ticket changed in a way that affects it: an answer or new fact raises a point; a point goes down only for a new conflict or a removed fact, and then name that under missing.
 
         Write in the language of the ticket's title and description, also when these instructions or the project context are in another language.
-        - ready: true or false.
-        - score: a whole number from 0 to 100 for how much of what a developer needs is in the ticket: 100 when ready, around 50 when the goal is clear but important behaviour is open, below 20 when it is little more than a title.
+        - criteria: the rating of each checklist point.
         - summary: one or two sentences on your verdict.
         - missing: the information that is missing, one short item each. Empty when ready.
         - questions: concrete questions to the writer that would fill those gaps, one each. Empty when ready.
@@ -66,15 +76,16 @@ final class ClaudeReadinessChecker implements ReadinessChecker
             $this->fail($message->stopReason === 'refusal' ? 'refusal' : 'incomplete', $usage);
         }
 
-        $verdict = json_decode($this->text($message));
+        // Arrays all the way down: the checklist inside the verdict is an object too.
+        $verdict = json_decode($this->text($message), true);
 
-        if (! $verdict instanceof stdClass) {
+        if (! is_array($verdict) || array_is_list($verdict)) {
             $this->fail('unreadable', $usage);
         }
 
         Log::info('Ticket readiness checked with Claude.', $usage);
 
-        return get_object_vars($verdict);
+        return $verdict;
     }
 
     /**
@@ -112,17 +123,23 @@ final class ClaudeReadinessChecker implements ReadinessChecker
     {
         $list = ['type' => 'array', 'items' => ['type' => 'string']];
 
+        $rating = ['type' => 'string', 'enum' => ReadinessCriteria::RATINGS];
+
         return [
             'type' => 'object',
             'properties' => [
-                'ready' => ['type' => 'boolean'],
-                'score' => ['type' => 'integer'],
+                'criteria' => [
+                    'type' => 'object',
+                    'properties' => array_fill_keys(ReadinessCriteria::KEYS, $rating),
+                    'required' => ReadinessCriteria::KEYS,
+                    'additionalProperties' => false,
+                ],
                 'summary' => ['type' => 'string'],
                 'missing' => $list,
                 'questions' => $list,
                 'suggestions' => $list,
             ],
-            'required' => ['ready', 'score', 'summary', 'missing', 'questions', 'suggestions'],
+            'required' => ['criteria', 'summary', 'missing', 'questions', 'suggestions'],
             'additionalProperties' => false,
         ];
     }

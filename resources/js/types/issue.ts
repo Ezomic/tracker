@@ -13,10 +13,16 @@ export interface IssueComment {
     user: IssueUser | null;
 }
 
+export type ReadinessRating = 'met' | 'partial' | 'missing' | 'n/a';
+
 export interface IssueReadiness {
     ready: boolean;
+    /** Enough to begin: goal and result clear, nothing wholly missing. */
+    canStart: boolean;
     /** 0 to 100; null for checks from before the score. */
     score: number | null;
+    /** The checklist ratings; null for checks from before the checklist. */
+    criteria: Record<string, ReadinessRating> | null;
     summary: string;
     missing: string[];
     questions: string[];
@@ -126,6 +132,7 @@ export interface Issue {
     /** The last readiness verdict, or null when never checked. */
     ready?: boolean | null;
     readinessScore?: number | null;
+    readinessCanStart?: boolean | null;
     childrenCount: number;
     childrenDoneCount: number;
     parent: IssueParent | null;

@@ -7,6 +7,7 @@ use App\Models\Organization;
 use App\Models\Project;
 use App\Models\User;
 use App\Services\Webhooks\HostResolver;
+use App\Support\ReadinessCriteria;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Str;
 use Tests\TestCase;
@@ -168,4 +169,15 @@ function projectInOrganization(Organization $organization, User $member, array $
     joinProjects($member, $project);
 
     return $project;
+}
+
+/**
+ * A readiness checklist with every point rated the same, except the overrides.
+ *
+ * @param  array<string, string>  $overrides
+ * @return array<string, string>
+ */
+function readinessCriteria(string $rating = 'met', array $overrides = []): array
+{
+    return [...array_fill_keys(ReadinessCriteria::KEYS, $rating), ...$overrides];
 }

@@ -44,7 +44,7 @@ class StartAgentRunAction
             $url = $this->github->dispatch($repository, [
                 'identifier' => $issue->identifier,
                 'branch' => $issue->branch_name,
-                'ticket' => mb_substr(TicketText::for($issue), 0, self::TICKET_MAX),
+                'ticket' => mb_substr($this->ticket($issue), 0, self::TICKET_MAX),
             ]);
         } catch (AgentRunFailed $failed) {
             Cache::forget($this->lockKey($issue));
@@ -59,6 +59,30 @@ class StartAgentRunAction
         $issue->recordActivity('agent_started', ['url' => $url], $user->id);
 
         return $url;
+    }
+
+    /**
+     * The ticket, plus the readiness check's open questions with the answer it
+     * suggested, so the agent can start on a ticket that is not fully settled
+     * and say in its pull request which answers it assumed.
+     */
+    private function ticket(Issue $issue): string
+    {
+        $text = TicketText::for($issue);
+        $questions = $issue->readiness['questions'] ?? [];
+
+        if ($questions === []) {
+            return $text;
+        }
+
+        $lines = [];
+
+        foreach ($questions as $index => $question) {
+            $suggestion = $issue->readiness['suggestions'][$index] ?? '';
+            $lines[] = "- **{$question}** ".($suggestion !== '' ? $suggestion : '(no assumption: ask this in the pull request)');
+        }
+
+        return $text."\n\n## Assumed answers to open questions\n\n".implode("\n", $lines);
     }
 
     /**

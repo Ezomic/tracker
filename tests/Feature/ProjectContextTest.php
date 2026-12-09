@@ -42,7 +42,7 @@ it('closes the ticket text with the project context, and leaves it out when blan
 
 it('sends the project context with a readiness check', function () {
     [$user, , $issue] = contextProject();
-    $checker = new FakeReadinessChecker(['ready' => true, 'summary' => 'Clear.', 'missing' => [], 'questions' => []]);
+    $checker = new FakeReadinessChecker(['criteria' => readinessCriteria(), 'summary' => 'Clear.', 'missing' => [], 'questions' => []]);
     app()->instance(ReadinessChecker::class, $checker);
 
     $this->actingAs($user)->post("/issues/{$issue->identifier}/readiness")->assertRedirect();
