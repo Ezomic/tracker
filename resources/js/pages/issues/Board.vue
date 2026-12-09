@@ -78,6 +78,7 @@ const props = defineProps<{
     project?: { key: string; name: string; links: ProjectLinksType } | null;
     workflowStates: WorkflowStateColumn[];
     showArchived: boolean;
+    olderDone: number;
     azureBoards: string[];
     readinessAuto: {
         enabled: boolean;
@@ -107,6 +108,13 @@ const boardIssues = computed(() =>
         : props.issues.filter((issue) => issue.azureBoard === azureBoard.value),
 );
 
+function showOlderDone() {
+    router.reload({
+        data: { done: 'all' },
+        only: ['issues', 'olderDone'],
+    });
+}
+
 function toggleArchived(value: boolean) {
     router.reload({
         data: { archived: value ? 1 : 0 },
@@ -134,13 +142,14 @@ interface BoardColumn {
     color: string | null;
     colorClass: string;
     match: (issue: BoardIssue) => boolean;
+    done: boolean;
     drop: (issue: BoardIssue, after?: string | null) => void;
 }
 
 const RELOAD = {
     preserveScroll: true,
     preserveState: true,
-    only: ['issues', 'agent'],
+    only: ['issues', 'agent', 'olderDone'],
 };
 
 const LEGACY_COLUMNS: { status: Issue['status']; dot: string }[] = [
@@ -160,6 +169,7 @@ const columns = computed<BoardColumn[]>(() => {
             color: state.color,
             colorClass: '',
             match: (issue: BoardIssue) => issue.workflowStateId === state.id,
+            done: state.category === 'completed',
             drop: (issue: BoardIssue, after: string | null = null) =>
                 router.patch(
                     updateState.url({ issue: issue.identifier }),
@@ -175,6 +185,7 @@ const columns = computed<BoardColumn[]>(() => {
         color: null,
         colorClass: column.dot,
         match: (issue: BoardIssue) => issue.status === column.status,
+        done: column.status === 'done',
         drop: (issue: BoardIssue, after: string | null = null) =>
             router.patch(
                 updateStatus.url({ issue: issue.identifier }),
@@ -676,6 +687,18 @@ function onDrop(event: DragEvent, column: BoardColumn) {
                         >
                             {{ $t('board.emptyColumn') }}
                         </p>
+
+                        <Button
+                            v-if="column.done && olderDone > 0"
+                            variant="ghost"
+                            size="sm"
+                            class="shrink-0 text-xs text-muted-foreground"
+                            @click="showOlderDone"
+                        >
+                            {{
+                                $t('board.showOlderDone', { count: olderDone })
+                            }}
+                        </Button>
                     </div>
                 </div>
             </div>

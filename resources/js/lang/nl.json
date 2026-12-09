@@ -242,6 +242,7 @@
         "newIssue": "Nieuw ticket",
         "empty": "Nog geen tickets.",
         "emptyColumn": "Geen tickets",
+        "showOlderDone": "Toon {count} oudere",
         "noProject": "Geen project",
         "epics": "Epics",
         "epicsDescription": "Klik op een epic om alleen de subtickets op het bord te tonen.",
