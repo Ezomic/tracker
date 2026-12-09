@@ -12,6 +12,7 @@ use App\Http\Controllers\IssueImproveController;
 use App\Http\Controllers\IssueReadinessController;
 use App\Http\Controllers\LandingController;
 use App\Http\Controllers\NoteController;
+use App\Http\Controllers\NoteTicketsController;
 use App\Http\Controllers\NotificationController;
 use App\Http\Controllers\OrganizationController;
 use App\Http\Controllers\ProjectAzureSyncController;
@@ -137,6 +138,13 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::delete('{project:key}/notes/{note}', [NoteController::class, 'destroy'])
             ->where('project', '[A-Z]{2,10}')
             ->name('projects.notes.destroy');
+        Route::post('{project:key}/notes/{note}/tickets/draft', [NoteTicketsController::class, 'draft'])
+            ->where('project', '[A-Z]{2,10}')
+            ->middleware('throttle:issue-drafts')
+            ->name('projects.notes.tickets.draft');
+        Route::post('{project:key}/notes/{note}/tickets', [NoteTicketsController::class, 'store'])
+            ->where('project', '[A-Z]{2,10}')
+            ->name('projects.notes.tickets.store');
     });
 });
 

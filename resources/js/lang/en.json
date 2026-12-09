@@ -668,6 +668,18 @@
         "projectTickets": "{key} tickets",
         "projectBoard": "{key} board"
     },
+    "noteTickets": {
+        "button": "Create tickets",
+        "title": "Tickets from this note",
+        "description": "Claude proposed these tickets from the note. Untick what you do not want and edit titles; each ticket links back to this note.",
+        "none": "Claude found nothing in this note to make a ticket of.",
+        "keep": "Create this ticket",
+        "epic": "Under {epic}",
+        "duplicate": "Looks like {identifier}, so left unticked",
+        "showDescription": "Description",
+        "create": "Create {n} ticket | Create {n} tickets",
+        "failed": "Claude could not be reached. Try again in a moment."
+    },
     "notes": {
         "title": "Notes",
         "headTitle": "{project} notes",

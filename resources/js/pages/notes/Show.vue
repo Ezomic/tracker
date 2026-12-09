@@ -6,6 +6,7 @@ import { useI18n } from 'vue-i18n';
 import InputError from '@/components/InputError.vue';
 import MarkdownContent from '@/components/MarkdownContent.vue';
 import MarkdownEditor from '@/components/MarkdownEditor.vue';
+import NoteTicketsDialog from '@/components/NoteTicketsDialog.vue';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -17,7 +18,7 @@ import type { NoteDetail, NoteProject } from '@/types';
 const props = defineProps<{
     project: NoteProject;
     note: NoteDetail;
-    can: { update: boolean; delete: boolean };
+    can: { update: boolean; delete: boolean; createTickets: boolean };
 }>();
 
 defineOptions({
@@ -135,7 +136,12 @@ function when(iso: string): string {
                         }}
                     </p>
                 </div>
-                <div class="flex gap-2">
+                <div class="flex flex-wrap justify-end gap-2">
+                    <NoteTicketsDialog
+                        v-if="can.createTickets"
+                        :project-key="project.key"
+                        :note-id="note.id"
+                    />
                     <Button
                         v-if="can.update"
                         size="sm"

@@ -668,6 +668,18 @@
         "projectTickets": "{key} tickets",
         "projectBoard": "{key} bord"
     },
+    "noteTickets": {
+        "button": "Tickets maken",
+        "title": "Tickets uit deze notitie",
+        "description": "Claude stelde deze tickets voor op basis van de notitie. Vink uit wat je niet wilt en pas titels aan; elk ticket verwijst terug naar deze notitie.",
+        "none": "Claude vond in deze notitie niets om een ticket van te maken.",
+        "keep": "Dit ticket aanmaken",
+        "epic": "Onder {epic}",
+        "duplicate": "Lijkt op {identifier}, dus niet aangevinkt",
+        "showDescription": "Beschrijving",
+        "create": "{n} ticket aanmaken | {n} tickets aanmaken",
+        "failed": "Claude is niet bereikbaar. Probeer het zo opnieuw."
+    },
     "notes": {
         "title": "Notities",
         "headTitle": "Notities van {project}",
