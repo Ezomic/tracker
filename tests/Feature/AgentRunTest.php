@@ -52,11 +52,17 @@ it('starts the workflow on the default branch with the ticket, and moves the tic
     Http::assertSent(fn (Request $request) => str_ends_with($request->url(), '/dispatches')
         && $request->hasHeader('Authorization', 'Bearer ghp-test')
         && $request['ref'] === 'main'
+        && $request['return_run_details'] === true
         && $request['inputs']['identifier'] === $issue->identifier
         && $request['inputs']['branch'] === $issue->branch_name
         && str_contains($request['inputs']['ticket'], 'Export to PDF'));
     expect($issue->refresh()->status)->toBe(IssueStatus::InProgress)
-        ->and($issue->activities()->where('type', 'agent_started')->sole()->data)->toBe(['url' => 'https://github.com/Ezomic/tracker/actions/runs/7']);
+        ->and($issue->activities()->where('type', 'agent_started')->sole()->data)->toBe([
+            'url' => 'https://github.com/Ezomic/tracker/actions/runs/7',
+            'run_id' => 7,
+            'repository' => 'ezomic/tracker',
+            'moved' => true,
+        ]);
 });
 
 it('hands the agent the open questions with their suggested answers as assumptions', function () {
@@ -134,8 +140,8 @@ it('links to the workflow runs when GitHub gives no run', function () {
 
     $this->actingAs($user)->post("/issues/{$issue->identifier}/agent")->assertSessionHasNoErrors();
 
-    expect($issue->activities()->where('type', 'agent_started')->sole()->data['url'])
-        ->toBe('https://github.com/Ezomic/tracker/actions/workflows/claude-ticket.yml');
+    expect($issue->activities()->where('type', 'agent_started')->sole()->data)
+        ->toBe(['url' => 'https://github.com/Ezomic/tracker/actions/workflows/claude-ticket.yml']);
 });
 
 it('leaves a ticket that is already further along where it is', function () {
@@ -145,7 +151,8 @@ it('leaves a ticket that is already further along where it is', function () {
 
     $this->actingAs($user)->post("/issues/{$issue->identifier}/agent");
 
-    expect($issue->refresh()->status)->toBe(IssueStatus::InReview);
+    expect($issue->refresh()->status)->toBe(IssueStatus::InReview)
+        ->and($issue->activities()->where('type', 'agent_started')->sole()->data['moved'])->toBeFalse();
 });
 
 it('starts one run for a double click', function () {

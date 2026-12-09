@@ -488,6 +488,8 @@
         "prOpened": "opende een pull request",
         "prMerged": "voegde de pull request samen",
         "agentStarted": "zette Claude aan het werk op dit ticket",
+        "agentFinished": "rondde zijn run op dit ticket af",
+        "agentFinishedWithoutPr": "stopte zonder pull request",
         "readinessReady": "liet Claude controleren: klaar om te bouwen",
         "readinessNotReady": "liet Claude controleren: er ontbreekt informatie",
         "azureConflict": "nam {field} over uit Azure Boards, dat het ook had gewijzigd",

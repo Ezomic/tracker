@@ -37,30 +37,45 @@ class StartAgentRunAction
      */
     public function handle(Issue $issue, User $user, string $repository): string
     {
-        if (! Cache::add($this->lockKey($issue), true, self::LOCK_SECONDS)) {
+        if (! Cache::add(self::lockKey($issue), true, self::LOCK_SECONDS)) {
             throw new AgentRunFailed('busy');
         }
 
         try {
             [$identifier, $branch] = $this->names($issue);
-            $url = $this->github->dispatch($repository, [
+            $run = $this->github->dispatch($repository, [
                 'identifier' => $identifier,
                 'branch' => $branch,
                 'ticket' => mb_substr($this->ticket($issue), 0, self::TICKET_MAX),
             ]);
         } catch (AgentRunFailed $failed) {
-            Cache::forget($this->lockKey($issue));
+            self::release($issue);
 
             throw $failed;
         }
 
-        if ($issue->status === IssueStatus::Backlog) {
+        $moved = $issue->status === IssueStatus::Backlog;
+
+        if ($moved) {
             $this->startWork($issue);
         }
 
-        $issue->recordActivity('agent_started', ['url' => $url], $user->id);
+        // The run id and repository let the run's end find this ticket again
+        // (FinishAgentRunAction); moved says whether that may move it back.
+        $issue->recordActivity('agent_started', array_filter([
+            'url' => $run->url,
+            'run_id' => $run->id,
+            'repository' => $run->id === null ? null : strtolower($repository),
+            'moved' => $run->id === null ? null : $moved,
+        ], fn (mixed $value): bool => $value !== null), $user->id);
 
-        return $url;
+        return $run->url;
+    }
+
+    /** Lets the button start a new run on the ticket before the lock runs out. */
+    public static function release(Issue $issue): void
+    {
+        Cache::forget(self::lockKey($issue));
     }
 
     /**
@@ -122,7 +137,7 @@ class StartAgentRunAction
         $issue->forceFill(['status' => IssueStatus::InProgress])->save();
     }
 
-    private function lockKey(Issue $issue): string
+    private static function lockKey(Issue $issue): string
     {
         return "agent-run:{$issue->id}";
     }

@@ -293,7 +293,7 @@ class IssueController extends Controller
             ->map(fn (Comment $comment): array => [
                 'id' => $comment->id,
                 'body' => $comment->body,
-                'user' => $comment->user?->name,
+                'user' => $comment->user->name ?? $comment->author_name,
                 'createdAt' => $comment->created_at->toIso8601String(),
                 'editedAt' => $comment->edited_at?->toIso8601String(),
             ]);
@@ -370,7 +370,7 @@ class IssueController extends Controller
         return response()->json([
             'id' => $comment->id,
             'body' => $comment->body,
-            'user' => $comment->user?->name,
+            'user' => $comment->user->name ?? $comment->author_name,
             'createdAt' => $comment->created_at->toIso8601String(),
             'editedAt' => $comment->edited_at?->toIso8601String(),
         ]);

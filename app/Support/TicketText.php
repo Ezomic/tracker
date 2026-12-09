@@ -26,7 +26,7 @@ final class TicketText
 
         if ($comments->isNotEmpty()) {
             $parts[] = "## Comments\n\n".$comments
-                ->map(fn (Comment $comment): string => '**'.($comment->user->name ?? 'A former member')."** ({$comment->created_at->toDateString()}):\n{$comment->body}")
+                ->map(fn (Comment $comment): string => '**'.($comment->user->name ?? $comment->author_name ?? 'A former member')."** ({$comment->created_at->toDateString()}):\n{$comment->body}")
                 ->implode("\n\n");
         }
 

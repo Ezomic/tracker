@@ -17,12 +17,13 @@ use Illuminate\Support\Carbon;
  * @property int $id
  * @property int $issue_id
  * @property int|null $user_id
+ * @property string|null $author_name
  * @property string $body
  * @property Carbon|null $edited_at
  * @property Carbon $created_at
  */
 #[ObservedBy([CommentObserver::class])]
-#[Fillable(['issue_id', 'user_id', 'body'])]
+#[Fillable(['issue_id', 'user_id', 'author_name', 'body'])]
 class Comment extends Model
 {
     /** @use HasFactory<CommentFactory> */

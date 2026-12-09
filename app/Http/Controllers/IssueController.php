@@ -293,6 +293,7 @@ class IssueController extends Controller
             'createdAt' => $comment->created_at->toIso8601String(),
             'editedAt' => $comment->edited_at?->toIso8601String(),
             'user' => $this->serializeUser($comment->user),
+            'authorName' => $comment->author_name,
             'body' => $comment->body,
         ]);
 

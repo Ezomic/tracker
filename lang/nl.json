@@ -70,5 +70,7 @@
     "An issue cannot be its own epic.": "Een ticket kan niet zijn eigen epic zijn.",
     "The epic must belong to the same organization.": "De epic moet in dezelfde organisatie staan.",
     "A sub-issue cannot be an epic.": "Een subticket kan geen epic zijn.",
-    "An issue with sub-issues cannot itself be assigned to an epic.": "Een ticket met subtickets kan zelf niet aan een epic worden gekoppeld."
+    "An issue with sub-issues cannot itself be assigned to an epic.": "Een ticket met subtickets kan zelf niet aan een epic worden gekoppeld.",
+    "Claude stopped without opening a pull request and left no notes. See [the run on GitHub](:url) for what happened.": "Claude is gestopt zonder pull request en liet geen notities achter. Zie [de run op GitHub](:url) voor wat er gebeurde.",
+    "Claude stopped without opening a pull request. Its notes, from [the run on GitHub](:url):": "Claude is gestopt zonder pull request. Zijn notities, uit [de run op GitHub](:url):"
 }

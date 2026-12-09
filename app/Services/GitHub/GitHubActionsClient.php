@@ -8,6 +8,7 @@ use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\PendingRequest;
 use Illuminate\Http\Client\Response;
 use Illuminate\Support\Facades\Http;
+use ZipArchive;
 
 /**
  * Starts the Claude workflow in a repository with the instance-wide agent
@@ -18,7 +19,13 @@ class GitHubActionsClient
 {
     public const string WORKFLOW = 'claude-ticket.yml';
 
+    /** The artifact the workflow's build job leaves its pull request text in. */
+    public const string HANDOVER = 'handover';
+
     private const int TIMEOUT_SECONDS = 20;
+
+    /** The handover is a commit bundle and a short text; refuse anything far larger. */
+    private const int ARTIFACT_MAX_BYTES = 50 * 1024 * 1024;
 
     public function configured(): bool
     {
@@ -33,19 +40,79 @@ class GitHubActionsClient
      *
      * @throws AgentRunFailed
      */
-    public function dispatch(string $repository, array $inputs): string
+    public function dispatch(string $repository, array $inputs): DispatchedRun
     {
         $branch = $this->defaultBranch($repository);
         $response = $this->send(fn (PendingRequest $http): Response => $http->post(
             $this->url($repository, '/actions/workflows/'.self::WORKFLOW.'/dispatches'),
-            ['ref' => $branch, 'inputs' => $inputs],
+            ['ref' => $branch, 'inputs' => $inputs, 'return_run_details' => true],
         ));
         $this->guard($response);
         $run = $response->json('html_url');
+        $id = $response->json('workflow_run_id');
 
-        return is_string($run) && $run !== ''
-            ? $run
-            : "https://github.com/{$repository}/actions/workflows/".self::WORKFLOW;
+        return new DispatchedRun(
+            is_string($run) && $run !== '' ? $run : "https://github.com/{$repository}/actions/workflows/".self::WORKFLOW,
+            is_int($id) ? $id : null,
+        );
+    }
+
+    /**
+     * One text file from an artifact of a run, at most $maxBytes of it, or null when the run left no
+     * such artifact or file, or GitHub cannot be read. The caller decides
+     * what to do without it.
+     */
+    public function artifactFile(string $repository, int $runId, string $artifact, string $file, int $maxBytes): ?string
+    {
+        try {
+            $list = $this->send(fn (PendingRequest $http): Response => $http->get(
+                $this->url($repository, "/actions/runs/{$runId}/artifacts"),
+                ['name' => $artifact],
+            ));
+            $download = $list->successful() ? $list->json('artifacts.0.archive_download_url') : null;
+            $size = $list->json('artifacts.0.size_in_bytes');
+
+            if (! is_string($download) || ! str_starts_with($download, 'https://api.github.com/') || (is_int($size) && $size > self::ARTIFACT_MAX_BYTES)) {
+                return null;
+            }
+
+            // GitHub answers with a redirect to storage; the client drops the token on the way.
+            $archive = $this->send(fn (PendingRequest $http): Response => $http->get($download));
+        } catch (AgentRunFailed) {
+            return null;
+        }
+
+        return $archive->successful() ? $this->readFromZip($archive->body(), $file, $maxBytes) : null;
+    }
+
+    private function readFromZip(string $bytes, string $file, int $maxBytes): ?string
+    {
+        if (strlen($bytes) > self::ARTIFACT_MAX_BYTES) {
+            return null;
+        }
+
+        $path = tempnam(sys_get_temp_dir(), 'artifact');
+
+        if ($path === false) {
+            return null;
+        }
+
+        try {
+            file_put_contents($path, $bytes);
+            $zip = new ZipArchive;
+
+            if ($zip->open($path, ZipArchive::RDONLY) !== true) {
+                return null;
+            }
+
+            // Cut at the limit; a character split there is replaced, not kept broken.
+            $text = $zip->getFromName($file, $maxBytes);
+            $zip->close();
+
+            return is_string($text) ? mb_scrub($text, 'UTF-8') : null;
+        } finally {
+            @unlink($path);
+        }
     }
 
     private function defaultBranch(string $repository): string

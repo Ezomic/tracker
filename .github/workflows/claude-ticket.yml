@@ -7,7 +7,7 @@ name: claude-ticket
 #   It hands over a git bundle and the pull request text.
 # - publish: write access, runs no code from the branch. It checks the ticket and branch,
 #   refuses changes under .github or .claude and to .mcp.json, pushes only that branch, starts
-#   the checks and opens a draft pull request.
+#   the checks and opens a pull request, assigned to whoever started the run.
 # - review: read-only. A second Claude Code, with a fresh context, reviews the pushed commit by
 #   reading it; it runs nothing and hands over its review.
 # - comment: may only write on pull requests. Posts that review on the pull request.
@@ -273,6 +273,15 @@ jobs:
           # new: right after a push GitHub may still report the previous head.
           read -r pr head < <(gh pr list -R "$GITHUB_REPOSITORY" --head "$BRANCH" --state open --json number,headRefOid -q '.[0] | "\(.number // "") \(.headRefOid // "")"')
           { echo "pr=${pr:-}"; echo "sha=${pushed:-${head:-}}"; } >> "$GITHUB_OUTPUT"
+          # The pull request is authored by github-actions, so nothing puts it in the lists of the
+          # person who started the run. Assign it to them and ask their review; a refusal (they
+          # cannot be assigned here) leaves the pull request as it is.
+          if [ -n "${pr:-}" ]; then
+            gh api -X POST "repos/${GITHUB_REPOSITORY}/issues/${pr}/assignees" -f "assignees[]=${GITHUB_ACTOR}" --silent \
+              || echo "::warning::Could not assign the pull request to ${GITHUB_ACTOR}."
+            gh api -X POST "repos/${GITHUB_REPOSITORY}/pulls/${pr}/requested_reviewers" -f "reviewers[]=${GITHUB_ACTOR}" --silent \
+              || echo "::warning::Could not ask ${GITHUB_ACTOR} to review the pull request."
+          fi
 
   # The verdict is advice: the reviewer reads text the build wrote from the ticket, which can
   # steer it. The owner's own review decides.

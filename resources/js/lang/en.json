@@ -488,6 +488,8 @@
         "prOpened": "opened a pull request",
         "prMerged": "merged the pull request",
         "agentStarted": "started Claude on this ticket",
+        "agentFinished": "finished its run on this ticket",
+        "agentFinishedWithoutPr": "ended its run without a pull request",
         "readinessReady": "checked with Claude: ready to build",
         "readinessNotReady": "checked with Claude: needs more information",
         "azureConflict": "kept the {field} from Azure Boards, which changed it too",
