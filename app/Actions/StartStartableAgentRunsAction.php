@@ -1,0 +1,63 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Actions;
+
+use App\Enums\IssueStatus;
+use App\Models\Issue;
+use App\Models\Project;
+use App\Models\User;
+use App\Services\GitHub\AgentRunFailed;
+use Illuminate\Database\Eloquent\Collection;
+
+class StartStartableAgentRunsAction
+{
+    public function __construct(private readonly StartAgentRunAction $start) {}
+
+    /**
+     * Start Claude on every backlog ticket of the project whose last readiness
+     * check says it can start, in board order, in the project's repository.
+     * One failing ticket does not stop the rest.
+     *
+     * @return array{started: list<string>, failed: list<string>}
+     */
+    public function handle(Project $project, User $user, string $repository): array
+    {
+        $started = [];
+        $failed = [];
+
+        // One at a time, as the single-ticket button loads it: starting a run
+        // reaches relations (watchers, epic, comments) a batch load would miss.
+        foreach ($this->startable($project)->modelKeys() as $id) {
+            $issue = Issue::query()->findOrFail($id);
+
+            try {
+                $this->start->handle($issue, $user, $repository);
+                $started[] = $issue->identifier;
+            } catch (AgentRunFailed) {
+                $failed[] = $issue->identifier;
+            }
+        }
+
+        return ['started' => $started, 'failed' => $failed];
+    }
+
+    /**
+     * Epics are left out: they are split into sub-issues, which are built one by one.
+     *
+     * @return Collection<int, Issue>
+     */
+    public function startable(Project $project): Collection
+    {
+        return $project->issues()
+            ->where('status', IssueStatus::Backlog)
+            ->notArchived()
+            ->whereDoesntHave('children')
+            ->orderBy('board_position')
+            ->oldest()
+            ->get()
+            ->filter(fn (Issue $issue): bool => $issue->readiness['can_start'] ?? $issue->readiness['ready'] ?? false)
+            ->values();
+    }
+}

@@ -393,7 +393,10 @@
         "notReady": "Volgens de laatste controle ontbreekt er informatie in dit ticket.",
         "stale": "Het ticket is gewijzigd sinds de controle.",
         "confirm": "Start Claude",
-        "repository": "Repository"
+        "repository": "Repository",
+        "startAll": "Laat Claude startklare bouwen ({n})",
+        "startAllTitle": "Claude {n} ticket laten bouwen? | Claude {n} tickets laten bouwen?",
+        "startAllBody": "Claude begint in {repository} aan elk backlog-ticket dat Klaar of Kan starten is, met een concept-pull request per ticket. Epics worden overgeslagen. Claude voegt nooit samen. De tickets gaan naar In uitvoering."
     },
     "descriptionHistory": {
         "button": "Geschiedenis ({count})",

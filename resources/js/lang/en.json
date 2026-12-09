@@ -393,7 +393,10 @@
         "notReady": "The last check says this ticket needs more information.",
         "stale": "The ticket changed since it was checked.",
         "confirm": "Start Claude",
-        "repository": "Repository"
+        "repository": "Repository",
+        "startAll": "Let Claude build startable ({n})",
+        "startAllTitle": "Let Claude build {n} ticket? | Let Claude build {n} tickets?",
+        "startAllBody": "Claude starts in {repository} on every backlog ticket marked Ready or Can start, one draft pull request each. Epics are skipped. It never merges. The tickets move to In progress."
     },
     "descriptionHistory": {
         "button": "History ({count})",
