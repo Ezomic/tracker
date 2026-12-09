@@ -30,7 +30,7 @@ class DraftAgentContextAction
      */
     public function handle(Issue $issue, string $repository): string
     {
-        $key = 'agent-context-draft:'.sha1((string) json_encode([
+        $key = sha1(json_encode([
             $issue->id,
             $issue->readinessFingerprint(),
             $issue->readiness['checked_at'] ?? null,
@@ -38,7 +38,7 @@ class DraftAgentContextAction
             $issue->parent === null ? null : [$issue->parent->title, $issue->parent->description],
             $repository,
             ClaudeAgentContextDrafter::VERSION,
-        ]));
+        ], JSON_THROW_ON_ERROR));
 
         // Cut to what the start accepts, so a prefilled draft never fails it.
         return Cache::remember($key, self::CACHE_SECONDS, fn (): string => mb_substr($this->drafter->draft(

@@ -57,9 +57,33 @@ it('drafts context for the run from the ticket, its open questions and the repos
         ->assertExactJson(['context' => "- Use fake data for the list.\n- Admins only."]);
 
     expect($drafter->tickets[0])->toContain('Export to PDF')
-        ->toContain("- Missing: The export list\n- Question: Who may export? Suggested: Admins only.")
+        ->toContain("## What an earlier check found missing\n\n- Missing: The export list\n- Question: Who may export? Suggested: Admins only.")
         ->toContain('This run works in Ezomic/tracker.')
         ->and($issue->refresh()->comments()->count())->toBe(0);
+});
+
+it('lists a question without a suggested answer on its own', function () {
+    [$user, $issue] = draftableAgentTicket();
+    $issue->forceFill(['readiness' => [
+        'ready' => false, 'summary' => 'Unclear.', 'missing' => [], 'questions' => ['Which paper size?'],
+        'fingerprint' => 'x', 'checked_at' => now()->toIso8601String(), 'checked_by' => null, 'posted' => false,
+    ]])->saveQuietly();
+    $drafter = fakeContextDrafter('- A4.');
+
+    $this->actingAs($user)->postJson("/issues/{$issue->identifier}/agent/context")->assertOk();
+
+    expect($drafter->tickets[0])->toContain("## What an earlier check found missing\n\n- Question: Which paper size?\n\n## This run");
+});
+
+it('keeps the drafts of two tickets apart, even when they read the same', function () {
+    [$user, $issue] = draftableAgentTicket();
+    $twin = Issue::factory()->create(['project_id' => $issue->project_id, 'title' => $issue->title, 'description' => $issue->description, 'status' => $issue->status]);
+    $drafter = fakeContextDrafter('- Draft.');
+
+    $this->actingAs($user)->postJson("/issues/{$issue->identifier}/agent/context")->assertOk();
+    $this->actingAs($user)->postJson("/issues/{$twin->identifier}/agent/context")->assertOk();
+
+    expect($drafter->tickets)->toHaveCount(2);
 });
 
 it('asks Claude once per version of the ticket', function () {
