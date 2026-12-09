@@ -42,6 +42,6 @@ class IssueReadinessController extends Controller
     {
         $this->authorize('update', $issue);
 
-        abort_unless($this->integrations->readinessCheck($issue->project->organization), 403);
+        abort_unless($this->integrations->claude($issue->project), 403);
     }
 }

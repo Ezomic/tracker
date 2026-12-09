@@ -215,7 +215,7 @@ class IssueController extends Controller
                     'user' => $revision->user?->name,
                 ])->all(),
             'canCheckReadiness' => $this->currentUser($request)->can('update', $issue)
-                && $integrations->readinessCheck($issue->project->organization),
+                && $integrations->claude($issue->project),
             'agentRepository' => $this->currentUser($request)->can('update', $issue->project) && $integrations->agent($issue->project)
                 ? $issue->project->agentRepository()
                 : null,
@@ -368,7 +368,7 @@ class IssueController extends Controller
             'workflowStates' => $this->boardStates($project, $organization),
             'showArchived' => $showArchived,
             'azureBoards' => $this->azureBoards($project),
-            'readinessAuto' => $project !== null && $integrations->readinessCheck($project->organization) ? [
+            'readinessAuto' => $project !== null && $integrations->claude($project) ? [
                 'enabled' => $project->readiness_auto,
                 'canToggle' => $user->can('update', $project),
                 'paused' => $project->readiness_auto && ReadinessBudget::spent($project),

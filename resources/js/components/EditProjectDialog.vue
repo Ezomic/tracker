@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Form } from '@inertiajs/vue3';
+import { Form, usePage } from '@inertiajs/vue3';
 import { ref } from 'vue';
 import ProjectsController from '@/actions/App/Http/Controllers/ProjectsController';
 import ArchiveDurationSelect from '@/components/ArchiveDurationSelect.vue';
@@ -26,6 +26,7 @@ import {
     SelectTrigger,
     SelectValue,
 } from '@/components/ui/select';
+import { Switch } from '@/components/ui/switch';
 import type { Project, ProjectCategory, ProjectTypeOption } from '@/types';
 
 const props = defineProps<{
@@ -41,6 +42,9 @@ const color = ref(props.project.color);
 // defaultValue DOM property), so bind the initial value via v-model to keep
 // the field populated — otherwise saving would submit a blank description.
 const description = ref(props.project.description ?? '');
+
+const page = usePage();
+const claude = ref(props.project.claudeEnabled ?? false);
 </script>
 
 <template>
@@ -103,6 +107,27 @@ const description = ref(props.project.description ?? '');
                         :model-value="project.githubRepos"
                     />
                     <InputError :message="errors.github_repos" />
+                </div>
+
+                <div
+                    v-if="page.props.currentOrganization?.aiDrafting"
+                    class="flex items-start gap-3"
+                >
+                    <input
+                        type="hidden"
+                        name="claude_enabled"
+                        :value="claude ? '1' : '0'"
+                    />
+                    <Switch :id="`claude-${project.id}`" v-model="claude" />
+                    <div class="grid gap-1">
+                        <Label :for="`claude-${project.id}`">{{
+                            $t('projects.claude')
+                        }}</Label>
+                        <p class="text-xs text-muted-foreground">
+                            {{ $t('projects.claudeHelp') }}
+                        </p>
+                        <InputError :message="errors.claude_enabled" />
+                    </div>
                 </div>
 
                 <div v-if="project.githubRepos.length > 0" class="grid gap-2">

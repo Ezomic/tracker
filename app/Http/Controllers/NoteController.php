@@ -74,7 +74,7 @@ class NoteController extends Controller
                 'update' => $user->can('update', $note),
                 'delete' => $user->can('delete', $note),
                 'createTickets' => $user->can('createIssue', $project)
-                    && app(Integrations::class)->readinessCheck($project->organization),
+                    && app(Integrations::class)->claude($project),
             ],
         ]);
     }

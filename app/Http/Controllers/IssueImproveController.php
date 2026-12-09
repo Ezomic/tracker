@@ -16,7 +16,7 @@ class IssueImproveController extends Controller
     {
         $this->authorize('update', $issue);
 
-        abort_unless($integrations->readinessCheck($issue->project->organization), 403);
+        abort_unless($integrations->claude($issue->project), 403);
 
         try {
             return response()->json(['description' => $action->handle($issue)]);

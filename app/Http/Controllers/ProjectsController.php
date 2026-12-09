@@ -75,6 +75,7 @@ class ProjectsController extends Controller
                         'githubRepos' => $project->github_repos ?? [],
                         'productionUrl' => $project->production_url,
                         'agentRepo' => $project->agent_repo,
+                        'claudeEnabled' => $project->claude_enabled,
                         'archiveAfterDays' => $project->archive_after_days,
                         'links' => $project->links(),
                         'openCount' => Cast::int($project->getAttribute('open_count')),

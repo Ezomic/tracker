@@ -85,6 +85,7 @@ export interface Project {
     githubRepos: string[];
     /** The linked repo Claude works in, or null. */
     agentRepo?: string | null;
+    claudeEnabled?: boolean;
     productionUrl: string | null;
     archiveAfterDays: number | null;
     links: ProjectLinks;
@@ -114,4 +115,6 @@ export interface OrganizationSummary {
     canManage: boolean;
     canViewLibrary: boolean;
     aiDrafting: boolean;
+    /** Projects where Claude is on: empty when the organization has it off. */
+    claudeProjectIds: number[];
 }

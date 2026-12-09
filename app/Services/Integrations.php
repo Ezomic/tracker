@@ -39,12 +39,13 @@ class Integrations
     }
 
     /**
-     * Checking with Claude whether a ticket is ready to build. The same switch
-     * as drafting: the organization agreed to send ticket text to Claude.
+     * Every Claude API feature in a project: drafting, readiness checks,
+     * improving tickets and notes to tickets. The organization allows Claude,
+     * and the project opted in on its own.
      */
-    public function readinessCheck(?Organization $organization): bool
+    public function claude(Project $project): bool
     {
-        return $this->drafting($organization);
+        return $project->claude_enabled && $this->drafting($project->organization);
     }
 
     /**

@@ -23,7 +23,7 @@ class IssueDraftController extends Controller
 
         $this->authorize('createIssue', $project);
 
-        if (! $integrations->drafting($project->organization)) {
+        if (! $integrations->claude($project)) {
             return response()->json(['message' => __('Drafting from text is not available.')], 403);
         }
 

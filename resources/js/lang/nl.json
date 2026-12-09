@@ -80,7 +80,7 @@
         "title": "Organisatie",
         "description": "Instellingen voor {name}",
         "aiDrafting": "Claude gebruiken voor opstellen en controles",
-        "aiDraftingHelp": "Voegt een vak Opstellen uit tekst toe aan het venster Nieuw ticket, en een controle Klaar om te bouwen? op elk ticket. De geplakte tekst of het ticket gaat hiervoor naar Anthropic; de geplakte tekst wordt niet bewaard."
+        "aiDraftingHelp": "Staat Claude toe in deze organisatie. Zet het per project aan in de instellingen van het project: alleen daar komen Opstellen uit tekst, de controle Klaar om te bouwen? en de andere Claude-knoppen. De geplakte tekst of het ticket gaat hiervoor naar Anthropic; de geplakte tekst wordt niet bewaard."
     },
     "projectTypes": {
         "title": "Projecttypes",
@@ -482,6 +482,8 @@
         "githubRepos": "GitHub-repositories",
         "agentRepo": "Claude werkt in",
         "agentRepoHelp": "De repository waarin Claude tickets bouwt als iemand op Laat Claude dit bouwen drukt. Die heeft de workflow claude-ticket nodig.",
+        "claude": "Claude gebruiken in dit project",
+        "claudeHelp": "Opstellen uit tekst, de controle Klaar om te bouwen?, Ticket verbeteren en Notitie naar tickets. Tekst van tickets gaat alleen naar Anthropic als iemand een van deze gebruikt, of als het bord tickets automatisch controleert.",
         "category": "Categorie",
         "type": "Projecttype",
         "typeHint": "Bepaalt de bordbanen. Bestaande tickets verhuizen naar de bijbehorende baan van het nieuwe type.",

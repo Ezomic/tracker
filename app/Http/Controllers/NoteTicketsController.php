@@ -22,7 +22,7 @@ class NoteTicketsController extends Controller
         $this->authorize('view', $note);
         $this->authorize('createIssue', $project);
 
-        abort_unless($integrations->readinessCheck($project->organization), 403);
+        abort_unless($integrations->claude($project), 403);
 
         try {
             return response()->json(['tickets' => $action->handle($note)]);

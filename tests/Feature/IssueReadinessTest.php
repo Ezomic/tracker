@@ -22,7 +22,7 @@ function readinessTicket(): array
     config()->set('services.anthropic.key', 'test-key');
     [$organization, $user] = organizationWith(OrganizationRole::Owner);
     $organization->forceFill(['ai_drafting_enabled' => true])->save();
-    $project = projectInOrganization($organization, $user);
+    $project = projectInOrganization($organization, $user, ['claude_enabled' => true]);
     $issue = Issue::factory()->create([
         'project_id' => $project->id,
         'title' => 'Export the board to PDF',
