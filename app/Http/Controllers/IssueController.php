@@ -11,6 +11,7 @@ use App\Actions\LinkIssuesAction;
 use App\Actions\MoveIssueToStateAction;
 use App\Actions\ReorderIssueAction;
 use App\Actions\SetIssueParentAction;
+use App\Actions\StartStartableAgentRunsAction;
 use App\Actions\WatchIssueAction;
 use App\Enums\IssuePriority;
 use App\Enums\IssueRelation;
@@ -332,7 +333,7 @@ class IssueController extends Controller
         return to_route('issues.show', $issue);
     }
 
-    public function board(Request $request, CurrentOrganization $current, Integrations $integrations, ?Project $project = null): Response
+    public function board(Request $request, CurrentOrganization $current, Integrations $integrations, StartStartableAgentRunsAction $startable, ?Project $project = null): Response
     {
         if ($project !== null) {
             $this->authorize('view', $project);
@@ -383,6 +384,10 @@ class IssueController extends Controller
                 'paused' => $project->readiness_auto && ReadinessBudget::spent($project),
             ] : null,
             'notes' => $this->boardNotes($user, $organization, $project),
+            'agent' => $project !== null && $integrations->agent($project) && $user->can('update', $project) ? [
+                'repository' => $project->agentRepository(),
+                'startable' => $startable->startable($project)->count(),
+            ] : null,
         ]);
     }
 

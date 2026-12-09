@@ -16,6 +16,7 @@ import NotesPanel from '@/components/NotesPanel.vue';
 import PriorityBars from '@/components/PriorityBars.vue';
 import ProjectLinks from '@/components/ProjectLinks.vue';
 import ReadinessBadge from '@/components/ReadinessBadge.vue';
+import StartStartableButton from '@/components/StartStartableButton.vue';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -83,6 +84,7 @@ const props = defineProps<{
         paused: boolean;
     } | null;
     notes: BoardNote[];
+    agent: { repository: string; startable: number } | null;
 }>();
 
 function toggleReadinessAuto(value: boolean) {
@@ -134,7 +136,11 @@ interface BoardColumn {
     drop: (issue: BoardIssue, after?: string | null) => void;
 }
 
-const RELOAD = { preserveScroll: true, preserveState: true, only: ['issues'] };
+const RELOAD = {
+    preserveScroll: true,
+    preserveState: true,
+    only: ['issues', 'agent'],
+};
 
 const LEGACY_COLUMNS: { status: Issue['status']; dot: string }[] = [
     { status: 'backlog', dot: 'bg-muted-foreground/50' },
@@ -416,6 +422,12 @@ function onDrop(event: DragEvent, column: BoardColumn) {
                 />
                 {{ $t('board.showArchived') }}
             </Label>
+            <StartStartableButton
+                v-if="project && agent"
+                :project-key="project.key"
+                :repository="agent.repository"
+                :startable="agent.startable"
+            />
             <Button
                 variant="outline"
                 size="sm"

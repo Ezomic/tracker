@@ -220,3 +220,77 @@ it('saves the repository Claude works in, only from the linked ones', function (
         ->assertSessionHasErrors('agent_repo');
     expect($project->refresh()->agent_repo)->toBe('Ezomic/infra');
 });
+
+/**
+ * @param  array<string, mixed>  $readiness
+ * @return array<string, mixed>
+ */
+function readinessWith(array $readiness): array
+{
+    return [
+        'ready' => false, 'score' => 80, 'summary' => 'Checked.', 'missing' => [], 'questions' => [],
+        'fingerprint' => 'x', 'checked_at' => now()->toIso8601String(), 'checked_by' => null, 'posted' => false,
+        ...$readiness,
+    ];
+}
+
+it('starts Claude on every startable backlog ticket of the project, and nothing else', function () {
+    [$user, $project, $notChecked] = agentProject();
+    $make = fn (array $attributes) => Issue::factory()->create(['project_id' => $project->id, 'status' => IssueStatus::Backlog, ...$attributes]);
+    $canStart = $make(['readiness' => readinessWith(['can_start' => true])]);
+    $ready = $make(['readiness' => readinessWith(['ready' => true])]);
+    $needsInfo = $make(['readiness' => readinessWith(['can_start' => false])]);
+    $started = $make(['status' => IssueStatus::InProgress, 'readiness' => readinessWith(['can_start' => true])]);
+    $archived = $make(['archived_at' => now(), 'readiness' => readinessWith(['can_start' => true])]);
+    $epic = $make(['readiness' => readinessWith(['can_start' => true])]);
+    $make(['parent_id' => $epic->id, 'status' => IssueStatus::Done]);
+    fakeGitHubActions();
+
+    $this->actingAs($user)->get('/AGT/board')->assertInertia(fn (AssertableInertia $page) => $page
+        ->where('agent', ['repository' => 'Ezomic/tracker', 'startable' => 2]));
+
+    $this->actingAs($user)->post('/projects/AGT/agent-runs')->assertRedirect()
+        ->assertInertiaFlash('toast', ['type' => 'success', 'message' => 'Claude is starting on 2 tickets.']);
+
+    $dispatched = Http::recorded()
+        ->filter(fn (array $pair) => str_ends_with($pair[0]->url(), '/dispatches'))
+        ->map(fn (array $pair) => $pair[0]['inputs']['identifier'])
+        ->sort()->values()->all();
+    expect($dispatched)->toBe(collect([$canStart->identifier, $ready->identifier])->sort()->values()->all())
+        ->and($canStart->refresh()->status)->toBe(IssueStatus::InProgress)
+        ->and($ready->refresh()->status)->toBe(IssueStatus::InProgress)
+        ->and($notChecked->refresh()->status)->toBe(IssueStatus::Backlog)
+        ->and($needsInfo->refresh()->status)->toBe(IssueStatus::Backlog)
+        ->and($archived->refresh()->status)->toBe(IssueStatus::Backlog)
+        ->and($epic->refresh()->status)->toBe(IssueStatus::Backlog)
+        ->and($started->refresh()->activities()->where('type', 'agent_started')->exists())->toBeFalse();
+});
+
+it('keeps starting the rest when one ticket cannot start, and names it', function () {
+    [$user, $project] = agentProject();
+    $busy = Issue::factory()->create(['project_id' => $project->id, 'status' => IssueStatus::Backlog, 'readiness' => readinessWith(['can_start' => true]), 'board_position' => 1]);
+    $free = Issue::factory()->create(['project_id' => $project->id, 'status' => IssueStatus::Backlog, 'readiness' => readinessWith(['can_start' => true]), 'board_position' => 2]);
+    Cache::add("agent-run:{$busy->id}", true, 600);
+    fakeGitHubActions();
+
+    $this->actingAs($user)->post('/projects/AGT/agent-runs')
+        ->assertInertiaFlash('toast', ['type' => 'error', 'message' => "Claude is starting on 1 ticket. Not started: {$busy->identifier}."]);
+
+    expect($free->refresh()->status)->toBe(IssueStatus::InProgress)
+        ->and($busy->refresh()->status)->toBe(IssueStatus::Backlog);
+});
+
+it('offers starting every startable ticket only to project admins when Claude can run', function () {
+    [$user, $project] = agentProject();
+    Http::fake();
+
+    $this->actingAs(member($project, ProjectLevel::Write))->get('/AGT/board')->assertInertia(fn (AssertableInertia $page) => $page->where('agent', null));
+    $this->actingAs(member($project, ProjectLevel::Write))->post('/projects/AGT/agent-runs')->assertForbidden();
+    $this->actingAs($user)->get('/issues/board')->assertInertia(fn (AssertableInertia $page) => $page->where('agent', null));
+
+    $project->forceFill(['agent_repo' => null])->save();
+    $this->actingAs($user)->get('/AGT/board')->assertInertia(fn (AssertableInertia $page) => $page->where('agent', null));
+    $this->actingAs($user)->post('/projects/AGT/agent-runs')->assertForbidden();
+
+    Http::assertNothingSent();
+});
