@@ -402,7 +402,7 @@
         "repository": "Repository",
         "startAll": "Let Claude build startable ({n})",
         "startAllTitle": "Let Claude build {n} ticket? | Let Claude build {n} tickets?",
-        "startAllBody": "Claude starts in {repository} on every backlog ticket marked Ready or Can start, one draft pull request each. Epics are skipped. It never merges. The tickets move to In progress."
+        "startAllBody": "Claude starts on every backlog ticket marked Ready or Can start, one pull request each, in the repository its readiness check picked, or else in {repository}. A ticket that needs several repositories goes on in the next one once its pull request is merged. Epics are skipped. It never merges. The tickets move to In progress."
     },
     "descriptionHistory": {
         "button": "History ({count})",
@@ -429,6 +429,7 @@
     "readiness": {
         "canStart": "Can start",
         "canStartHelp": "The goal is clear and nothing the writer must decide is missing. The dev agent can begin, building with the suggested answers below and listing them, and its own choices for error cases, in its pull request.",
+        "repositories": "Built in {repositories}, in this order: each next one starts when the pull request before it is merged.",
         "criteria": {
             "goal": "Goal",
             "result": "Expected result",
@@ -490,6 +491,7 @@
         "agentStarted": "started Claude on this ticket",
         "agentFinished": "finished its run on this ticket",
         "agentFinishedWithoutPr": "ended its run without a pull request",
+        "agentNextFailed": "could not start in {repository}; start it again from the ticket",
         "readinessReady": "checked with Claude: ready to build",
         "readinessNotReady": "checked with Claude: needs more information",
         "azureConflict": "kept the {field} from Azure Boards, which changed it too",

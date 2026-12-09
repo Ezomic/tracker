@@ -33,9 +33,13 @@ class StartAgentRunAction
      * ticket's branch and opens a draft pull request, which the pull request
      * webhook then links back here.
      *
+     * A next step of a ticket built in several repositories passes $startWork,
+     * which moves it to in progress from wherever it is, as a start from the
+     * backlog does, so a run that ends without a pull request moves it back.
+     *
      * @throws AgentRunFailed
      */
-    public function handle(Issue $issue, User $user, string $repository): string
+    public function handle(Issue $issue, User $user, string $repository, bool $startWork = false): string
     {
         if (! Cache::add(self::lockKey($issue), true, self::LOCK_SECONDS)) {
             throw new AgentRunFailed('busy');
@@ -54,7 +58,7 @@ class StartAgentRunAction
             throw $failed;
         }
 
-        $moved = $issue->status === IssueStatus::Backlog;
+        $moved = $startWork || $issue->status === IssueStatus::Backlog;
 
         if ($moved) {
             $this->startWork($issue);

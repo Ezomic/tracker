@@ -402,7 +402,7 @@
         "repository": "Repository",
         "startAll": "Laat Claude startklare bouwen ({n})",
         "startAllTitle": "Claude {n} ticket laten bouwen? | Claude {n} tickets laten bouwen?",
-        "startAllBody": "Claude begint in {repository} aan elk backlog-ticket dat Klaar of Kan starten is, met een concept-pull request per ticket. Epics worden overgeslagen. Claude voegt nooit samen. De tickets gaan naar In uitvoering."
+        "startAllBody": "Claude begint aan elk backlog-ticket dat Klaar of Kan starten is, met een pull request per ticket, in de repository die de check koos, anders in {repository}. Een ticket dat meerdere repositories nodig heeft, gaat verder in de volgende zodra de pull request is samengevoegd. Epics worden overgeslagen. Claude voegt nooit samen. De tickets gaan naar In uitvoering."
     },
     "descriptionHistory": {
         "button": "Geschiedenis ({count})",
@@ -429,6 +429,7 @@
     "readiness": {
         "canStart": "Kan starten",
         "canStartHelp": "Het doel is duidelijk en er ontbreekt niets wat de schrijver moet beslissen. De dev agent kan beginnen: hij bouwt met de voorgestelde antwoorden hieronder en noemt die, en zijn eigen keuzes voor foutgevallen, in zijn pull request.",
+        "repositories": "Gebouwd in {repositories}, in deze volgorde: de volgende begint als de pull request ervoor is samengevoegd.",
         "criteria": {
             "goal": "Doel",
             "result": "Verwacht resultaat",
@@ -490,6 +491,7 @@
         "agentStarted": "zette Claude aan het werk op dit ticket",
         "agentFinished": "rondde zijn run op dit ticket af",
         "agentFinishedWithoutPr": "stopte zonder pull request",
+        "agentNextFailed": "kon niet starten in {repository}; start het opnieuw vanuit het ticket",
         "readinessReady": "liet Claude controleren: klaar om te bouwen",
         "readinessNotReady": "liet Claude controleren: er ontbreekt informatie",
         "azureConflict": "nam {field} over uit Azure Boards, dat het ook had gewijzigd",

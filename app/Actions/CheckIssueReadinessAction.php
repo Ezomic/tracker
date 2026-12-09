@@ -48,6 +48,7 @@ class CheckIssueReadinessAction
             'missing' => $this->strings($verdict['missing'] ?? null),
             'questions' => $questions,
             'suggestions' => $suggestions,
+            'repositories' => $this->repositories($verdict['repositories'] ?? null, $issue),
             'fingerprint' => $issue->readinessFingerprint(),
             'checked_at' => now()->toIso8601String(),
             'checked_by' => $user?->id,
@@ -65,7 +66,7 @@ class CheckIssueReadinessAction
      */
     private function ticket(Issue $issue): string
     {
-        $text = TicketText::for($issue);
+        $text = TicketText::for($issue).$this->repositoryList($issue);
         $previous = $issue->readiness;
 
         if ($previous === null || ! isset($previous['criteria'])) {
@@ -83,6 +84,48 @@ class CheckIssueReadinessAction
         }
 
         return $text."\n\n".implode("\n", $lines);
+    }
+
+    /**
+     * The repositories Claude can build this ticket in, when there is a choice,
+     * so the check can say which ones it needs and in what order.
+     */
+    private function repositoryList(Issue $issue): string
+    {
+        $repositories = $issue->project->agentRepositories();
+
+        if (count($repositories) < 2) {
+            return '';
+        }
+
+        return "\n\n## Repositories\n\n".implode("\n", array_map(fn (string $repository): string => "- {$repository}", $repositories));
+    }
+
+    /**
+     * The repositories the check named, only those Claude can be started in,
+     * spelled as the project spells them, each once, in the check's order.
+     *
+     * @return list<string>
+     */
+    private function repositories(mixed $named, Issue $issue): array
+    {
+        $known = [];
+
+        foreach ($issue->project->agentRepositories() as $repository) {
+            $known[strtolower($repository)] = $repository;
+        }
+
+        $kept = [];
+
+        foreach (is_array($named) ? $named : [] as $repository) {
+            $match = is_string($repository) ? ($known[strtolower(trim($repository))] ?? null) : null;
+
+            if ($match !== null && ! in_array($match, $kept, true)) {
+                $kept[] = $match;
+            }
+        }
+
+        return $kept;
     }
 
     /**
