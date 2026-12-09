@@ -147,7 +147,7 @@ class IssueObserver
 
         $sync = AzureSync::pushingFor($issue->project_id);
 
-        if ($sync === null) {
+        if ($sync === null || ($sync->push_status_only && ($created || ! $issue->wasChanged('status')))) {
             return;
         }
 

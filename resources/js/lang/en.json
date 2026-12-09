@@ -770,6 +770,8 @@
         "defaultBoardHint": "Where a new issue lands when it has no parent.",
         "push": "Send tracker changes to Azure Boards",
         "pushHint": "New issues and changes to title, description, status, parent and board go to Azure. When Azure changed the same field, Azure's version is kept. Nothing is ever deleted in Azure.",
+        "pushStatusOnly": "Only the status",
+        "pushStatusOnlyHint": "Moving a ticket updates its Azure state (To Do, Doing, Done) and nothing else. Titles, descriptions, parents and new issues stay in the tracker until you send everything.",
         "lastSync": "Last sync",
         "syncNow": "Sync now",
         "syncing": "Syncing",

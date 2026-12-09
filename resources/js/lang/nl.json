@@ -770,6 +770,8 @@
         "defaultBoardHint": "Waar een nieuw issue terechtkomt als het geen bovenliggend issue heeft.",
         "push": "Wijzigingen uit de tracker naar Azure Boards sturen",
         "pushHint": "Nieuwe issues en wijzigingen in titel, beschrijving, status, bovenliggend issue en bord gaan naar Azure. Als Azure hetzelfde veld ook wijzigde, blijft de versie uit Azure staan. Er wordt nooit iets in Azure verwijderd.",
+        "pushStatusOnly": "Alleen de status",
+        "pushStatusOnlyHint": "Een ticket verplaatsen werkt de status in Azure bij (To Do, Doing, Done) en verder niets. Titels, beschrijvingen, bovenliggende issues en nieuwe issues blijven in de tracker tot je alles verstuurt.",
         "lastSync": "Laatste synchronisatie",
         "syncNow": "Nu synchroniseren",
         "syncing": "Bezig met synchroniseren",

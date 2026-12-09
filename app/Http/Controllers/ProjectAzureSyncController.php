@@ -30,6 +30,7 @@ class ProjectAzureSyncController extends Controller
             'settings' => [
                 'enabled' => $sync->enabled ?? false,
                 'push_enabled' => $sync->push_enabled ?? false,
+                'push_status_only' => $sync->push_status_only ?? false,
                 'organization' => $sync->organization ?? '',
                 'azure_project' => $sync->azure_project ?? '',
                 'boards' => array_column($sync->boards ?? [], 'team'),
@@ -46,7 +47,7 @@ class ProjectAzureSyncController extends Controller
     public function update(SaveAzureSyncRequest $request, Project $project, SaveAzureSyncAction $save, DisableAzureSyncAction $disable): RedirectResponse
     {
         if ($request->boolean('enabled')) {
-            $save->handle($project, $request->organization(), $request->azureProject(), $request->token(), $request->boards(), $request->defaultBoard(), $request->boolean('push_enabled'));
+            $save->handle($project, $request->organization(), $request->azureProject(), $request->token(), $request->boards(), $request->defaultBoard(), $request->boolean('push_enabled'), $request->boolean('push_status_only'));
         } else {
             $disable->handle($project);
         }

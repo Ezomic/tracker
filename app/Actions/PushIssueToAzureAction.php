@@ -90,7 +90,7 @@ class PushIssueToAzureAction
         }
 
         match ($issue->source) {
-            null => $this->create($sync, $client, $issue),
+            null => $sync->push_status_only ? null : $this->create($sync, $client, $issue),
             AzureSync::SOURCE => $this->update($sync, $client, $issue),
             default => null,
         };
@@ -111,7 +111,9 @@ class PushIssueToAzureAction
             ->where(fn ($query) => $query->whereNull('source')->orWhere('source', AzureSync::SOURCE))
             ->orderBy('id')
             ->get()
-            ->filter(fn (Issue $issue): bool => $issue->source === null || $this->changedInTracker($issue) !== [])
+            ->filter(fn (Issue $issue): bool => $issue->source === null
+                ? ! $sync->push_status_only
+                : $this->changedInTracker($sync, $issue) !== [])
             ->values();
     }
 
@@ -159,9 +161,10 @@ class PushIssueToAzureAction
             $this->catchUp($sync, $issue, $item, $board);
         }
 
-        $changed = $this->changedInTracker($issue);
+        $changed = $this->changedInTracker($sync, $issue);
+        $previous = $issue->azure_synced;
 
-        if ($changed === []) {
+        if ($changed === [] || $previous === null) {
             return;
         }
 
@@ -191,9 +194,15 @@ class PushIssueToAzureAction
             return;
         }
 
+        $snapshot = AzureFields::snapshot($updated, (string) $issue->azure_board, $issue->description, in_array('parent', $changed, true) ? $parent : $knownParent);
+
         $issue->forceFill([
             'azure_rev' => $updated->rev,
-            'azure_synced' => AzureFields::snapshot($updated, (string) $issue->azure_board, $issue->description, in_array('parent', $changed, true) ? $parent : $knownParent),
+            // Only the state was sent, so the other fields keep their last synced
+            // values: tracker edits to them stay pending instead of counting as sent.
+            'azure_synced' => $sync->push_status_only
+                ? [...$previous, 'state' => $snapshot['state']]
+                : $snapshot,
         ])->save();
 
         $this->makeEpic($client, $sync, $parent);
@@ -241,7 +250,7 @@ class PushIssueToAzureAction
     /**
      * @return list<string>
      */
-    private function changedInTracker(Issue $issue): array
+    private function changedInTracker(AzureSync $sync, Issue $issue): array
     {
         $snapshot = $issue->azure_synced;
 
@@ -252,7 +261,7 @@ class PushIssueToAzureAction
         $tracker = AzureFields::tracker($issue, $issue->parent);
 
         return array_values(array_filter(
-            [...AzureFields::COMPARED, 'parent'],
+            $sync->push_status_only ? ['state'] : [...AzureFields::COMPARED, 'parent'],
             fn (string $field): bool => $tracker[$field] !== $snapshot[$field],
         ));
     }
