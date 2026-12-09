@@ -85,7 +85,11 @@ it('marks an earlier check as outdated when the project context changes', functi
 
     $project->forceFill(['claude_context' => 'Roles: only admins export.'])->save();
 
-    expect($issue->refresh()->readinessFingerprint())->not->toBe($before);
+    // Fetched in a list without their project: a lazy load there is refused outside production.
+    Issue::factory()->create(['project_id' => $project->id]);
+    $fetched = Issue::query()->where('project_id', $project->id)->orderBy('id')->get()->first();
+
+    expect($fetched?->readinessFingerprint())->not->toBe($before);
 });
 
 it('checks the open tickets again when the context changes on a board that checks automatically', function () {
