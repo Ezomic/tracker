@@ -28,6 +28,8 @@ use Illuminate\Support\Str;
  * @property int $project_id
  * @property int|null $owner_id
  * @property int|null $assignee_id
+ * @property string|null $assignee_name
+ * @property string|null $reporter_name
  * @property int|null $parent_id
  * @property int $number
  * @property string $identifier
@@ -62,7 +64,7 @@ use Illuminate\Support\Str;
  */
 // owner_id is deliberately not fillable: it is stamped once, at creation.
 #[ObservedBy([IssueObserver::class])]
-#[Fillable(['title', 'description', 'type', 'priority', 'parent_id', 'assignee_id'])]
+#[Fillable(['title', 'description', 'type', 'priority', 'parent_id', 'assignee_id', 'assignee_name', 'reporter_name'])]
 class Issue extends Model
 {
     /** @use HasFactory<IssueFactory> */

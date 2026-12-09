@@ -68,6 +68,11 @@ class StoreIssueRequest extends FormRequest
             // Whoever reported it, when they have no account here. For arbo this
             // is an HMAC pseudonym, so it is never resolved against users.
             'external_reporter' => ['nullable', 'string', 'max:255'],
+            // Display names for people with no account here, unlike
+            // external_reporter which is an opaque id for the filing app.
+            // A member or a name is the assignee, never both.
+            'assignee_name' => ['nullable', 'string', 'max:255', 'prohibits:assignee'],
+            'reporter_name' => ['nullable', 'string', 'max:255'],
             'priority' => ['nullable', Rule::enum(IssuePriority::class)],
             'labels' => ['nullable', 'array'],
             'labels.*' => [

@@ -17,9 +17,9 @@ use Illuminate\Support\Str;
 
 class CreateIssueAction
 {
-    public function handle(Project $project, string $title, IssueType $type, ?string $description = null, ?Issue $parent = null, ?User $owner = null, ?User $assignee = null, ?IssuePriority $priority = null, ?IssueTemplate $template = null, ?string $source = null, ?string $externalRef = null, ?string $externalReporter = null): Issue
+    public function handle(Project $project, string $title, IssueType $type, ?string $description = null, ?Issue $parent = null, ?User $owner = null, ?User $assignee = null, ?IssuePriority $priority = null, ?IssueTemplate $template = null, ?string $source = null, ?string $externalRef = null, ?string $externalReporter = null, ?string $assigneeName = null, ?string $reporterName = null): Issue
     {
-        return DB::transaction(function () use ($project, $title, $type, $description, $parent, $owner, $assignee, $priority, $template, $source, $externalRef, $externalReporter) {
+        return DB::transaction(function () use ($project, $title, $type, $description, $parent, $owner, $assignee, $priority, $template, $source, $externalRef, $externalReporter, $assigneeName, $reporterName) {
             $row = (array) DB::selectOne(
                 'update projects set next_number = next_number + 1 where id = ? returning next_number',
                 [$project->id]
@@ -40,6 +40,9 @@ class CreateIssueAction
                 'project_id' => $project->id,
                 'owner_id' => $owner?->id,
                 'assignee_id' => $assignee?->id,
+                // A member and a typed-in name are never both the assignee.
+                'assignee_name' => $assignee === null ? $assigneeName : null,
+                'reporter_name' => $reporterName,
                 'parent_id' => $parent?->id,
                 'template_id' => $template?->id,
                 'source' => $source,

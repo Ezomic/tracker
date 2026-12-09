@@ -44,6 +44,8 @@ Route::middleware(['auth', 'verified'])->group(function () {
 
     Route::get('projects/{project:key}/members', [ProjectMemberController::class, 'index'])
         ->name('projects.members.index');
+    Route::get('projects/{project:key}/members/options', [ProjectMemberController::class, 'options'])
+        ->name('projects.members.options');
     Route::post('projects/{project:key}/members', [ProjectMemberController::class, 'store'])
         ->name('projects.members.store');
     Route::patch('projects/{project:key}/members/{user}', [ProjectMemberController::class, 'update'])

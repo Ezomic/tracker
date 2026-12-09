@@ -9,10 +9,12 @@ use App\Enums\IssueType;
 use App\Models\AzureSync;
 use App\Models\Issue;
 use App\Models\Project;
+use App\Models\User;
 use App\Models\WorkflowState;
 use App\Services\AzureDevOps\AzureFields;
 use App\Services\AzureDevOps\AzureWorkItem;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 
 /**
  * Bring one issue up to date with its work item. Only the fields Azure changed
@@ -45,8 +47,11 @@ class ApplyAzureWorkItemAction
                 title: $item->title,
                 type: IssueType::Feature,
                 description: $azure['description'],
+                assignee: $this->member($project, $item->assignedToLogin),
                 source: AzureSync::SOURCE,
                 externalRef: (string) $item->id,
+                assigneeName: $item->assignedTo,
+                reporterName: $item->createdBy,
             );
 
             $changed = $this->changedInAzure($issue, $item, $board, $snapshot);
@@ -105,6 +110,21 @@ class ApplyAzureWorkItemAction
                 $issue->forceFill(['azure_synced' => ['parent' => $linked] + $snapshot])->save();
             }
         });
+    }
+
+    /**
+     * The member the work item is assigned to, matched on their sign-in. Who
+     * is not a member here keeps their Azure name instead.
+     */
+    private function member(Project $project, ?string $login): ?User
+    {
+        if ($login === null) {
+            return null;
+        }
+
+        $user = User::query()->where('email', Str::lower($login))->first();
+
+        return $user !== null && $project->hasMember($user) ? $user : null;
     }
 
     /** The tracker nests one level: a parent with a parent of its own, or a child with children, is left out. */

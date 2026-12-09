@@ -1,7 +1,8 @@
 <script setup lang="ts">
-import { Check, ChevronDown } from '@lucide/vue';
-import { computed } from 'vue';
+import { Check, ChevronDown, UserPen } from '@lucide/vue';
+import { computed, nextTick, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
+import PersonAvatar from '@/components/PersonAvatar.vue';
 import PriorityBars from '@/components/PriorityBars.vue';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 import {
@@ -10,13 +11,19 @@ import {
     DropdownMenuItem,
     DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
+import { Input } from '@/components/ui/input';
 import { getInitials } from '@/composables/useInitials';
+import { BY_NAME, UNASSIGNED } from '@/lib/issuePeople';
+import type { Person } from '@/lib/issuePeople';
 import type { Issue, IssueUser } from '@/types';
 
 const status = defineModel<Issue['status']>('status', { required: true });
 const priority = defineModel<Issue['priority']>('priority', { required: true });
 const type = defineModel<Issue['type']>('type', { required: true });
+// A member's id, UNASSIGNED, or BY_NAME for someone with no account here,
+// whose name is then in assigneeName.
 const assigneeId = defineModel<string>('assigneeId', { required: true });
+const assigneeName = defineModel<string>('assigneeName', { default: '' });
 
 const props = defineProps<{
     members: IssueUser[];
@@ -46,9 +53,40 @@ const statusDot: Record<Issue['status'], string> = {
     done: 'bg-emerald-500',
 };
 
-const assignee = computed(() =>
-    props.members.find((person) => String(person.id) === assigneeId.value),
-);
+const assignee = computed<Person | null>(() => {
+    if (assigneeId.value === BY_NAME) {
+        return assigneeName.value.trim() === ''
+            ? null
+            : { name: assigneeName.value.trim(), external: true };
+    }
+
+    const member = props.members.find(
+        (person) => String(person.id) === assigneeId.value,
+    );
+
+    return member ? { name: member.name, external: false } : null;
+});
+
+const nameInput = ref<InstanceType<typeof Input> | null>(null);
+let focusName = false;
+
+function typeName(): void {
+    assigneeId.value = BY_NAME;
+    focusName = true;
+}
+
+// The menu hands focus back to its trigger as it closes; after picking
+// "someone else" it goes to the name field instead.
+async function onAssigneeMenuClosed(event: Event): Promise<void> {
+    if (!focusName) {
+        return;
+    }
+
+    focusName = false;
+    event.preventDefault();
+    await nextTick();
+    (nameInput.value?.$el as HTMLInputElement | undefined)?.focus();
+}
 
 const pill =
     'inline-flex h-7 items-center gap-1.5 rounded-full border border-border bg-card px-2.5 text-xs text-foreground transition-colors hover:bg-accent';
@@ -102,19 +140,23 @@ const pill =
 
         <DropdownMenu>
             <DropdownMenuTrigger :class="pill">
-                <Avatar v-if="assignee" class="size-4">
-                    <AvatarFallback class="text-[9px]">
-                        {{ getInitials(assignee.name) }}
-                    </AvatarFallback>
-                </Avatar>
+                <PersonAvatar
+                    v-if="assignee"
+                    :person="assignee"
+                    class="size-4"
+                    text-class="text-[9px]"
+                />
                 {{ assignee?.name ?? t('issue.unassigned') }}
                 <ChevronDown class="size-3 text-muted-foreground" />
             </DropdownMenuTrigger>
-            <DropdownMenuContent align="start">
-                <DropdownMenuItem @select="assigneeId = 'unassigned'">
+            <DropdownMenuContent
+                align="start"
+                @close-auto-focus="onAssigneeMenuClosed"
+            >
+                <DropdownMenuItem @select="assigneeId = UNASSIGNED">
                     {{ t('issue.unassigned') }}
                     <Check
-                        v-if="assigneeId === 'unassigned'"
+                        v-if="assigneeId === UNASSIGNED"
                         class="ml-auto size-3.5"
                     />
                 </DropdownMenuItem>
@@ -134,8 +176,26 @@ const pill =
                         class="ml-auto size-3.5"
                     />
                 </DropdownMenuItem>
+                <DropdownMenuItem @select="typeName">
+                    <UserPen class="size-4 text-muted-foreground" />
+                    {{ t('issue.assigneeByName') }}
+                    <Check
+                        v-if="assigneeId === BY_NAME"
+                        class="ml-auto size-3.5"
+                    />
+                </DropdownMenuItem>
             </DropdownMenuContent>
         </DropdownMenu>
+
+        <Input
+            v-if="assigneeId === BY_NAME"
+            ref="nameInput"
+            v-model="assigneeName"
+            maxlength="255"
+            :aria-label="t('issue.assigneeName')"
+            :placeholder="t('issue.assigneeNamePlaceholder')"
+            class="h-7 w-44 rounded-full px-2.5 text-xs"
+        />
 
         <DropdownMenu>
             <DropdownMenuTrigger :class="pill">

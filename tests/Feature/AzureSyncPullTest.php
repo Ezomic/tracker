@@ -6,9 +6,11 @@ use App\Actions\PullAzureBoardsAction;
 use App\Enums\AzureSyncError;
 use App\Enums\AzureSyncStatus;
 use App\Enums\IssueStatus;
+use App\Enums\ProjectLevel;
 use App\Models\AzureSync;
 use App\Models\Issue;
 use App\Models\Project;
+use App\Models\User;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
@@ -97,6 +99,58 @@ describe('first import', function () {
         Http::assertSent(fn ($request) => str_starts_with($request->url(), 'https://dev.azure.com/acme/')
             && $request->header('Authorization') === ['Basic '.base64_encode(':azure-secret-token')]);
         Http::assertNotSent(fn ($request) => ! str_starts_with($request->url(), 'https://dev.azure.com/'));
+    });
+
+    it('keeps who it is assigned to and who created it by name when they have no account here', function () {
+        $this->azure->add(5, 'Task', [
+            'assigned_to' => ['displayName' => ' Freelance Fred ', 'uniqueName' => 'fred@contractor.test'],
+            'created_by' => 'Client Carla <carla@client.test>',
+        ]);
+        $project = azureProject();
+
+        pull($project);
+
+        $issue = synced($project, 5);
+
+        expect($issue->assignee_id)->toBeNull()
+            ->and($issue->assignee_name)->toBe('Freelance Fred')
+            ->and($issue->reporter_name)->toBe('Client Carla')
+            ->and($issue->owner_id)->toBeNull();
+    });
+
+    it('assigns the member whose email Azure signs them in with', function () {
+        $project = azureProject();
+        $dev = User::factory()->create(['email' => 'dev@example.com']);
+        joinProjects($dev, $project, ProjectLevel::Write);
+        User::factory()->create(['email' => 'outsider@example.com']);
+        $this->azure
+            ->add(5, 'Mine', ['assigned_to' => ['displayName' => 'Dev', 'uniqueName' => 'Dev@Example.com']])
+            ->add(6, 'Not a member', ['assigned_to' => ['displayName' => 'Outsider', 'uniqueName' => 'outsider@example.com']])
+            ->add(7, 'Nobody', ['assigned_to' => ['displayName' => '  '], 'created_by' => 'Just A Name'])
+            ->add(8, 'Long name', ['assigned_to' => ['displayName' => str_repeat('é', 300)]]);
+
+        pull($project);
+
+        expect(synced($project, 5)->assignee_id)->toBe($dev->id)
+            ->and(synced($project, 5)->assignee_name)->toBeNull()
+            ->and(synced($project, 6)->assignee_id)->toBeNull()
+            ->and(synced($project, 6)->assignee_name)->toBe('Outsider')
+            ->and(synced($project, 7)->assignee_name)->toBeNull()
+            ->and(synced($project, 7)->reporter_name)->toBe('Just A Name')
+            ->and(synced($project, 8)->assignee_name)->toBe(str_repeat('é', 255));
+    });
+
+    it('leaves the assignee alone on later runs', function () {
+        $this->azure->add(5, 'Task', ['assigned_to' => ['displayName' => 'Freelance Fred']]);
+        $project = azureProject();
+        pull($project);
+        synced($project, 5)->forceFill(['assignee_name' => 'Someone Else'])->save();
+
+        $this->azure->change(5, ['title' => 'Renamed', 'assigned_to' => ['displayName' => 'Another']]);
+        pull($project);
+
+        expect(synced($project, 5)->title)->toBe('Renamed')
+            ->and(synced($project, 5)->assignee_name)->toBe('Someone Else');
     });
 });
 

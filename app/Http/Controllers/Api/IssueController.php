@@ -96,7 +96,7 @@ class IssueController extends Controller
     private function applyAssignee(Builder $query, string $assignee): Builder
     {
         if (Str::lower($assignee) === 'none') {
-            return $query->whereNull('assignee_id');
+            return $query->whereNull('assignee_id')->whereNull('assignee_name');
         }
 
         return $query->whereRelation('assignee', 'email', Str::lower($assignee));
@@ -149,6 +149,8 @@ class IssueController extends Controller
             source: $source,
             externalRef: $externalRef,
             externalReporter: $request->string('external_reporter')->toString() ?: null,
+            assigneeName: $request->string('assignee_name')->toString() ?: null,
+            reporterName: $request->string('reporter_name')->toString() ?: null,
         );
 
         // Explicit labels replace the template's; the template only fills the gap.
@@ -220,6 +222,19 @@ class IssueController extends Controller
 
         if ($request->has('assignee')) {
             $attributes['assignee_id'] = $this->resolveAssignee($request->string('assignee')->toString() ?: null)?->id;
+
+            // An empty assignee unassigns, whoever it was.
+            if ($attributes['assignee_id'] === null) {
+                $attributes['assignee_name'] = null;
+            }
+        }
+
+        if ($request->has('assignee_name')) {
+            $attributes['assignee_name'] = $request->string('assignee_name')->toString() ?: null;
+        }
+
+        if ($request->has('reporter_name')) {
+            $attributes['reporter_name'] = $request->string('reporter_name')->toString() ?: null;
         }
 
         $issue->forceFill($attributes)->save();
@@ -469,6 +484,8 @@ class IssueController extends Controller
             'parent' => $issue->parent?->identifier,
             'owner' => $issue->owner?->email,
             'assignee' => $issue->assignee?->email,
+            'assignee_name' => $issue->assignee_name,
+            'reporter_name' => $issue->reporter_name,
             'source' => $issue->source,
             'external_ref' => $issue->external_ref,
             'external_reporter' => $issue->external_reporter,
@@ -510,6 +527,7 @@ class IssueController extends Controller
             'project' => $issue->project->key,
             'parent' => $issue->parent?->identifier,
             'assignee' => $issue->assignee?->email,
+            'assignee_name' => $issue->assignee_name,
             'labels' => $issue->labels->pluck('name')->all(),
             'url' => url("/issues/{$issue->identifier}"),
             'created_at' => $issue->created_at?->toIso8601String(),
@@ -541,7 +559,9 @@ class IssueController extends Controller
             'github_pr_url' => $issue->github_pr_url,
             'project' => $issue->project->key,
             'owner' => $issue->owner?->email,
+            'reporter_name' => $issue->reporter_name,
             'assignee' => $issue->assignee?->email,
+            'assignee_name' => $issue->assignee_name,
             'parent' => $issue->parent?->identifier,
             'url' => url("/issues/{$issue->identifier}"),
             'created_at' => $issue->created_at?->toIso8601String(),

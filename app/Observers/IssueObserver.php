@@ -24,6 +24,20 @@ use Illuminate\Support\Facades\Notification;
 
 class IssueObserver
 {
+    /**
+     * An issue is assigned to a member or to a typed-in name, never both: the
+     * one just set wins, so every write path (form, API, bulk, sync) switches
+     * cleanly between the two.
+     */
+    public function saving(Issue $issue): void
+    {
+        if ($issue->isDirty('assignee_id') && $issue->assignee_id !== null) {
+            $issue->assignee_name = null;
+        } elseif ($issue->isDirty('assignee_name') && $issue->assignee_name !== null) {
+            $issue->assignee_id = null;
+        }
+    }
+
     public function created(Issue $issue): void
     {
         $issue->recordActivity('created');
@@ -63,9 +77,14 @@ class IssueObserver
             $this->notifyWatchers($issue, 'issue_status_changed');
         }
 
-        if ($issue->wasChanged('assignee_id')) {
-            $issue->recordActivity('assigned', ['to' => $issue->assignee?->name]);
+        if ($issue->wasChanged(['assignee_id', 'assignee_name'])) {
+            $issue->recordActivity('assigned', [
+                'to' => $issue->assignee_id !== null ? $issue->assignee?->name : $issue->assignee_name,
+            ]);
             app(NotifyIssueWebhooksAction::class)->handle($issue, WebhookEvent::Assigned->value);
+        }
+
+        if ($issue->wasChanged('assignee_id')) {
             $this->notifyAssignee($issue);
 
             if ($issue->assignee_id !== null) {

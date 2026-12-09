@@ -14,11 +14,11 @@ import EpicPanel from '@/components/EpicPanel.vue';
 import IssueViewToggle from '@/components/IssueViewToggle.vue';
 import LabelBadge from '@/components/LabelBadge.vue';
 import NotesPanel from '@/components/NotesPanel.vue';
+import PersonAvatar from '@/components/PersonAvatar.vue';
 import PriorityBars from '@/components/PriorityBars.vue';
 import ProjectLinks from '@/components/ProjectLinks.vue';
 import ReadinessBadge from '@/components/ReadinessBadge.vue';
 import StartStartableButton from '@/components/StartStartableButton.vue';
-import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
@@ -38,7 +38,6 @@ import {
 } from '@/components/ui/sheet';
 import { Switch } from '@/components/ui/switch';
 import { useEpicPanelCollapsed } from '@/composables/useEpicPanelCollapsed';
-import { getInitials } from '@/composables/useInitials';
 import type { EpicDropTarget, EpicFocus, ParentChange } from '@/lib/epics';
 import {
     epicColor,
@@ -50,6 +49,7 @@ import {
     parentAfterDrop,
     summarizeEpics,
 } from '@/lib/epics';
+import { assigneePerson } from '@/lib/issuePeople';
 import {
     board,
     reorder,
@@ -264,7 +264,7 @@ const issuesByColumn = computed(() => {
 
 // Cards with nothing to show would otherwise render an empty footer row.
 function hasMeta(issue: BoardIssue): boolean {
-    return issue.assignee !== null || issue.archivedAt !== null;
+    return assigneePerson(issue) !== null || issue.archivedAt !== null;
 }
 
 const draggingId = ref<string | null>(null);
@@ -661,15 +661,10 @@ function onDrop(event: DragEvent, column: BoardColumn) {
                                 v-if="hasMeta(issue)"
                                 class="flex items-center gap-2 pt-0.5"
                             >
-                                <Avatar
-                                    v-if="issue.assignee"
-                                    class="size-6 shrink-0"
-                                    :title="issue.assignee.name"
-                                >
-                                    <AvatarFallback class="text-[10px]">
-                                        {{ getInitials(issue.assignee.name) }}
-                                    </AvatarFallback>
-                                </Avatar>
+                                <PersonAvatar
+                                    v-if="assigneePerson(issue)"
+                                    :person="assigneePerson(issue)!"
+                                />
 
                                 <Badge
                                     v-if="issue.archivedAt"
