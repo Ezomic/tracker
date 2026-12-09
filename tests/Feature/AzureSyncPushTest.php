@@ -449,7 +449,67 @@ describe('the issue page and settings', function () {
         expect($project->azureSync()->sole()->push_enabled)->toBeFalse();
 
         $this->actingAs($admin)->put("/projects/{$project->key}/azure-sync", [...$settings, 'push_enabled' => true])->assertSessionHasNoErrors();
-        expect($project->azureSync()->sole()->push_enabled)->toBeTrue();
+        expect($project->azureSync()->sole()->push_enabled)->toBeTrue()
+            ->and($project->azureSync()->sole()->push_status_only)->toBeFalse();
+
+        $this->actingAs($admin)->put("/projects/{$project->key}/azure-sync", [...$settings, 'push_enabled' => true, 'push_status_only' => true])->assertSessionHasNoErrors();
+        expect($project->azureSync()->sole()->push_status_only)->toBeTrue();
+        $this->actingAs($admin)->get("/projects/{$project->key}/azure-sync")
+            ->assertInertia(fn ($page) => $page->where('settings.push_status_only', true));
+    });
+});
+
+describe('status only', function () {
+    /** An imported issue in a project that sends only the status. */
+    function statusOnlyIssue(FakeAzureBoards $azure, array $fields = []): Issue
+    {
+        $issue = importedIssue($azure, $fields);
+        $issue->project->azureSync()->update(['push_status_only' => true]);
+
+        return $issue->refresh();
+    }
+
+    it('sends a status change and nothing else', function () {
+        $issue = statusOnlyIssue($this->azure, ['state' => 'To Do']);
+
+        $issue->forceFill(['title' => 'Andere titel', 'description' => 'Nieuwe tekst', 'status' => IssueStatus::InProgress])->save();
+
+        expect($this->azure->writes)->toHaveCount(1)
+            ->and($this->azure->written('System.State'))->toBe(['Doing'])
+            ->and($this->azure->written('System.Title'))->toBe([])
+            ->and($this->azure->written('System.Description'))->toBe([])
+            ->and($this->azure->items[5]['title'])->toBe('Taak');
+    });
+
+    it('does not touch Azure for an edit that leaves the status alone', function () {
+        $issue = statusOnlyIssue($this->azure);
+
+        $issue->update(['title' => 'Andere titel', 'description' => 'Nieuwe tekst']);
+        pullFrom($issue->project);
+
+        expect($this->azure->writes)->toBe([])
+            ->and($issue->refresh()->title)->toBe('Andere titel');
+    });
+
+    it('creates no work item for a new tracker issue', function () {
+        $issue = statusOnlyIssue($this->azure);
+
+        $new = Issue::factory()->for($issue->project)->create(['title' => 'Alleen hier']);
+        pullFrom($issue->project);
+
+        expect($this->azure->writes)->toBe([])
+            ->and($new->refresh()->source)->toBeNull();
+    });
+
+    it('keeps held-back edits pending, so sending everything later still sends them', function () {
+        $issue = statusOnlyIssue($this->azure, ['state' => 'To Do']);
+        $issue->forceFill(['title' => 'Andere titel', 'status' => IssueStatus::InProgress])->save();
+
+        $issue->project->azureSync()->update(['push_status_only' => false]);
+        pullFrom($issue->project);
+
+        expect($this->azure->items[5]['title'])->toBe('Andere titel')
+            ->and($this->azure->items[5]['state'])->toBe('Doing');
     });
 });
 

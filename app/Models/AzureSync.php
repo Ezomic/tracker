@@ -23,6 +23,7 @@ use Illuminate\Support\Carbon;
  * @property int $project_id
  * @property bool $enabled
  * @property bool $push_enabled
+ * @property bool $push_status_only
  * @property string $organization
  * @property string $azure_project
  * @property string $token
@@ -39,7 +40,7 @@ use Illuminate\Support\Carbon;
  * @property Carbon|null $succeeded_at
  * @property-read Project $project
  */
-#[Fillable(['project_id', 'enabled', 'push_enabled', 'organization', 'azure_project', 'token', 'boards', 'default_board', 'watermark', 'status', 'error', 'imported_count', 'updated_count', 'archived_count', 'requested_at', 'finished_at', 'succeeded_at'])]
+#[Fillable(['project_id', 'enabled', 'push_enabled', 'push_status_only', 'organization', 'azure_project', 'token', 'boards', 'default_board', 'watermark', 'status', 'error', 'imported_count', 'updated_count', 'archived_count', 'requested_at', 'finished_at', 'succeeded_at'])]
 #[Hidden(['token'])]
 class AzureSync extends Model
 {
@@ -103,6 +104,7 @@ class AzureSync extends Model
         return [
             'enabled' => 'boolean',
             'push_enabled' => 'boolean',
+            'push_status_only' => 'boolean',
             'token' => 'encrypted',
             'boards' => 'array',
             'watermark' => 'datetime',
