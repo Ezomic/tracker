@@ -96,7 +96,7 @@ class CheckIssueReadinessJob implements ShouldBeUniqueUntilProcessing, ShouldQue
         return $issue->project->readiness_auto
             && $issue->archived_at === null
             && $issue->status !== IssueStatus::Done
-            && $integrations->readinessCheck($issue->project->organization);
+            && $integrations->claude($issue->project);
     }
 
     private static function quietKey(Issue $issue): string

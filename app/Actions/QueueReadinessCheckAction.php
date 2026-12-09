@@ -17,7 +17,7 @@ class QueueReadinessCheckAction
     public function handle(Issue $issue): void
     {
         // Read fresh: the issue may hold a project loaded before the switch moved.
-        if (! Project::query()->whereKey($issue->project_id)->where('readiness_auto', true)->exists()) {
+        if (! Project::query()->whereKey($issue->project_id)->where('readiness_auto', true)->where('claude_enabled', true)->exists()) {
             return;
         }
 

@@ -16,7 +16,7 @@ class ProjectReadinessController extends Controller
     {
         $this->authorize('update', $project);
 
-        abort_unless($integrations->readinessCheck($project->organization), 403);
+        abort_unless($integrations->claude($project), 403);
 
         $action->handle($project, $request->boolean('enabled'));
 

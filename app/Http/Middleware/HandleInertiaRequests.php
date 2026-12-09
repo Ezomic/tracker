@@ -81,6 +81,9 @@ class HandleInertiaRequests extends Middleware
                 'canManage' => $organization->roleFor($request->user())?->manages() ?? false,
                 'canViewLibrary' => $request->user()->can('viewLibrary', $organization),
                 'aiDrafting' => $this->integrations->drafting($organization),
+                'claudeProjectIds' => $this->integrations->drafting($organization)
+                    ? Project::query()->where('organization_id', $organization->id)->where('claude_enabled', true)->pluck('id')->all()
+                    : [],
             ],
             'organizations' => fn () => $request->user() === null ? [] : $request->user()
                 ->organizations()

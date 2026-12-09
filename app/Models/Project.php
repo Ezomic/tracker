@@ -36,8 +36,9 @@ use Illuminate\Support\Carbon;
  * @property Carbon|null $archived_at
  * @property bool $readiness_auto
  * @property string|null $agent_repo
+ * @property bool $claude_enabled
  */
-#[Fillable(['key', 'name', 'description', 'color', 'github_repos', 'production_url', 'archive_after_days', 'stale_after_days', 'category_id', 'agent_repo'])]
+#[Fillable(['key', 'name', 'description', 'color', 'github_repos', 'production_url', 'archive_after_days', 'stale_after_days', 'category_id', 'agent_repo', 'claude_enabled'])]
 class Project extends Model
 {
     /** @use HasFactory<ProjectFactory> */
@@ -324,6 +325,7 @@ class Project extends Model
             'github_repos' => 'array',
             'archived_at' => 'datetime',
             'readiness_auto' => 'boolean',
+            'claude_enabled' => 'boolean',
         ];
     }
 

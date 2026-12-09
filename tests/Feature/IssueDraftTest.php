@@ -28,7 +28,7 @@ function draftingProject(OrganizationRole $role = OrganizationRole::Owner): arra
     [$organization, $user] = organizationWith($role);
     $organization->forceFill(['ai_drafting_enabled' => true])->save();
 
-    return [$organization, $user, projectInOrganization($organization, $user)];
+    return [$organization, $user, projectInOrganization($organization, $user, ['claude_enabled' => true])];
 }
 
 /**

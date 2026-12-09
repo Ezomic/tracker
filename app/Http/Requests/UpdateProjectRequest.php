@@ -51,6 +51,7 @@ class UpdateProjectRequest extends FormRequest
             'archive_after_days' => ['nullable', 'integer', 'min:1', 'max:3650'],
             'stale_after_days' => ['nullable', 'integer', 'min:1', 'max:3650'],
             'agent_repo' => ['nullable', 'string', Rule::in($this->linkedRepos($project))],
+            'claude_enabled' => ['sometimes', 'boolean'],
             'category_id' => [
                 'nullable',
                 'integer',

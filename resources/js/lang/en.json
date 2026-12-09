@@ -80,7 +80,7 @@
         "title": "Organization",
         "description": "Settings for {name}",
         "aiDrafting": "Use Claude for drafting and readiness checks",
-        "aiDraftingHelp": "Adds a Draft from text box to the New issue dialog, and a Ready to build? check on each ticket. The pasted text or the ticket is sent to Anthropic for this; the pasted text is not stored."
+        "aiDraftingHelp": "Allows Claude in this organization. Turn it on per project in the project's settings: only there does it add Draft from text, the Ready to build? check and the other Claude buttons. The pasted text or the ticket is sent to Anthropic for this; the pasted text is not stored."
     },
     "projectTypes": {
         "title": "Project types",
@@ -482,6 +482,8 @@
         "githubRepos": "GitHub repos",
         "agentRepo": "Claude works in",
         "agentRepoHelp": "The repo Claude builds tickets in when someone presses Let Claude build this. It needs the claude-ticket workflow.",
+        "claude": "Use Claude in this project",
+        "claudeHelp": "Drafting from text, the Ready to build? check, Improve this ticket and Note to tickets. Ticket text goes to Anthropic only when someone uses one of these, or when the board checks tickets automatically.",
         "category": "Category",
         "type": "Project type",
         "typeHint": "Sets the board lanes. Existing issues move to the matching lane of the new type.",

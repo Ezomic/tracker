@@ -25,7 +25,7 @@ function autoReadinessProject(bool $on = false): array
     config()->set('services.anthropic.key', 'test-key');
     [$organization, $user] = organizationWith(OrganizationRole::Owner);
     $organization->forceFill(['ai_drafting_enabled' => true])->save();
-    $project = projectInOrganization($organization, $user, ['key' => 'AUTO']);
+    $project = projectInOrganization($organization, $user, ['key' => 'AUTO', 'claude_enabled' => true]);
     $issue = Issue::factory()->create(['project_id' => $project->id, 'title' => 'Export to PDF']);
     $project->forceFill(['readiness_auto' => $on])->save();
 

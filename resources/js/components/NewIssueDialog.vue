@@ -62,8 +62,10 @@ const priority = ref<Issue['priority']>('none');
 
 const page = usePage();
 const { t } = useI18n();
-const canDraft = computed(
-    () => page.props.currentOrganization?.aiDrafting ?? false,
+const canDraft = computed(() =>
+    (page.props.currentOrganization?.claudeProjectIds ?? []).some(
+        (id) => String(id) === projectId.value,
+    ),
 );
 const draftText = ref('');
 const drafting = ref(false);

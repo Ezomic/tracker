@@ -33,7 +33,7 @@ function noteWithProject(): array
     config()->set('services.anthropic.key', 'test-key');
     [$organization, $user] = organizationWith(OrganizationRole::Owner);
     $organization->forceFill(['ai_drafting_enabled' => true])->save();
-    $project = projectInOrganization($organization, $user, ['key' => 'NOTE']);
+    $project = projectInOrganization($organization, $user, ['key' => 'NOTE', 'claude_enabled' => true]);
     $epic = Issue::factory()->create(['project_id' => $project->id, 'title' => 'Reporting']);
     Issue::factory()->create(['project_id' => $project->id, 'parent_id' => $epic->id, 'title' => 'A report']);
     $open = Issue::factory()->create(['project_id' => $project->id, 'title' => 'Export to PDF']);
