@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Models;
 
 use App\Enums\IssuePriority;
+use App\Enums\IssueRelation;
 use App\Enums\IssueStatus;
 use App\Enums\IssueType;
 use App\Enums\OrganizationRole;
@@ -131,6 +132,20 @@ class Issue extends Model
     public function children(): HasMany
     {
         return $this->hasMany(Issue::class, 'parent_id');
+    }
+
+    /**
+     * The tickets this one waits on that are not done yet. Load it eagerly
+     * only: inside whereHas the self-join would bind `issues.status` to the
+     * outer row.
+     *
+     * @return BelongsToMany<Issue, $this>
+     */
+    public function openBlockers(): BelongsToMany
+    {
+        return $this->belongsToMany(Issue::class, 'issue_links', 'issue_id', 'related_issue_id')
+            ->wherePivot('relation', IssueRelation::BlockedBy->value)
+            ->where('issues.status', '!=', IssueStatus::Done->value);
     }
 
     /**

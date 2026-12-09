@@ -395,7 +395,7 @@ class IssueController extends Controller
                 // so it must pass the same filters as the cards themselves.
                 ->withCount(['children' => fn (Builder $children) => $children->whereIn($children->qualifyColumn('id'), $visibleIds), 'commits'])
                 ->withWatchers($user)
-                ->with(['project', 'labels', 'assignee', 'parent' => fn (Relation $parent) => $parent->whereIn('issues.id', $boardIds)])
+                ->with(['project', 'labels', 'assignee', 'openBlockers', 'parent' => fn (Relation $parent) => $parent->whereIn('issues.id', $boardIds)])
                 ->when($project?->id, fn (Builder $query, int $projectId) => $query->where('project_id', $projectId))
                 // Position first, then creation date as the tiebreak so lanes
                 // that have never been reordered look exactly as they did.
@@ -794,6 +794,10 @@ class IssueController extends Controller
             'ready' => $issue->readiness['ready'] ?? null,
             'readinessScore' => $issue->readiness['score'] ?? null,
             'readinessCanStart' => $issue->readiness['can_start'] ?? $issue->readiness['ready'] ?? null,
+            // Only where the blockers were loaded (the board), so other pages send null.
+            'blockedBy' => $issue->relationLoaded('openBlockers')
+                ? $issue->openBlockers->map(fn (Issue $blocker): string => $blocker->identifier)->values()->all()
+                : null,
             // Only where the commits were counted (the board), so other pages send null.
             'devProgress' => $issue->getAttribute('commits_count') === null
                 ? null

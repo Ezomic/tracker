@@ -46,6 +46,7 @@ class StartStartableAgentRunsAction
 
     /**
      * Epics are left out: they are split into sub-issues, which are built one by one.
+     * So are tickets that wait on another one that is not done.
      *
      * @return Collection<int, Issue>
      */
@@ -57,8 +58,10 @@ class StartStartableAgentRunsAction
             ->whereDoesntHave('children')
             ->orderBy('board_position')
             ->oldest()
+            ->with('openBlockers')
             ->get()
-            ->filter(fn (Issue $issue): bool => $issue->readiness['can_start'] ?? $issue->readiness['ready'] ?? false)
+            ->filter(fn (Issue $issue): bool => $issue->openBlockers->isEmpty()
+                && ($issue->readiness['can_start'] ?? $issue->readiness['ready'] ?? false))
             ->values();
     }
 }
