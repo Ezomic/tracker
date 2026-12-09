@@ -171,6 +171,7 @@ class PullAzureBoardsAction
         $sync->update($counts + [
             'status' => AzureSyncStatus::Succeeded,
             'error' => null,
+            'failure_count' => 0,
             'watermark' => $watermark,
             'requested_at' => null,
             'finished_at' => now(),

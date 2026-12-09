@@ -29,11 +29,12 @@ class SyncAzureBoardsCommand extends Command
         $failed = false;
 
         foreach ($projects as $project) {
-            $before = $project->azureSync?->status;
+            $before = $project->azureSync?->needsAttention() ?? false;
             $sync = $action->handle($project);
             $this->line("{$project->key}: {$this->summary($sync)}");
-            // Only a new failure fails the command: it runs every five minutes, and each failure mails the admin.
-            $failed = $failed || ($sync?->status === AzureSyncStatus::Failed && $before !== AzureSyncStatus::Failed);
+            // A failed command mails the admin, and it runs every five minutes: fail it
+            // only when a failure first needs attention, not on every run after.
+            $failed = $failed || (($sync?->needsAttention() ?? false) && ! $before);
         }
 
         return $failed ? self::FAILURE : self::SUCCESS;
