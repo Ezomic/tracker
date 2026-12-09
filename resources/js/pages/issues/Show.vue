@@ -7,6 +7,7 @@ import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
 import { index } from '@/routes/issues';
 import type {
+    DescriptionRevision,
     EpicOption,
     Issue,
     IssueAttachment,
@@ -30,6 +31,7 @@ const props = defineProps<{
     readiness: IssueReadiness | null;
     canCheckReadiness: boolean;
     agentRepository: string | null;
+    descriptionRevisions: DescriptionRevision[];
 }>();
 
 // Temporary scaffolding for comparing the TRACK-137 redesign against what it

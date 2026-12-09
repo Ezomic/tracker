@@ -32,6 +32,7 @@ use App\Models\AzureSync;
 use App\Models\Comment;
 use App\Models\Commit;
 use App\Models\Issue;
+use App\Models\IssueDescriptionRevision;
 use App\Models\IssueLink;
 use App\Models\IssueTemplate;
 use App\Models\Label;
@@ -205,6 +206,14 @@ class IssueController extends Controller
             'attachments' => $this->serializeAttachments($this->currentUser($request), $issue),
             'azureBoardOptions' => $issue->azure_board === null ? [] : array_values(AzureSync::pushingFor($issue->project_id)?->teamsByArea() ?? []),
             'readiness' => $this->serializeReadiness($issue),
+            'descriptionRevisions' => $issue->descriptionRevisions()->with('user')->latest('id')->limit(30)->get()
+                ->map(fn (IssueDescriptionRevision $revision): array => [
+                    'id' => $revision->id,
+                    'description' => $revision->description ?? '',
+                    'reason' => $revision->reason,
+                    'createdAt' => $revision->created_at->toIso8601String(),
+                    'user' => $revision->user?->name,
+                ])->all(),
             'canCheckReadiness' => $this->currentUser($request)->can('update', $issue)
                 && $integrations->readinessCheck($issue->project->organization),
             'agentRepository' => $this->currentUser($request)->can('update', $issue->project) && $integrations->agent($issue->project)

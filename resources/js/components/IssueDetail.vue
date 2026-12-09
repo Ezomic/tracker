@@ -21,6 +21,7 @@ import { computed, reactive, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import AgentPanel from '@/components/AgentPanel.vue';
 import AutoTextarea from '@/components/AutoTextarea.vue';
+import DescriptionHistory from '@/components/DescriptionHistory.vue';
 import InputError from '@/components/InputError.vue';
 import IssueAttachments from '@/components/IssueAttachments.vue';
 import IssuePropertyBar from '@/components/IssuePropertyBar.vue';
@@ -54,6 +55,7 @@ import {
     SelectValue,
 } from '@/components/ui/select';
 import { getInitials } from '@/composables/useInitials';
+import { keepDescription } from '@/lib/issueImprove';
 import {
     archive,
     show,
@@ -68,8 +70,11 @@ import {
     update as updateComment,
     store as storeComment,
 } from '@/routes/issues/comments';
+import { store as storeRevision } from '@/routes/issues/description-revisions';
 import { destroy as destroyLink } from '@/routes/issues/links';
+import { store as checkReadiness } from '@/routes/issues/readiness';
 import type {
+    DescriptionRevision,
     EpicOption,
     Issue,
     IssueAttachment,
@@ -94,6 +99,7 @@ const props = defineProps<{
     readiness?: IssueReadiness | null;
     canCheckReadiness?: boolean;
     agentRepository?: string | null;
+    descriptionRevisions?: DescriptionRevision[];
 }>();
 
 const { t } = useI18n();
@@ -148,6 +154,50 @@ const save = useDebounceFn(() => {
 }, 600);
 
 watch(form, save);
+
+// The current text is kept as a version first, so this step can be undone
+// from the history. Saved at once rather than on the autosave debounce, so a
+// readiness check that follows reads the new text.
+async function replaceDescription(
+    description: string,
+    reason: 'before_improve' | 'before_restore',
+    recheck = false,
+): Promise<void> {
+    await keepDescription(
+        storeRevision({ issue: props.issue.identifier }).url,
+        reason,
+    );
+    form.description = description;
+
+    router.patch(
+        update({ issue: props.issue.identifier }).url,
+        {
+            title: form.title,
+            description: form.description,
+            type: form.type,
+            priority: form.priority,
+            parent_id: form.parentId,
+            assignee_id:
+                form.assigneeId === 'unassigned' ? '' : form.assigneeId,
+            labels: form.labels,
+        },
+        {
+            preserveScroll: true,
+            preserveState: true,
+            onSuccess: () => {
+                if (!recheck) {
+                    return;
+                }
+
+                router.post(
+                    checkReadiness({ issue: props.issue.identifier }).url,
+                    {},
+                    { preserveScroll: true, preserveState: true },
+                );
+            },
+        },
+    );
+}
 
 // The board moves the work item in Azure, so it saves on its own.
 const azureBoard = ref(props.issue.azureBoard);
@@ -530,9 +580,22 @@ const statusDot: Record<Issue['status'], string> = {
             </div>
 
             <div class="grid gap-1.5">
-                <Label for="description" class="text-xs text-muted-foreground">
-                    {{ $t('common.description') }}
-                </Label>
+                <div class="flex items-center justify-between gap-2">
+                    <Label
+                        for="description"
+                        class="text-xs text-muted-foreground"
+                    >
+                        {{ $t('common.description') }}
+                    </Label>
+                    <DescriptionHistory
+                        v-if="(descriptionRevisions ?? []).length > 0"
+                        :revisions="descriptionRevisions ?? []"
+                        :can-restore="canArchive"
+                        @restore="
+                            (text) => replaceDescription(text, 'before_restore')
+                        "
+                    />
+                </div>
                 <MarkdownEditor
                     v-model="form.description"
                     name="description"
@@ -779,6 +842,10 @@ const statusDot: Record<Issue['status'], string> = {
                 :identifier="issue.identifier"
                 :readiness="readiness ?? null"
                 :can-check="canCheckReadiness ?? false"
+                :description="form.description"
+                @improved="
+                    (text) => replaceDescription(text, 'before_improve', true)
+                "
             />
             <AgentPanel
                 v-if="agentRepository"

@@ -26,6 +26,15 @@ export interface IssueReadiness {
     stale: boolean;
 }
 
+export interface DescriptionRevision {
+    id: number;
+    /** The description as it was before the change. */
+    description: string;
+    reason: 'before_improve' | 'before_restore' | null;
+    createdAt: string;
+    user: string | null;
+}
+
 export interface IssueAttachment {
     id: number;
     name: string;

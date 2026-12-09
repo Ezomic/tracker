@@ -272,6 +272,14 @@ class Issue extends Model
     }
 
     /**
+     * @return HasMany<IssueDescriptionRevision, $this>
+     */
+    public function descriptionRevisions(): HasMany
+    {
+        return $this->hasMany(IssueDescriptionRevision::class);
+    }
+
+    /**
      * @return HasMany<Commit, $this>
      */
     public function commits(): HasMany

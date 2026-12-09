@@ -376,6 +376,27 @@
         "stale": "The ticket changed since it was checked.",
         "confirm": "Start Claude"
     },
+    "descriptionHistory": {
+        "button": "History ({count})",
+        "title": "Description history",
+        "description": "Each version is the description as it was before a change. Restoring one keeps the current text as a version too.",
+        "restore": "Restore this version",
+        "system": "Changed by a sync",
+        "reasons": {
+            "before_improve": "Before Claude's rewrite",
+            "before_restore": "Before a restore"
+        }
+    },
+    "improve": {
+        "button": "Improve this ticket",
+        "title": "Improved description",
+        "description": "Claude rewrote the description from the ticket, its epic and comments. Lines starting with Assumption are guesses: check them. Accepting replaces the description and checks the ticket again.",
+        "current": "Now",
+        "proposal": "Proposal",
+        "empty": "No description yet.",
+        "accept": "Replace description",
+        "failed": "Claude could not be reached. Try again in a moment."
+    },
     "readiness": {
         "title": "Ready to build?",
         "check": "Check with Claude",

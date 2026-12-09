@@ -376,6 +376,27 @@
         "stale": "Het ticket is gewijzigd sinds de controle.",
         "confirm": "Start Claude"
     },
+    "descriptionHistory": {
+        "button": "Geschiedenis ({count})",
+        "title": "Geschiedenis van de beschrijving",
+        "description": "Elke versie is de beschrijving zoals die was vóór een wijziging. Bij terugzetten wordt de huidige tekst ook als versie bewaard.",
+        "restore": "Deze versie terugzetten",
+        "system": "Gewijzigd door een synchronisatie",
+        "reasons": {
+            "before_improve": "Vóór de herschrijving door Claude",
+            "before_restore": "Vóór een terugzetting"
+        }
+    },
+    "improve": {
+        "button": "Verbeter dit ticket",
+        "title": "Verbeterde beschrijving",
+        "description": "Claude heeft de beschrijving herschreven op basis van het ticket, de epic en de reacties. Regels die met Aanname beginnen zijn gokken: controleer ze. Overnemen vervangt de beschrijving en controleert het ticket opnieuw.",
+        "current": "Nu",
+        "proposal": "Voorstel",
+        "empty": "Nog geen beschrijving.",
+        "accept": "Beschrijving vervangen",
+        "failed": "Claude is niet bereikbaar. Probeer het zo opnieuw."
+    },
     "readiness": {
         "title": "Klaar om te bouwen?",
         "check": "Laat Claude controleren",
