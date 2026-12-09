@@ -237,6 +237,7 @@
         "readinessPaused": "(gepauzeerd tot morgen)",
         "ready": "Klaar",
         "needsInfo": "Info nodig",
+        "readinessScore": "{score}% klaar om te bouwen",
         "newIssue": "Nieuw ticket",
         "empty": "Nog geen tickets.",
         "emptyColumn": "Geen tickets",

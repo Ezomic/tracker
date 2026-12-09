@@ -35,6 +35,7 @@ final class ClaudeReadinessChecker implements ReadinessChecker
 
         Write in the language of the ticket's title and description, also when these instructions or the project context are in another language.
         - ready: true or false.
+        - score: a whole number from 0 to 100 for how much of what a developer needs is in the ticket: 100 when ready, around 50 when the goal is clear but important behaviour is open, below 20 when it is little more than a title.
         - summary: one or two sentences on your verdict.
         - missing: the information that is missing, one short item each. Empty when ready.
         - questions: concrete questions to the writer that would fill those gaps, one each. Empty when ready.
@@ -107,12 +108,13 @@ final class ClaudeReadinessChecker implements ReadinessChecker
             'type' => 'object',
             'properties' => [
                 'ready' => ['type' => 'boolean'],
+                'score' => ['type' => 'integer'],
                 'summary' => ['type' => 'string'],
                 'missing' => $list,
                 'questions' => $list,
                 'suggestions' => $list,
             ],
-            'required' => ['ready', 'summary', 'missing', 'questions', 'suggestions'],
+            'required' => ['ready', 'score', 'summary', 'missing', 'questions', 'suggestions'],
             'additionalProperties' => false,
         ];
     }

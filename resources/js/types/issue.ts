@@ -15,6 +15,8 @@ export interface IssueComment {
 
 export interface IssueReadiness {
     ready: boolean;
+    /** 0 to 100; null for checks from before the score. */
+    score: number | null;
     summary: string;
     missing: string[];
     questions: string[];
@@ -123,6 +125,7 @@ export interface Issue {
     azureBoard: string | null;
     /** The last readiness verdict, or null when never checked. */
     ready?: boolean | null;
+    readinessScore?: number | null;
     childrenCount: number;
     childrenDoneCount: number;
     parent: IssueParent | null;

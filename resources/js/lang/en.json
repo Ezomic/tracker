@@ -237,6 +237,7 @@
         "readinessPaused": "(paused until tomorrow)",
         "ready": "Ready",
         "needsInfo": "Needs info",
+        "readinessScore": "{score}% ready to build",
         "newIssue": "New issue",
         "empty": "No issues yet.",
         "emptyColumn": "No issues",

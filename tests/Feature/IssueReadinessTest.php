@@ -53,6 +53,33 @@ function notReady(): array
     ];
 }
 
+it('keeps the readiness score, with ready always 100 and not ready below it', function (bool $ready, mixed $score, ?int $stored) {
+    [$user, $issue] = readinessTicket();
+    fakeReadiness([...notReady(), 'ready' => $ready, 'score' => $score]);
+
+    $this->actingAs($user)->post("/issues/{$issue->identifier}/readiness")->assertRedirect();
+
+    expect($issue->refresh()->readiness['score'])->toBe($stored);
+    $this->actingAs($user)->get("/issues/{$issue->identifier}")->assertInertia(fn ($page) => $page->where('readiness.score', $stored));
+    $this->actingAs($user)->get("/{$issue->project->key}/board")->assertInertia(fn ($page) => $page->where('issues.0.readinessScore', $stored));
+})->with([
+    'ready whatever the score' => [true, 40, 100],
+    'not ready' => [false, 72, 72],
+    'not ready but 100' => [false, 100, 99],
+    'below zero' => [false, -5, 0],
+    'not a number' => [false, '80', null],
+]);
+
+it('shows a check from before the score without one', function () {
+    [$user, $issue] = readinessTicket();
+    $issue->forceFill(['readiness' => [
+        'ready' => false, 'summary' => 'Unclear.', 'missing' => [], 'questions' => [],
+        'fingerprint' => 'x', 'checked_at' => now()->toIso8601String(), 'checked_by' => null, 'posted' => false,
+    ]])->saveQuietly();
+
+    $this->actingAs($user)->get("/issues/{$issue->identifier}")->assertInertia(fn ($page) => $page->where('readiness.score', null));
+});
+
 it('keeps each suggested answer with its question, also when a question is dropped', function () {
     [$user, $issue] = readinessTicket();
     fakeReadiness([...notReady(), 'questions' => ['Which columns?', ' ', 'Who may export?', 'Which format?'], 'suggestions' => [' Title and status. ', 'Ignored.', 'Admins only.']]);

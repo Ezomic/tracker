@@ -80,8 +80,8 @@ it('asks for a readiness verdict with the exact schema, and records and logs the
         ->and($body['max_tokens'])->toBe(4096)
         ->and($body['output_config']['format']['schema'])->toBe([
             'type' => 'object',
-            'properties' => ['ready' => ['type' => 'boolean'], 'summary' => ['type' => 'string'], 'missing' => $list, 'questions' => $list, 'suggestions' => $list],
-            'required' => ['ready', 'summary', 'missing', 'questions', 'suggestions'],
+            'properties' => ['ready' => ['type' => 'boolean'], 'score' => ['type' => 'integer'], 'summary' => ['type' => 'string'], 'missing' => $list, 'questions' => $list, 'suggestions' => $list],
+            'required' => ['ready', 'score', 'summary', 'missing', 'questions', 'suggestions'],
             'additionalProperties' => false,
         ])
         ->and(ClaudeUsage::query()->sole()->only(['feature', 'input_tokens', 'output_tokens']))->toBe(['feature' => 'readiness', 'input_tokens' => 120, 'output_tokens' => 30]);
