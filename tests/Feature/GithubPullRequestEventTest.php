@@ -5,6 +5,7 @@ declare(strict_types=1);
 use App\Actions\CreateIssueAction;
 use App\Enums\IssueStatus;
 use App\Enums\IssueType;
+use App\Models\AzureSync;
 use App\Models\Project;
 
 beforeEach(function () {
@@ -107,4 +108,49 @@ it('ignores non-pull_request events like ping', function () {
     ], 'ping')->assertNoContent();
 
     expect($issue->fresh()->status)->toBe(IssueStatus::Backlog);
+});
+
+it('moves an Azure-synced ticket on a pull request from the branch named after its work item', function () {
+    $project = Project::factory()->create(['key' => 'PB', 'github_repos' => ['acme/tracker']]);
+    $issue = (new CreateIssueAction)->handle($project, 'Sign in with OIDC', IssueType::Feature);
+    $issue->forceFill(['source' => AzureSync::SOURCE, 'external_ref' => '7'])->saveQuietly();
+
+    $event = fn (string $action, bool $merged) => signedPost('/api/webhooks/github', [
+        'action' => $action,
+        'pull_request' => [
+            'head' => ['ref' => 'feature/AB7-oidc-providers'],
+            'html_url' => 'https://github.com/acme/tracker/pull/37',
+            'merged' => $merged,
+        ],
+    ], 'pull_request')->assertNoContent();
+
+    $event('opened', false);
+    expect($issue->fresh()->status)->toBe(IssueStatus::InReview);
+
+    $event('closed', true);
+    expect($issue->fresh())
+        ->status->toBe(IssueStatus::Done)
+        ->github_pr_url->toBe('https://github.com/acme/tracker/pull/37');
+});
+
+it('only moves the Azure-synced ticket whose organization links the repository', function () {
+    $elsewhere = Project::factory()->create(['key' => 'OTH', 'github_repos' => ['other/repo']]);
+    $theirs = (new CreateIssueAction)->handle($elsewhere, 'Same work item number', IssueType::Feature);
+    $theirs->forceFill(['source' => AzureSync::SOURCE, 'external_ref' => '7'])->saveQuietly();
+    $project = Project::factory()->create(['key' => 'PB', 'github_repos' => ['acme/tracker']]);
+    $ours = (new CreateIssueAction)->handle($project, 'Sign in with OIDC', IssueType::Feature);
+    $ours->forceFill(['source' => AzureSync::SOURCE, 'external_ref' => '7'])->saveQuietly();
+    $plain = (new CreateIssueAction)->handle($project, 'Not from Azure', IssueType::Feature);
+    $plain->forceFill(['external_ref' => '8'])->saveQuietly();
+
+    foreach (['feature/AB7-oidc', 'fix/AB8-not-azure'] as $branch) {
+        signedPost('/api/webhooks/github', [
+            'action' => 'opened',
+            'pull_request' => ['head' => ['ref' => $branch], 'html_url' => 'https://github.com/acme/tracker/pull/1', 'merged' => false],
+        ], 'pull_request')->assertNoContent();
+    }
+
+    expect($ours->fresh()->status)->toBe(IssueStatus::InReview)
+        ->and($theirs->fresh()->status)->not->toBe(IssueStatus::InReview)
+        ->and($plain->fresh()->status)->not->toBe(IssueStatus::InReview);
 });

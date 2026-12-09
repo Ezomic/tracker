@@ -21,9 +21,8 @@ class ApplyGithubPullRequestEventAction
      */
     public function handle(array $payload): void
     {
-        $branch = data_get($payload, 'pull_request.head.ref');
-        $issue = GithubIssueLookup::find(
-            $this->extractIdentifier($branch),
+        $issue = GithubIssueLookup::forBranch(
+            data_get($payload, 'pull_request.head.ref'),
             data_get($payload, 'repository.full_name'),
         );
 
@@ -71,18 +70,5 @@ class ApplyGithubPullRequestEventAction
             'status' => $status,
             'closed_at' => $status === IssueStatus::Done ? now() : null,
         ])->save();
-    }
-
-    private function extractIdentifier(mixed $branch): ?string
-    {
-        if (! is_string($branch)) {
-            return null;
-        }
-
-        if (preg_match('#^(?:feature|fix)/([A-Z]{2,10}-\d+)-#', $branch, $matches) === 1) {
-            return $matches[1];
-        }
-
-        return null;
     }
 }

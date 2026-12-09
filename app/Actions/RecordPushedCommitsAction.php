@@ -23,10 +23,9 @@ class RecordPushedCommitsAction
     {
         $branch = data_get($payload, 'ref');
         $branch = is_string($branch) ? preg_replace('#^refs/heads/#', '', $branch) : null;
-        $identifier = $this->extractIdentifier($branch);
         $repository = data_get($payload, 'repository.full_name');
 
-        $issue = GithubIssueLookup::find($identifier, $repository);
+        $issue = GithubIssueLookup::forBranch($branch, $repository);
 
         if ($issue === null || ! is_string($repository)) {
             return;
@@ -59,16 +58,5 @@ class RecordPushedCommitsAction
                 ],
             );
         }
-    }
-
-    private function extractIdentifier(?string $branch): ?string
-    {
-        if ($branch === null) {
-            return null;
-        }
-
-        return preg_match('#^(?:feature|fix)/([A-Z]{2,10}-\d+)-#', $branch, $matches) === 1
-            ? $matches[1]
-            : null;
     }
 }
