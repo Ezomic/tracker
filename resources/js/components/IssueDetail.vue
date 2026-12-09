@@ -56,6 +56,8 @@ import {
 } from '@/components/ui/select';
 import { getInitials } from '@/composables/useInitials';
 import { keepDescription } from '@/lib/issueImprove';
+import { withDecisions } from '@/lib/readinessAnswers';
+import type { ReadinessAnswer } from '@/lib/readinessAnswers';
 import {
     archive,
     show,
@@ -158,9 +160,21 @@ watch(form, save);
 // The current text is kept as a version first, so this step can be undone
 // from the history. Saved at once rather than on the autosave debounce, so a
 // readiness check that follows reads the new text.
+function addAnswers(answers: ReadinessAnswer[]): void {
+    void replaceDescription(
+        withDecisions(
+            form.description,
+            t('readiness.decisionsHeading'),
+            answers,
+        ),
+        'before_answers',
+        true,
+    );
+}
+
 async function replaceDescription(
     description: string,
-    reason: 'before_improve' | 'before_restore',
+    reason: 'before_improve' | 'before_restore' | 'before_answers',
     recheck = false,
 ): Promise<void> {
     await keepDescription(
@@ -846,6 +860,7 @@ const statusDot: Record<Issue['status'], string> = {
                 @improved="
                     (text) => replaceDescription(text, 'before_improve', true)
                 "
+                @answered="addAnswers"
             />
             <AgentPanel
                 v-if="agentRepository"

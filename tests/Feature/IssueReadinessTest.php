@@ -53,6 +53,31 @@ function notReady(): array
     ];
 }
 
+it('keeps each suggested answer with its question, also when a question is dropped', function () {
+    [$user, $issue] = readinessTicket();
+    fakeReadiness([...notReady(), 'questions' => ['Which columns?', ' ', 'Who may export?', 'Which format?'], 'suggestions' => [' Title and status. ', 'Ignored.', 'Admins only.']]);
+
+    $this->actingAs($user)->post("/issues/{$issue->identifier}/readiness")->assertRedirect();
+
+    expect($issue->refresh()->readiness)->toMatchArray([
+        'questions' => ['Which columns?', 'Who may export?', 'Which format?'],
+        'suggestions' => ['Title and status.', 'Admins only.', ''],
+    ]);
+    $this->actingAs($user)->get("/issues/{$issue->identifier}")->assertInertia(fn ($page) => $page
+        ->where('readiness.suggestions', ['Title and status.', 'Admins only.', '']));
+});
+
+it('shows a check from before suggestions existed with empty ones', function () {
+    [$user, $issue] = readinessTicket();
+    $issue->forceFill(['readiness' => [
+        'ready' => false, 'summary' => 'Unclear.', 'missing' => [], 'questions' => ['Who may export?', 'Which format?'],
+        'fingerprint' => 'x', 'checked_at' => now()->toIso8601String(), 'checked_by' => null, 'posted' => false,
+    ]])->saveQuietly();
+
+    $this->actingAs($user)->get("/issues/{$issue->identifier}")->assertInertia(fn ($page) => $page
+        ->where('readiness.suggestions', ['', '']));
+});
+
 it('stores the verdict with what it read and logs it on the timeline', function () {
     [$user, $issue] = readinessTicket();
     $checker = fakeReadiness(notReady());

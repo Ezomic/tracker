@@ -87,6 +87,14 @@ it('keeps the current text before Claude\'s rewrite, even right after typing', f
     ]);
 });
 
+it('keeps the text before accepted answers are added', function () {
+    [$user, $issue] = historyTicket();
+
+    $this->actingAs($user)->postJson("/issues/{$issue->identifier}/description-revisions", ['reason' => 'before_answers'])->assertCreated();
+
+    expect($issue->descriptionRevisions()->latest('id')->value('reason'))->toBe('before_answers');
+});
+
 it('refuses to keep a version for readers, or with an unknown reason', function () {
     [$user, $issue, $project] = historyTicket();
 

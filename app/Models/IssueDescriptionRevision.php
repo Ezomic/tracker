@@ -31,6 +31,9 @@ class IssueDescriptionRevision extends Model
     /** Kept before an older version is restored. */
     public const string BEFORE_RESTORE = 'before_restore';
 
+    /** Kept before accepted answers to the readiness questions are added. */
+    public const string BEFORE_ANSWERS = 'before_answers';
+
     /**
      * @return BelongsTo<Issue, $this>
      */

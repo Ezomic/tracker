@@ -33,11 +33,14 @@ class CheckIssueReadinessAction
             throw new ReadinessCheckFailed('unreadable');
         }
 
+        [$questions, $suggestions] = $this->questions($verdict['questions'] ?? null, $verdict['suggestions'] ?? null);
+
         $issue->forceFill(['readiness' => [
             'ready' => $verdict['ready'],
             'summary' => is_string($verdict['summary'] ?? null) ? trim($verdict['summary']) : '',
             'missing' => $this->strings($verdict['missing'] ?? null),
-            'questions' => $this->strings($verdict['questions'] ?? null),
+            'questions' => $questions,
+            'suggestions' => $suggestions,
             'fingerprint' => $issue->readinessFingerprint(),
             'checked_at' => now()->toIso8601String(),
             'checked_by' => $user?->id,
@@ -47,6 +50,33 @@ class CheckIssueReadinessAction
         if ($user !== null) {
             $issue->recordActivity('readiness_checked', ['ready' => $verdict['ready']], $user->id);
         }
+    }
+
+    /**
+     * The questions with the suggested answer at the same position: dropping an
+     * empty question drops its suggestion with it, so the two stay paired.
+     *
+     * @return array{0: list<string>, 1: list<string>}
+     */
+    private function questions(mixed $questions, mixed $suggestions): array
+    {
+        $questions = is_array($questions) ? array_values($questions) : [];
+        $suggestions = is_array($suggestions) ? array_values($suggestions) : [];
+        $kept = [[], []];
+
+        foreach ($questions as $index => $question) {
+            $question = is_string($question) ? trim($question) : '';
+
+            if ($question === '' || count($kept[0]) === self::MAX_ITEMS) {
+                continue;
+            }
+
+            $suggestion = $suggestions[$index] ?? '';
+            $kept[0][] = $question;
+            $kept[1][] = is_string($suggestion) ? trim($suggestion) : '';
+        }
+
+        return $kept;
     }
 
     /**

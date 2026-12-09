@@ -400,7 +400,8 @@
         "system": "Gewijzigd door een synchronisatie",
         "reasons": {
             "before_improve": "Vóór de herschrijving door Claude",
-            "before_restore": "Vóór een terugzetting"
+            "before_restore": "Vóór een terugzetting",
+            "before_answers": "Vóór het toevoegen van antwoorden"
         }
     },
     "improve": {
@@ -426,7 +427,13 @@
         "posted": "Geplaatst als reactie.",
         "stale": "Het ticket is gewijzigd sinds deze controle.",
         "checkedBy": "Gecontroleerd door {name}, {date}",
-        "checkedAt": "Gecontroleerd {date}"
+        "checkedAt": "Gecontroleerd {date}",
+        "suggested": "Voorgesteld antwoord",
+        "answerPlaceholder": "Geen voorstel. Typ het antwoord.",
+        "accept": "Accepteren",
+        "accepted": "Geaccepteerd",
+        "addAnswers": "{n} antwoord aan het ticket toevoegen | {n} antwoorden aan het ticket toevoegen",
+        "decisionsHeading": "Beslissingen"
     },
     "activity": {
         "title": "Activiteit",

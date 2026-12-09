@@ -8,8 +8,10 @@ import {
 } from '@lucide/vue';
 import { computed, ref } from 'vue';
 import ImproveTicketDialog from '@/components/ImproveTicketDialog.vue';
+import ReadinessQuestions from '@/components/ReadinessQuestions.vue';
 import { Button } from '@/components/ui/button';
 import { Spinner } from '@/components/ui/spinner';
+import type { ReadinessAnswer } from '@/lib/readinessAnswers';
 import { comment, store } from '@/routes/issues/readiness';
 import type { IssueReadiness } from '@/types';
 
@@ -20,7 +22,10 @@ const props = defineProps<{
     description: string;
 }>();
 
-defineEmits<{ improved: [description: string] }>();
+defineEmits<{
+    improved: [description: string];
+    answered: [answers: ReadinessAnswer[]];
+}>();
 
 const page = usePage();
 const error = computed(() => page.props.errors?.readiness);
@@ -130,11 +135,12 @@ const checkedAt = computed(() =>
                 <p class="text-xs font-medium text-muted-foreground">
                     {{ $t('readiness.questions') }}
                 </p>
-                <ul class="list-disc space-y-0.5 pl-5 text-sm">
-                    <li v-for="question in readiness.questions" :key="question">
-                        {{ question }}
-                    </li>
-                </ul>
+                <ReadinessQuestions
+                    :questions="readiness.questions"
+                    :suggestions="readiness.suggestions"
+                    :can-answer="canCheck"
+                    @answer="(answers) => $emit('answered', answers)"
+                />
                 <Button
                     v-if="canCheck && !readiness.posted"
                     size="sm"

@@ -42,7 +42,7 @@ use Illuminate\Support\Str;
  * @property string|null $azure_board
  * @property int|null $azure_rev
  * @property array{title: string, description: string|null, description_hash: string|null, state: string, parent: int|null, board: string}|null $azure_synced
- * @property array{ready: bool, summary: string, missing: list<string>, questions: list<string>, fingerprint: string, checked_at: string, checked_by: int|null, posted: bool}|null $readiness
+ * @property array{ready: bool, summary: string, missing: list<string>, questions: list<string>, suggestions?: list<string>, fingerprint: string, checked_at: string, checked_by: int|null, posted: bool}|null $readiness
  * @property IssuePriority $priority
  * @property IssueStatus $status
  * @property int|null $workflow_state_id

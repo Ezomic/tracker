@@ -40,7 +40,7 @@ export async function requestImprovement(
  */
 export async function keepDescription(
     url: string,
-    reason: 'before_improve' | 'before_restore',
+    reason: 'before_improve' | 'before_restore' | 'before_answers',
     cookie: string = document.cookie,
 ): Promise<void> {
     try {

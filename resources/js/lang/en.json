@@ -400,7 +400,8 @@
         "system": "Changed by a sync",
         "reasons": {
             "before_improve": "Before Claude's rewrite",
-            "before_restore": "Before a restore"
+            "before_restore": "Before a restore",
+            "before_answers": "Before answers were added"
         }
     },
     "improve": {
@@ -426,7 +427,13 @@
         "posted": "Posted as a comment.",
         "stale": "The ticket changed since this check.",
         "checkedBy": "Checked by {name}, {date}",
-        "checkedAt": "Checked {date}"
+        "checkedAt": "Checked {date}",
+        "suggested": "Suggested answer",
+        "answerPlaceholder": "No suggestion. Type the answer.",
+        "accept": "Accept",
+        "accepted": "Accepted",
+        "addAnswers": "Add {n} answer to the ticket | Add {n} answers to the ticket",
+        "decisionsHeading": "Decisions"
     },
     "activity": {
         "title": "Activity",

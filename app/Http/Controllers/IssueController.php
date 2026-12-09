@@ -238,6 +238,8 @@ class IssueController extends Controller
             'summary' => $readiness['summary'],
             'missing' => $readiness['missing'],
             'questions' => $readiness['questions'],
+            // Checks from before suggestions existed have none.
+            'suggestions' => $readiness['suggestions'] ?? array_fill(0, count($readiness['questions']), ''),
             'checkedAt' => $readiness['checked_at'],
             'checkedBy' => User::query()->whereKey($readiness['checked_by'])->value('name'),
             'posted' => $readiness['posted'],
