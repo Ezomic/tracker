@@ -135,3 +135,85 @@ it('returns an empty result when ID times out', function () {
 
     expect(app(IdPortalClient::class)->appsFor($user))->toBe(['apps' => [], 'categories' => []]);
 });
+
+it('sends the client credentials and the user email to ID', function () {
+    fakeIdResponses([]);
+
+    $user = User::factory()->create(['email' => 'ada@example.test']);
+
+    app(IdPortalClient::class)->appsFor($user);
+
+    Http::assertSent(fn ($request) => $request->url() === 'https://id.example.test/oauth/token'
+        && $request['grant_type'] === 'client_credentials'
+        && $request['client_id'] === 'client-id'
+        && $request['client_secret'] === 'client-secret');
+    Http::assertSent(fn ($request) => $request->url() === 'https://id.example.test/api/portal/apps'
+        && $request['email'] === 'ada@example.test');
+});
+
+it('ignores a trailing slash on the ID url', function () {
+    config()->set('services.thijssensoftware.base_url', 'https://id.example.test/');
+    fakeIdResponses([
+        ['slug' => 'zero', 'name' => 'Zero', 'initials' => 'Z', 'accent' => null, 'launch_url' => 'https://zero.test'],
+    ]);
+
+    expect(app(IdPortalClient::class)->appsFor(User::factory()->create())['apps'])->toHaveCount(1);
+});
+
+it('keeps the apps under the user for five minutes by default', function () {
+    config()->set('services.thijssensoftware', collect(config('services.thijssensoftware'))->except('portal_cache_ttl')->all());
+    fakeIdResponses([]);
+    $this->freezeTime();
+
+    $user = User::factory()->create();
+    $key = 'portal-apps:v2:'.sha1($user->email);
+
+    app(IdPortalClient::class)->appsFor($user);
+
+    $this->travel(299)->seconds();
+    expect(Cache::has($key))->toBeTrue();
+
+    $this->travel(1)->seconds();
+    expect(Cache::has($key))->toBeFalse();
+});
+
+it('does not cache a failed apps response', function () {
+    Http::fake([
+        'id.example.test/oauth/token' => Http::response(['access_token' => 'token-123', 'expires_in' => 900]),
+        'id.example.test/api/portal/apps' => Http::response(['applications' => []], 500),
+    ]);
+
+    $user = User::factory()->create();
+
+    expect(app(IdPortalClient::class)->appsFor($user))->toBe(['apps' => [], 'categories' => []])
+        ->and(Cache::has('portal-apps:v2:'.sha1($user->email)))->toBeFalse();
+});
+
+it('does not ask for apps when ID refuses a token', function () {
+    Http::fake(['id.example.test/oauth/token' => Http::response(['access_token' => 'token-123'], 401)]);
+
+    expect(app(IdPortalClient::class)->appsFor(User::factory()->create()))->toBe(['apps' => [], 'categories' => []]);
+
+    Http::assertSentCount(1);
+});
+
+it('keeps the token until thirty seconds before it expires', function (mixed $expiresIn, int $seconds) {
+    Http::fake([
+        'id.example.test/oauth/token' => Http::response(['access_token' => 'token-123', 'expires_in' => $expiresIn]),
+        'id.example.test/api/portal/apps' => Http::response(['applications' => [], 'categories' => []]),
+    ]);
+    $this->freezeTime();
+
+    app(IdPortalClient::class)->appsFor(User::factory()->create());
+
+    $this->travel($seconds - 1)->seconds();
+    expect(Cache::get('portal-client-token'))->toBe('token-123');
+
+    $this->travel(1)->seconds();
+    expect(Cache::has('portal-client-token'))->toBeFalse();
+})->with([
+    'from expires_in' => [900, 870],
+    'as a numeric string' => ['900', 870],
+    'ten minutes when missing' => [null, 570],
+    'at least a minute' => [10, 60],
+]);
