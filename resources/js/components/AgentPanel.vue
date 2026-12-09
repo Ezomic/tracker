@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { router, usePage } from '@inertiajs/vue3';
+import { Link, router, usePage } from '@inertiajs/vue3';
 import { Bot } from '@lucide/vue';
 import { computed, ref, watch } from 'vue';
 import { Button } from '@/components/ui/button';
@@ -22,11 +22,13 @@ import {
     SelectValue,
 } from '@/components/ui/select';
 import { Spinner } from '@/components/ui/spinner';
+import type { Blocker } from '@/lib/agentContext';
 import {
     createContextDraft,
     gainMessage,
     requestAgentContext,
 } from '@/lib/agentContext';
+import { show } from '@/routes/issues';
 import { context as contextRoute, store } from '@/routes/issues/agent';
 import type { IssueReadiness } from '@/types';
 
@@ -36,6 +38,7 @@ const props = defineProps<{
     repositories: string[];
     readiness: IssueReadiness | null;
     canDraft?: boolean;
+    blockers?: Blocker[];
 }>();
 
 const page = usePage();
@@ -188,6 +191,30 @@ function start(): void {
                     <p class="text-xs text-muted-foreground">
                         {{ $t('agent.contextHint') }}
                     </p>
+                </div>
+                <div
+                    v-if="blockers && blockers.length > 0"
+                    class="grid gap-1 rounded-md border border-amber-500/40 px-3 py-2 text-sm text-amber-700 dark:text-amber-400"
+                    data-test="agent-blockers"
+                >
+                    <p class="font-medium">
+                        {{ $t('agent.blockedBy', blockers.length) }}
+                    </p>
+                    <ul class="grid gap-0.5">
+                        <li
+                            v-for="blocker in blockers"
+                            :key="blocker.identifier"
+                        >
+                            <Link
+                                :href="show({ issue: blocker.identifier })"
+                                class="hover:underline"
+                            >
+                                {{ blocker.identifier }} — {{ blocker.title }}
+                            </Link>
+                            ({{ $t(`status.${blocker.status}`) }})
+                        </li>
+                    </ul>
+                    <p class="text-xs">{{ $t('agent.blockedByHint') }}</p>
                 </div>
                 <p
                     v-if="warning"

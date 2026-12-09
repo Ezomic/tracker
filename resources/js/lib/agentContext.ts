@@ -53,6 +53,27 @@ export async function requestAgentContext(
     }
 }
 
+export type Blocker = {
+    identifier: string;
+    title: string;
+    status: string;
+};
+
+/**
+ * The tickets this one is blocked by that are not done yet: Claude would
+ * build on work that is not there.
+ */
+export function openBlockers(
+    links: { relation: string; issue: Blocker }[],
+): Blocker[] {
+    return links
+        .filter(
+            (link) =>
+                link.relation === 'blocked_by' && link.issue.status !== 'done',
+        )
+        .map((link) => link.issue);
+}
+
 /**
  * How the dialog words a readiness gain: a rise names both scores, no rise
  * says the score stays.

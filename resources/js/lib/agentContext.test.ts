@@ -3,6 +3,7 @@ import type { AgentContextResult } from './agentContext';
 import {
     createContextDraft,
     gainMessage,
+    openBlockers,
     requestAgentContext,
 } from './agentContext';
 
@@ -263,6 +264,30 @@ describe('createContextDraft', () => {
         void box.draft('owner/site');
 
         expect(box.gain.value).toBeNull();
+    });
+});
+
+describe('openBlockers', () => {
+    const issue = (identifier: string, status: string) => ({
+        identifier,
+        title: `Ticket ${identifier}`,
+        status,
+    });
+
+    it('lists only blocking tickets that are not done, in link order', () => {
+        expect(
+            openBlockers([
+                { relation: 'blocked_by', issue: issue('PB-30', 'in_review') },
+                { relation: 'blocked_by', issue: issue('PB-29', 'done') },
+                { relation: 'blocks', issue: issue('PB-32', 'backlog') },
+                { relation: 'relates_to', issue: issue('PB-16', 'backlog') },
+                { relation: 'blocked_by', issue: issue('PB-31', 'backlog') },
+            ]),
+        ).toEqual([issue('PB-30', 'in_review'), issue('PB-31', 'backlog')]);
+    });
+
+    it('is empty without links', () => {
+        expect(openBlockers([])).toEqual([]);
     });
 });
 
