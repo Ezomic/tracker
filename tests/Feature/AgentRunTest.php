@@ -80,6 +80,81 @@ it('hands the agent the open questions with their suggested answers as assumptio
         && str_ends_with($request['inputs']['ticket'], "## Assumed answers to open questions\n\n- **Who may export?** Admins only.\n- **Which paper size?** (no assumption: ask this in the pull request)"));
 });
 
+it('hands the agent the extra context last, and keeps it on the ticket as a comment', function () {
+    [$user, , $issue] = agentProject();
+    $issue->forceFill(['readiness' => [
+        'ready' => false, 'can_start' => true, 'score' => 86, 'summary' => 'Almost.', 'missing' => [],
+        'questions' => ['Who may export?'], 'suggestions' => ['Admins only.'],
+        'fingerprint' => 'x', 'checked_at' => now()->toIso8601String(), 'checked_by' => null, 'posted' => false,
+    ]])->saveQuietly();
+    fakeGitHubActions();
+
+    $this->actingAs($user)->post("/issues/{$issue->identifier}/agent", ['context' => "Use fake data.\nNo export yet."])
+        ->assertRedirect()->assertSessionHasNoErrors();
+
+    Http::assertSent(fn (Request $request) => str_ends_with($request->url(), '/dispatches')
+        && str_ends_with($request['inputs']['ticket'], "- **Who may export?** Admins only.\n\n## Extra context from {$user->name} for this run\n\nWhere it disagrees with the ticket or the assumed answers above, follow this.\n\nUse fake data.\nNo export yet."));
+    expect($issue->comments()->sole())
+        ->user_id->toBe($user->id)
+        ->body->toBe("**Context given to Claude's run:**\n\nUse fake data.\nNo export yet.")
+        ->and($issue->refresh()->readiness['fingerprint'])->toBe($issue->readinessFingerprint())
+        ->and($issue->readiness['questions'])->toBe(['Who may export?']);
+});
+
+it('writes the context comment in the language of the person starting the run', function () {
+    [$user, , $issue] = agentProject();
+    $user->forceFill(['locale' => 'nl'])->save();
+    fakeGitHubActions();
+
+    $this->actingAs($user)->post("/issues/{$issue->identifier}/agent", ['context' => 'Gebruik nepdata.'])->assertRedirect()->assertSessionHasNoErrors();
+
+    expect($issue->comments()->sole()->body)->toBe("**Context meegegeven aan de run van Claude:**\n\nGebruik nepdata.")
+        ->and($issue->refresh()->readiness)->toBeNull();
+});
+
+it('leaves the ticket text and the comments alone without extra context', function (?string $context) {
+    [$user, , $issue] = agentProject();
+    fakeGitHubActions();
+
+    $this->actingAs($user)->post("/issues/{$issue->identifier}/agent", ['context' => $context])->assertRedirect()->assertSessionHasNoErrors();
+
+    Http::assertSent(fn (Request $request) => str_ends_with($request->url(), '/dispatches')
+        && ! str_contains($request['inputs']['ticket'], 'Extra context'));
+    expect($issue->comments()->count())->toBe(0);
+})->with(['missing' => null, 'only spaces' => "  \n "]);
+
+it('keeps no comment when the run does not start', function () {
+    [$user, , $issue] = agentProject();
+    fakeGitHubActions(dispatchStatus: 404);
+
+    $this->actingAs($user)->post("/issues/{$issue->identifier}/agent", ['context' => 'Use fake data.'])
+        ->assertRedirect()->assertSessionHasErrors('agent');
+
+    expect($issue->comments()->count())->toBe(0);
+});
+
+it('keeps the extra context whole when the ticket is too long for the run', function () {
+    [$user, , $issue] = agentProject();
+    $issue->forceFill(['description' => str_repeat('a', 60000)])->saveQuietly();
+    fakeGitHubActions();
+
+    $this->actingAs($user)->post("/issues/{$issue->identifier}/agent", ['context' => 'Gebruik nepdata: één lijst, geen “echte” namen.'])->assertRedirect();
+
+    Http::assertSent(fn (Request $request) => str_ends_with($request->url(), '/dispatches')
+        && mb_strlen($request['inputs']['ticket']) === 50000
+        && str_ends_with($request['inputs']['ticket'], 'Gebruik nepdata: één lijst, geen “echte” namen.'));
+});
+
+it('refuses extra context that is not text or too long', function (mixed $context) {
+    [$user, , $issue] = agentProject();
+    fakeGitHubActions();
+
+    $this->actingAs($user)->post("/issues/{$issue->identifier}/agent", ['context' => $context])->assertSessionHasErrors('context');
+
+    Http::assertNothingSent();
+    expect($issue->refresh()->status)->toBe(IssueStatus::Backlog);
+})->with(['too long' => str_repeat('a', 5001), 'a list' => [['a']]]);
+
 it('starts in another linked repository when one is picked, and refuses one that is not linked', function () {
     [$user, $project, $issue] = agentProject();
     $project->forceFill(['github_repos' => ['https://github.com/Ezomic/tracker', 'Ezomic/infra']])->save();

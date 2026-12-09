@@ -34,9 +34,11 @@ const props = defineProps<{
 
 const page = usePage();
 const error = computed(() => page.props.errors?.agent);
+const contextError = computed(() => page.props.errors?.context);
 const open = ref(false);
 const starting = ref(false);
 const chosen = ref(props.repository);
+const context = ref('');
 
 const warning = computed(() => {
     if (!props.readiness) {
@@ -53,9 +55,12 @@ const warning = computed(() => {
 function start(): void {
     router.post(
         store({ issue: props.identifier }).url,
-        { repository: chosen.value },
+        { repository: chosen.value, context: context.value },
         {
             preserveScroll: true,
+            onSuccess: () => {
+                context.value = '';
+            },
             onStart: () => {
                 starting.value = true;
             },
@@ -106,6 +111,23 @@ function start(): void {
                         </SelectContent>
                     </Select>
                 </div>
+                <div class="grid gap-2">
+                    <Label :for="`agent-context-${identifier}`">{{
+                        $t('agent.context')
+                    }}</Label>
+                    <textarea
+                        :id="`agent-context-${identifier}`"
+                        v-model="context"
+                        name="context"
+                        rows="4"
+                        maxlength="5000"
+                        :placeholder="$t('agent.contextPlaceholder')"
+                        class="flex w-full rounded-md border border-input bg-transparent px-3 py-2 text-sm shadow-xs outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 dark:bg-input/30"
+                    />
+                    <p class="text-xs text-muted-foreground">
+                        {{ $t('agent.contextHint') }}
+                    </p>
+                </div>
                 <p
                     v-if="warning"
                     class="rounded-md border border-amber-500/40 px-3 py-2 text-sm text-amber-700 dark:text-amber-400"
@@ -126,5 +148,8 @@ function start(): void {
             </DialogContent>
         </Dialog>
         <p v-if="error" class="text-sm text-destructive">{{ error }}</p>
+        <p v-if="contextError" class="text-sm text-destructive">
+            {{ contextError }}
+        </p>
     </section>
 </template>
