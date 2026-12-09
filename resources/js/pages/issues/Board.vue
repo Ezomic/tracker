@@ -18,6 +18,7 @@ import PriorityBars from '@/components/PriorityBars.vue';
 import ProjectLinks from '@/components/ProjectLinks.vue';
 import ReadinessBadge from '@/components/ReadinessBadge.vue';
 import StartStartableButton from '@/components/StartStartableButton.vue';
+import StartStatusChip from '@/components/StartStatusChip.vue';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -50,6 +51,7 @@ import {
     parentAfterDrop,
     summarizeEpics,
 } from '@/lib/epics';
+import { cannotStart, startStatus, startableFirst } from '@/lib/startStatus';
 import {
     board,
     reorder,
@@ -256,7 +258,11 @@ const issuesByColumn = computed(() => {
     const grouped = new Map<string, BoardIssue[]>();
 
     for (const column of columns.value) {
-        grouped.set(column.key, cards.value.filter(column.match));
+        // Startable backlog cards lead; the rest keep their order below them.
+        grouped.set(
+            column.key,
+            startableFirst(cards.value.filter(column.match)),
+        );
     }
 
     return grouped;
@@ -558,6 +564,9 @@ function onDrop(event: DragEvent, column: BoardColumn) {
                                     ? 'border-primary opacity-60'
                                     : 'border-sidebar-border/70 dark:border-sidebar-border',
                                 issue.archivedAt ? 'opacity-60' : '',
+                                cannotStart(issue)
+                                    ? 'opacity-55 hover:opacity-100'
+                                    : '',
                                 hoverClass(issue),
                             ]"
                             :style="hoverStyle(issue)"
@@ -579,11 +588,16 @@ function onDrop(event: DragEvent, column: BoardColumn) {
                                     :percent="issue.devProgress"
                                 />
                                 <ReadinessBadge
-                                    v-else-if="issue.ready != null"
+                                    v-else-if="
+                                        issue.ready != null &&
+                                        (startStatus(issue) === null ||
+                                            issue.readinessScore != null)
+                                    "
                                     :ready="issue.ready"
                                     :score="issue.readinessScore ?? null"
                                     :can-start="
-                                        issue.readinessCanStart ?? false
+                                        startStatus(issue) === null &&
+                                        (issue.readinessCanStart ?? false)
                                     "
                                 />
                                 <Badge
@@ -637,6 +651,12 @@ function onDrop(event: DragEvent, column: BoardColumn) {
                             >
                                 {{ issue.title }}
                             </span>
+
+                            <StartStatusChip
+                                v-if="startStatus(issue)"
+                                :status="startStatus(issue)!"
+                                :blocked-by="issue.blockedBy"
+                            />
 
                             <div
                                 v-if="issue.labels.length"
