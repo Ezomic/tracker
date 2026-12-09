@@ -3,45 +3,14 @@
 declare(strict_types=1);
 
 use App\Enums\IssueStatus;
-use App\Enums\OrganizationRole;
 use App\Enums\ProjectLevel;
 use App\Models\AzureSync;
 use App\Models\Issue;
 use App\Models\Project;
-use App\Models\User;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
 use Inertia\Testing\AssertableInertia;
-
-/**
- * A project in the trusted organization with Claude's repository chosen, its
- * owner, and a backlog ticket.
- *
- * @return array{0: User, 1: Project, 2: Issue}
- */
-function agentProject(): array
-{
-    config()->set('services.github.agent_token', 'ghp-test');
-    [$organization, $user] = organizationWith(OrganizationRole::Owner);
-    trustForDocsSync($organization);
-    $project = projectInOrganization($organization, $user, [
-        'key' => 'AGT',
-        'github_repos' => ['https://github.com/Ezomic/tracker'],
-        'agent_repo' => 'https://github.com/Ezomic/tracker',
-    ]);
-    $issue = Issue::factory()->create(['project_id' => $project->id, 'title' => 'Export to PDF', 'status' => IssueStatus::Backlog]);
-
-    return [$user, $project, $issue];
-}
-
-function fakeGitHubActions(int $dispatchStatus = 200, array $dispatchBody = ['workflow_run_id' => 7, 'html_url' => 'https://github.com/Ezomic/tracker/actions/runs/7']): void
-{
-    Http::fake([
-        'api.github.com/repos/Ezomic/tracker/actions/workflows/claude-ticket.yml/dispatches' => Http::response($dispatchBody, $dispatchStatus),
-        'api.github.com/repos/Ezomic/tracker' => Http::response(['default_branch' => 'main']),
-    ]);
-}
 
 it('starts the workflow on the default branch with the ticket, and moves the ticket to in progress', function () {
     [$user, , $issue] = agentProject();

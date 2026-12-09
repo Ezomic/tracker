@@ -20,6 +20,8 @@ final readonly class ClaudeUsageTag
 
     public const string NOTES = 'notes';
 
+    public const string AGENT_CONTEXT = 'agent_context';
+
     public function __construct(
         public string $feature,
         public ?int $projectId,

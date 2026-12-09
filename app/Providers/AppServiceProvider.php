@@ -95,6 +95,9 @@ class AppServiceProvider extends ServiceProvider
 
         // So is each readiness check.
         RateLimiter::for('readiness-checks', fn (Request $request): Limit => Limit::perHour(30)->by($this->apiRateKey($request)));
+
+        // The start dialog asks for a run context each time it opens; most answers come from the cache, so its own, roomier limit.
+        RateLimiter::for('agent-context-drafts', fn (Request $request): Limit => Limit::perHour(60)->by($this->apiRateKey($request)));
     }
 
     private function apiRateKey(Request $request): string

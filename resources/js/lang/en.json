@@ -188,7 +188,8 @@
             "readiness": "Readiness",
             "improve": "Improve",
             "notes": "Notes",
-            "drafting": "Drafting"
+            "drafting": "Drafting",
+            "agent_context": "Run context"
         }
     },
     "dashboard": {
@@ -404,6 +405,8 @@
         "context": "Extra context (optional)",
         "contextPlaceholder": "For example: use fake data for now, the real list comes later.",
         "contextHint": "Claude reads this after the ticket and follows it where they disagree. It is also kept on the ticket as your comment.",
+        "drafting": "AI is drafting context for this run…",
+        "draftFailed": "AI could not draft context. Write your own, or leave it empty.",
         "startAll": "Let Claude build startable ({n})",
         "startAllTitle": "Let Claude build {n} ticket? | Let Claude build {n} tickets?",
         "startAllBody": "Claude starts on every backlog ticket marked Ready or Can start, one pull request each, in the repository its readiness check picked, or else in {repository}. A ticket that needs several repositories goes on in the next one once its pull request is merged. Epics are skipped. It never merges. The tickets move to In progress."
