@@ -405,6 +405,8 @@
         "context": "Extra context (optional)",
         "contextPlaceholder": "For example: use fake data for now, the real list comes later.",
         "contextHint": "Claude reads this after the ticket and follows it where they disagree. It is also kept on the ticket as your comment.",
+        "blockedBy": "Needs this ticket done first: | Needs these tickets done first:",
+        "blockedByHint": "Claude would build on work that is not there yet. Start anyway only when that is what you want, and say so in the extra context.",
         "drafting": "AI is drafting context for this run…",
         "draftFailed": "AI could not draft context. Write your own, or leave it empty.",
         "readinessGain": "Readiness {before}% → {after}% (+{added}%) with the AI draft",

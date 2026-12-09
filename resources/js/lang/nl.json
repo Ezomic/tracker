@@ -405,6 +405,8 @@
         "context": "Extra context (optioneel)",
         "contextPlaceholder": "Bijvoorbeeld: gebruik voorlopig nepdata, de echte lijst volgt later.",
         "contextHint": "Claude leest dit na het ticket en volgt het waar die verschillen. Het blijft ook als jouw reactie op het ticket staan.",
+        "blockedBy": "Hier moet eerst dit ticket af zijn: | Hier moeten eerst deze tickets af zijn:",
+        "blockedByHint": "Claude bouwt dan voort op werk dat er nog niet is. Start alleen als dat de bedoeling is, en zeg dat in de extra context.",
         "drafting": "AI stelt context voor deze run op…",
         "draftFailed": "AI kon geen context opstellen. Schrijf zelf iets, of laat het leeg.",
         "readinessGain": "Gereedheid {before}% → {after}% (+{added}%) met het AI-concept",

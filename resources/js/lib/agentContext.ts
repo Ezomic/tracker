@@ -53,6 +53,27 @@ export async function requestAgentContext(
     }
 }
 
+export type Blocker = {
+    identifier: string;
+    title: string;
+    status: string;
+};
+
+/**
+ * The tickets this one is blocked by that are not done yet: Claude would
+ * build on work that is not there.
+ */
+export function openBlockers(
+    links: { relation: string; issue: Blocker }[],
+): Blocker[] {
+    return links
+        .filter(
+            (link) =>
+                link.relation === 'blocked_by' && link.issue.status !== 'done',
+        )
+        .map((link) => link.issue);
+}
+
 /**
  * The start dialog's context box and its AI draft. A draft only ever fills a
  * box the person has not edited, a newer request or a start makes an older
