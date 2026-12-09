@@ -9,7 +9,7 @@ use Illuminate\Support\Facades\Log;
 /**
  * Anthropic's list prices, in billionths of a dollar per token (dollars per
  * million tokens times 1000). Update this when the prices change; calls made
- * earlier keep the cost they were stored with.
+ * earlier keep the cost they were stored with (temporary CI check).
  */
 final class ClaudePricing
 {
