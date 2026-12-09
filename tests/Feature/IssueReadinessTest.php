@@ -69,9 +69,15 @@ it('computes the score, ready and can start from the checklist', function (mixed
     'clear where it applies' => [readinessCriteria('n/a', ['goal' => 'met', 'result' => 'met']), 100, true, true],
     'nothing applies' => [readinessCriteria('n/a'), 100, true, true],
     'open choices only' => [readinessCriteria('met', ['roles' => 'partial', 'errors' => 'partial']), 86, false, true],
-    'one point missing' => [readinessCriteria('met', ['errors' => 'missing']), 86, false, false],
-    'result only partly clear' => [readinessCriteria('met', ['result' => 'partial']), 93, false, false],
+    'only error cases missing' => [readinessCriteria('met', ['errors' => 'missing']), 86, false, true],
+    'result only partly clear' => [readinessCriteria('met', ['result' => 'partial']), 93, false, true],
+    'result partly clear and error cases missing' => [readinessCriteria('met', ['result' => 'partial', 'errors' => 'missing']), 79, false, true],
+    'result missing' => [readinessCriteria('met', ['result' => 'missing']), 86, false, false],
+    'goal only partly clear' => [readinessCriteria('met', ['goal' => 'partial']), 93, false, false],
     'goal missing' => [readinessCriteria('met', ['goal' => 'missing']), 86, false, false],
+    'roles missing' => [readinessCriteria('met', ['roles' => 'missing']), 86, false, false],
+    'fields missing' => [readinessCriteria('met', ['data' => 'missing']), 86, false, false],
+    'a contradiction' => [readinessCriteria('met', ['consistency' => 'missing']), 86, false, false],
     'unknown ratings count as missing' => [['goal' => 'met', 'result' => 'yes'], 14, false, false],
 ]);
 

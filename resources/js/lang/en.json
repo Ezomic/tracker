@@ -418,7 +418,7 @@
     },
     "readiness": {
         "canStart": "Can start",
-        "canStartHelp": "Goal and result are clear. The dev agent can begin, building with the suggested answers below and listing them in its pull request.",
+        "canStartHelp": "The goal is clear and nothing the writer must decide is missing. The dev agent can begin, building with the suggested answers below and listing them, and its own choices for error cases, in its pull request.",
         "criteria": {
             "goal": "Goal",
             "result": "Expected result",
