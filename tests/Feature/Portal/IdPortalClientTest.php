@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use App\Models\User;
 use App\Services\Portal\IdPortalClient;
+use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
 
@@ -109,4 +110,28 @@ it('caches the result for a user', function () {
 
     // One token call + one apps call, reused from cache on the second invocation.
     Http::assertSentCount(2);
+});
+
+it('gives up on ID after two seconds', function () {
+    $timeouts = [];
+
+    Http::fake(function ($request, array $options) use (&$timeouts) {
+        $timeouts[] = [$options['timeout'] ?? null, $options['connect_timeout'] ?? null];
+
+        return str_ends_with($request->url(), '/oauth/token')
+            ? Http::response(['access_token' => 'token-123', 'expires_in' => 900])
+            : Http::response(['applications' => [], 'categories' => []]);
+    });
+
+    app(IdPortalClient::class)->appsFor(User::factory()->create());
+
+    expect($timeouts)->toBe([[2, 2], [2, 2]]);
+});
+
+it('returns an empty result when ID times out', function () {
+    Http::fake(fn () => throw new ConnectionException('Operation timed out'));
+
+    $user = User::factory()->create();
+
+    expect(app(IdPortalClient::class)->appsFor($user))->toBe(['apps' => [], 'categories' => []]);
 });
