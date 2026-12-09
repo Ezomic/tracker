@@ -297,6 +297,8 @@ class Issue extends Model
             $this->title,
             $this->description,
             $this->comments()->orderBy('id')->pluck('body')->all(),
+            // Queried, not the relation: callers often have the issue without its project.
+            Project::query()->whereKey($this->project_id)->value('claude_context'),
         ]));
     }
 
