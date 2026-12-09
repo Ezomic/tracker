@@ -235,6 +235,7 @@ class IssueController extends Controller
 
         return [
             'ready' => $readiness['ready'],
+            'score' => $readiness['score'] ?? null,
             'summary' => $readiness['summary'],
             'missing' => $readiness['missing'],
             'questions' => $readiness['questions'],
@@ -742,6 +743,7 @@ class IssueController extends Controller
             'archiveReason' => $issue->archive_reason,
             'azureBoard' => $issue->azure_board,
             'ready' => $issue->readiness['ready'] ?? null,
+            'readinessScore' => $issue->readiness['score'] ?? null,
             'childrenCount' => $issue->children_count
                 ?? ($issue->relationLoaded('children') ? $issue->children->count() : 0),
             'childrenDoneCount' => Cast::int($issue->getAttribute('children_done_count') ?? 0),

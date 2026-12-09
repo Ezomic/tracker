@@ -1,8 +1,6 @@
 <script setup lang="ts">
 import { Head, Link, router, usePage } from '@inertiajs/vue3';
 import {
-    CircleAlert,
-    CircleCheck,
     Layers,
     NotebookText,
     PanelRightClose,
@@ -17,6 +15,7 @@ import LabelBadge from '@/components/LabelBadge.vue';
 import NotesPanel from '@/components/NotesPanel.vue';
 import PriorityBars from '@/components/PriorityBars.vue';
 import ProjectLinks from '@/components/ProjectLinks.vue';
+import ReadinessBadge from '@/components/ReadinessBadge.vue';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -549,26 +548,11 @@ function onDrop(event: DragEvent, column: BoardColumn) {
                                 >
                                     {{ issue.identifier }}
                                 </span>
-                                <span
+                                <ReadinessBadge
                                     v-if="issue.ready != null"
-                                    class="inline-flex shrink-0"
-                                    :title="
-                                        issue.ready
-                                            ? $t('board.ready')
-                                            : $t('board.needsInfo')
-                                    "
-                                >
-                                    <CircleCheck
-                                        v-if="issue.ready"
-                                        class="size-3.5 text-emerald-600 dark:text-emerald-400"
-                                        :aria-label="$t('board.ready')"
-                                    />
-                                    <CircleAlert
-                                        v-else
-                                        class="size-3.5 text-amber-600 dark:text-amber-400"
-                                        :aria-label="$t('board.needsInfo')"
-                                    />
-                                </span>
+                                    :ready="issue.ready"
+                                    :score="issue.readinessScore ?? null"
+                                />
                                 <Badge
                                     v-if="issue.originatingReport"
                                     variant="secondary"

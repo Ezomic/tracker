@@ -37,6 +37,7 @@ class CheckIssueReadinessAction
 
         $issue->forceFill(['readiness' => [
             'ready' => $verdict['ready'],
+            'score' => $this->score($verdict['ready'], $verdict['score'] ?? null),
             'summary' => is_string($verdict['summary'] ?? null) ? trim($verdict['summary']) : '',
             'missing' => $this->strings($verdict['missing'] ?? null),
             'questions' => $questions,
@@ -50,6 +51,19 @@ class CheckIssueReadinessAction
         if ($user !== null) {
             $issue->recordActivity('readiness_checked', ['ready' => $verdict['ready']], $user->id);
         }
+    }
+
+    /**
+     * A ready ticket is 100; one that is not stays below it, whatever Claude
+     * said, so the percentage and the verdict never disagree.
+     */
+    private function score(bool $ready, mixed $score): ?int
+    {
+        if ($ready) {
+            return 100;
+        }
+
+        return is_int($score) ? max(0, min(99, $score)) : null;
     }
 
     /**

@@ -8,6 +8,7 @@ import {
 } from '@lucide/vue';
 import { computed, ref } from 'vue';
 import ImproveTicketDialog from '@/components/ImproveTicketDialog.vue';
+import ReadinessBadge from '@/components/ReadinessBadge.vue';
 import ReadinessQuestions from '@/components/ReadinessQuestions.vue';
 import { Button } from '@/components/ui/button';
 import { Spinner } from '@/components/ui/spinner';
@@ -107,12 +108,17 @@ const checkedAt = computed(() =>
                     class="mt-0.5 size-4 shrink-0 text-amber-600 dark:text-amber-400"
                 />
                 <div class="grid gap-1">
-                    <p class="text-sm font-medium">
+                    <p class="flex items-center gap-2 text-sm font-medium">
                         {{
                             readiness.ready
                                 ? $t('readiness.ready')
                                 : $t('readiness.notReady')
                         }}
+                        <ReadinessBadge
+                            v-if="readiness.score !== null"
+                            :ready="readiness.ready"
+                            :score="readiness.score"
+                        />
                     </p>
                     <p class="text-sm text-muted-foreground">
                         {{ readiness.summary }}
