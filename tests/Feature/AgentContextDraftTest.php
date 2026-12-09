@@ -35,9 +35,12 @@ function draftableAgentTicket(): array
     return [$user, $issue];
 }
 
-function fakeContextDrafter(string|AgentContextDraftFailed $result): FakeAgentContextDrafter
+/**
+ * @param  array<string, string>  $criteria
+ */
+function fakeContextDrafter(string|AgentContextDraftFailed $result, array $criteria = []): FakeAgentContextDrafter
 {
-    $drafter = new FakeAgentContextDrafter($result);
+    $drafter = new FakeAgentContextDrafter($result, $criteria);
     app()->instance(AgentContextDrafter::class, $drafter);
 
     return $drafter;
@@ -54,7 +57,7 @@ it('drafts context for the run from the ticket, its open questions and the repos
 
     $this->actingAs($user)->postJson("/issues/{$issue->identifier}/agent/context")
         ->assertOk()
-        ->assertExactJson(['context' => "- Use fake data for the list.\n- Admins only."]);
+        ->assertJsonPath('context', "- Use fake data for the list.\n- Admins only.");
 
     expect($drafter->tickets[0])->toContain('Export to PDF')
         ->toContain("## What an earlier check found missing\n\n- Missing: The export list\n- Question: Who may export? Suggested: Admins only.")
@@ -91,7 +94,7 @@ it('asks Claude once per version of the ticket', function () {
     $drafter = fakeContextDrafter('- Use fake data.');
 
     $this->actingAs($user)->postJson("/issues/{$issue->identifier}/agent/context")->assertOk();
-    $this->actingAs($user)->postJson("/issues/{$issue->identifier}/agent/context")->assertOk()->assertExactJson(['context' => '- Use fake data.']);
+    $this->actingAs($user)->postJson("/issues/{$issue->identifier}/agent/context")->assertOk()->assertJsonPath('context', '- Use fake data.');
     expect($drafter->tickets)->toHaveCount(1);
 
     $issue->update(['description' => 'Now with a list of columns.']);
@@ -146,11 +149,42 @@ it('drafts for a picked linked repository, and refuses one that is not linked', 
         ->and($drafter->tickets[0])->toContain('This run works in Ezomic/site.');
 });
 
+it('gives the readiness score now and as the draft would make it, never lower', function () {
+    [$user, $issue] = draftableAgentTicket();
+    $current = ['goal' => 'met', 'result' => 'met', 'acceptance' => 'partial', 'roles' => 'n/a', 'data' => 'partial', 'errors' => 'partial', 'consistency' => 'met', 'buildable' => 'missing'];
+    $issue->forceFill(['readiness' => [
+        'ready' => false, 'can_start' => false, 'score' => 64, 'criteria' => $current, 'summary' => 'Not yet.', 'missing' => ['The export'], 'questions' => [], 'suggestions' => [],
+        'fingerprint' => 'x', 'checked_at' => now()->toIso8601String(), 'checked_by' => null, 'posted' => false,
+    ]])->saveQuietly();
+    $drafter = fakeContextDrafter('- Aanname: gebruik nepdata.', [
+        'goal' => 'partial', 'result' => 'met', 'acceptance' => 'n/a', 'roles' => 'met',
+        'data' => 'met', 'errors' => 'met', 'consistency' => 'met', 'buildable' => 'met',
+    ]);
+
+    $this->actingAs($user)->postJson("/issues/{$issue->identifier}/agent/context")
+        ->assertOk()
+        ->assertExactJson(['context' => '- Aanname: gebruik nepdata.', 'score_before' => 64, 'score_after' => 93]);
+
+    expect($drafter->tickets[0])->toContain("## Current checklist ratings\n\n- goal: met\n- result: met\n- acceptance: partial\n- roles: n/a\n- data: partial\n- errors: partial\n- consistency: met\n- buildable: missing");
+});
+
+it('scores the draft alone when the ticket was never checked', function () {
+    [$user, $issue] = draftableAgentTicket();
+    fakeContextDrafter('- Use fake data.', [
+        'goal' => 'met', 'result' => 'met', 'acceptance' => 'met', 'roles' => 'n/a',
+        'data' => 'partial', 'errors' => 'met', 'consistency' => 'met', 'buildable' => 'met',
+    ]);
+
+    $this->actingAs($user)->postJson("/issues/{$issue->identifier}/agent/context")
+        ->assertOk()
+        ->assertExactJson(['context' => '- Use fake data.', 'score_before' => null, 'score_after' => 93]);
+});
+
 it('answers an empty draft when there is nothing to add', function () {
     [$user, $issue] = draftableAgentTicket();
     fakeContextDrafter('');
 
-    $this->actingAs($user)->postJson("/issues/{$issue->identifier}/agent/context")->assertOk()->assertExactJson(['context' => '']);
+    $this->actingAs($user)->postJson("/issues/{$issue->identifier}/agent/context")->assertOk()->assertJsonPath('context', '');
 });
 
 it('says so when Claude cannot draft, and does not keep the failure', function () {
@@ -162,7 +196,7 @@ it('says so when Claude cannot draft, and does not keep the failure', function (
         ->assertExactJson(['message' => __('AI could not draft context for this run. Write your own, or leave it empty.')]);
 
     $drafter = fakeContextDrafter('- Retry worked.');
-    $this->actingAs($user)->postJson("/issues/{$issue->identifier}/agent/context")->assertOk()->assertExactJson(['context' => '- Retry worked.']);
+    $this->actingAs($user)->postJson("/issues/{$issue->identifier}/agent/context")->assertOk()->assertJsonPath('context', '- Retry worked.');
     expect($drafter->tickets)->toHaveCount(1);
 });
 
@@ -206,7 +240,7 @@ it('asks Claude with the drafting model and a one-field schema, and trims the an
     $history = [];
     $stack = HandlerStack::create(new MockHandler([new Response(200, ['Content-Type' => 'application/json'], (string) json_encode([
         'id' => 'msg_test', 'type' => 'message', 'role' => 'assistant', 'model' => 'claude-opus-5-5',
-        'content' => [['type' => 'text', 'text' => '{"context":"  - Gebruik nepdata.  "}']],
+        'content' => [['type' => 'text', 'text' => '{"context":"  - Gebruik nepdata.  ","criteria":{"goal":"met","result":"met","acceptance":"met","roles":"n/a","data":"met","errors":"partial","consistency":"met","buildable":"met"}}']],
         'stop_reason' => 'end_turn', 'stop_sequence' => null, 'usage' => ['input_tokens' => 10, 'output_tokens' => 10],
     ]))]));
     $stack->push(Middleware::history($history));
@@ -215,10 +249,10 @@ it('asks Claude with the drafting model and a one-field schema, and trims the an
 
     $body = json_decode((string) $history[0]['request']->getBody(), true);
     expect(ClaudeUsage::query()->sole()->feature)->toBe('agent_context');
-    expect($text)->toBe('- Gebruik nepdata.')
+    expect($text)->toBe(['context' => '- Gebruik nepdata.', 'criteria' => ['goal' => 'met', 'result' => 'met', 'acceptance' => 'met', 'roles' => 'n/a', 'data' => 'met', 'errors' => 'partial', 'consistency' => 'met', 'buildable' => 'met']])
         ->and($body['model'])->toBe('claude-opus-5-5')
         ->and($body['system'])->toContain('coding agent')
-        ->and($body['output_config']['format']['schema']['required'])->toBe(['context']);
+        ->and($body['output_config']['format']['schema']['required'])->toBe(['context', 'criteria']);
 });
 
 it('fails on an unreadable or cut-off answer', function (string $text, string $stopReason) {
@@ -232,7 +266,8 @@ it('fails on an unreadable or cut-off answer', function (string $text, string $s
     (new ClaudeAgentContextDrafter(new Guzzle(['handler' => $stack])))->draft('# TRACK-1', new ClaudeUsageTag(ClaudeUsageTag::AGENT_CONTEXT, null, null));
 })->throws(AgentContextDraftFailed::class)->with([
     'not json' => ['Here you go', 'end_turn'],
-    'no context field' => ['{"text":"x"}', 'end_turn'],
+    'no context field' => ['{"text":"x","criteria":{}}', 'end_turn'],
+    'no ratings' => ['{"context":"- Use fake data."}', 'end_turn'],
     'cut off' => ['{"context":"- Use', 'max_tokens'],
     'refused' => ['', 'refusal'],
 ]);

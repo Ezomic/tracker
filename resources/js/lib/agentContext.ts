@@ -1,7 +1,10 @@
-import { ref } from 'vue';
+import { ref, watch } from 'vue';
 import { xsrfToken } from '@/lib/issueDraft';
 
-export type AgentContextResult = { context: string } | { error: string | null };
+export type ReadinessGain = { before: number | null; after: number };
+
+export type AgentContextResult =
+    { context: string; gain: ReadinessGain | null } | { error: string | null };
 
 /**
  * Ask the AI for extra context for a run in the repository. Nothing is saved;
@@ -28,7 +31,19 @@ export async function requestAgentContext(
         const body = await response.json().catch(() => null);
 
         if (response.ok && typeof body?.context === 'string') {
-            return { context: body.context };
+            return {
+                context: body.context,
+                gain:
+                    typeof body.score_after === 'number'
+                        ? {
+                              before:
+                                  typeof body.score_before === 'number'
+                                      ? body.score_before
+                                      : null,
+                              after: body.score_after,
+                          }
+                        : null,
+            };
         }
 
         // Only our own failure carries a message meant for people; a throttle's is not translated.
@@ -56,14 +71,21 @@ export function createContextDraft(
     const drafting = ref(false);
     const failed = ref(false);
     const message = ref<string | null>(null);
+    /** The readiness score now and with the draft, while the box holds a draft. */
+    const gain = ref<ReadinessGain | null>(null);
+    const edited = ref(false);
     let lastDraft = '';
     let draftedFor: string | null = null;
     let generation = 0;
 
-    const edited = (): boolean => text.value !== lastDraft;
+    const isEdited = (): boolean => text.value !== lastDraft;
+
+    watch(text, () => {
+        edited.value = isEdited();
+    });
 
     async function draft(repository: string): Promise<void> {
-        if (edited() || (draftedFor === repository && !failed.value)) {
+        if (isEdited() || (draftedFor === repository && !failed.value)) {
             return;
         }
 
@@ -71,6 +93,7 @@ export function createContextDraft(
         // Another repository's draft says what to do there, not here.
         text.value = lastDraft = '';
         draftedFor = null;
+        gain.value = null;
         drafting.value = true;
         failed.value = false;
         message.value = null;
@@ -83,13 +106,14 @@ export function createContextDraft(
 
         drafting.value = false;
 
-        if (edited()) {
+        if (isEdited()) {
             return;
         }
 
         if ('context' in result) {
             text.value = lastDraft = result.context;
             draftedFor = repository;
+            gain.value = result.gain;
 
             return;
         }
@@ -109,9 +133,20 @@ export function createContextDraft(
         stop();
         text.value = lastDraft = '';
         draftedFor = null;
+        gain.value = null;
         failed.value = false;
         message.value = null;
     }
 
-    return { text, drafting, failed, message, draft, stop, clear };
+    return {
+        text,
+        drafting,
+        failed,
+        message,
+        gain,
+        edited,
+        draft,
+        stop,
+        clear,
+    };
 }

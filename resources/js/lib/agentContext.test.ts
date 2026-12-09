@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { nextTick } from 'vue';
 import type { AgentContextResult } from './agentContext';
 import { createContextDraft, requestAgentContext } from './agentContext';
 
@@ -28,7 +29,7 @@ describe('requestAgentContext', () => {
             'XSRF-TOKEN=abc%3D',
         );
 
-        expect(result).toEqual({ context: '- Use fake data.' });
+        expect(result).toEqual({ context: '- Use fake data.', gain: null });
         const [url, init] = fetchMock.mock.calls[0];
         expect(url).toBe('/issues/PB-1/agent/context');
         expect(init.method).toBe('POST');
@@ -41,6 +42,21 @@ describe('requestAgentContext', () => {
 
         expect(await requestAgentContext('/u', 'owner/app', '')).toEqual({
             context: '',
+            gain: null,
+        });
+    });
+
+    it('reads the readiness score now and with the draft', async () => {
+        respond(200, { context: '- A.', score_before: 57, score_after: 86 });
+        expect(await requestAgentContext('/u', 'owner/app', '')).toEqual({
+            context: '- A.',
+            gain: { before: 57, after: 86 },
+        });
+
+        respond(200, { context: '- A.', score_before: null, score_after: 86 });
+        expect(await requestAgentContext('/u', 'owner/app', '')).toEqual({
+            context: '- A.',
+            gain: { before: null, after: 86 },
         });
     });
 
@@ -101,7 +117,7 @@ describe('createContextDraft', () => {
 
         const done = box.draft('owner/app');
         expect(box.drafting.value).toBe(true);
-        await answer(0, { context: '- Use fake data.' });
+        await answer(0, { context: '- Use fake data.', gain: null });
         await done;
 
         expect(box.text.value).toBe('- Use fake data.');
@@ -114,7 +130,7 @@ describe('createContextDraft', () => {
 
         const done = box.draft('owner/app');
         box.text.value = 'My own words.';
-        await answer(0, { context: '- Use fake data.' });
+        await answer(0, { context: '- Use fake data.', gain: null });
         await done;
         expect(box.text.value).toBe('My own words.');
 
@@ -129,12 +145,12 @@ describe('createContextDraft', () => {
 
         const first = box.draft('owner/app');
         const second = box.draft('owner/site');
-        await answer(0, { context: '- App part.' });
+        await answer(0, { context: '- App part.', gain: null });
         await first;
         expect(box.text.value).toBe('');
         expect(box.drafting.value).toBe(true);
 
-        await answer(1, { context: '- Site part.' });
+        await answer(1, { context: '- Site part.', gain: null });
         await second;
         expect(box.text.value).toBe('- Site part.');
         expect(box.drafting.value).toBe(false);
@@ -145,7 +161,7 @@ describe('createContextDraft', () => {
         const box = createContextDraft(request);
 
         const first = box.draft('owner/app');
-        await answer(0, { context: '- App part.' });
+        await answer(0, { context: '- App part.', gain: null });
         await first;
         const second = box.draft('owner/site');
         expect(box.text.value).toBe('');
@@ -168,7 +184,7 @@ describe('createContextDraft', () => {
         expect(box.message.value).toBeNull();
 
         const second = box.draft('owner/app');
-        await answer(1, { context: '- App part.' });
+        await answer(1, { context: '- App part.', gain: null });
         await second;
         await box.draft('owner/app');
 
@@ -184,13 +200,49 @@ describe('createContextDraft', () => {
         box.stop();
         expect(box.drafting.value).toBe(false);
         box.clear();
-        await answer(0, { context: '- Too late.' });
+        await answer(0, { context: '- Too late.', gain: null });
         await done;
         expect(box.text.value).toBe('');
 
         const next = box.draft('owner/app');
-        await answer(1, { context: '- Fresh.' });
+        await answer(1, { context: '- Fresh.', gain: null });
         await next;
         expect(box.text.value).toBe('- Fresh.');
+    });
+
+    it('keeps the readiness gain with its draft, and says when the box was edited', async () => {
+        const { request, answer } = pending();
+        const box = createContextDraft(request);
+
+        const first = box.draft('owner/app');
+        await answer(0, {
+            context: '- App part.',
+            gain: { before: 57, after: 86 },
+        });
+        await first;
+        expect(box.gain.value).toEqual({ before: 57, after: 86 });
+        expect(box.edited.value).toBe(false);
+
+        box.text.value = '- App part, edited.';
+        await nextTick();
+        expect(box.edited.value).toBe(true);
+        expect(box.gain.value).toEqual({ before: 57, after: 86 });
+
+        box.clear();
+        await nextTick();
+        expect(box.gain.value).toBeNull();
+        expect(box.edited.value).toBe(false);
+    });
+
+    it('drops the gain of another repository while drafting the new one', async () => {
+        const { request, answer } = pending();
+        const box = createContextDraft(request);
+
+        const first = box.draft('owner/app');
+        await answer(0, { context: '- App.', gain: { before: 50, after: 75 } });
+        await first;
+        void box.draft('owner/site');
+
+        expect(box.gain.value).toBeNull();
     });
 });
