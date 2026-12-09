@@ -5,6 +5,7 @@ declare(strict_types=1);
 use App\Actions\CreateIssueAction;
 use App\Enums\IssueType;
 use App\Enums\ProjectLevel;
+use App\Models\AzureSync;
 use App\Models\Commit;
 use App\Models\Project;
 
@@ -114,4 +115,20 @@ it('shows commits in the issue timeline', function () {
                 )
             )
         );
+});
+
+it('records commits pushed to the branch named after an Azure work item', function () {
+    $project = Project::factory()->create(['key' => 'PB', 'github_repos' => ['owner/repo']]);
+    $issue = (new CreateIssueAction)->handle($project, 'Task', IssueType::Feature);
+    $issue->forceFill(['source' => AzureSync::SOURCE, 'external_ref' => '12'])->saveQuietly();
+
+    sendPush($this, pushPayload('feature/AB12-roles', [[
+        'id' => 'b1b2c3d4e5f6a1b2c3d4',
+        'message' => 'roles',
+        'author' => ['name' => 'Ada'],
+        'url' => 'https://github.com/owner/repo/commit/b1b2c3d4e5f6a1b2c3d4',
+        'timestamp' => '2026-07-18T10:00:00Z',
+    ]]))->assertNoContent();
+
+    expect(Commit::query()->sole()->issue_id)->toBe($issue->id);
 });
