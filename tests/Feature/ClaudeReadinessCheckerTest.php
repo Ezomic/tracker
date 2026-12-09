@@ -63,6 +63,7 @@ it('sends the ticket with the instructions and a strict schema, and returns the 
         ->and($body['output_config']['effort'])->toBe('low')
         ->and($body['output_config']['format']['schema']['required'])->toBe(['ready', 'score', 'summary', 'missing', 'questions', 'suggestions'])
         ->and($body['system'])->toContain('suggestions: for each question, in the same order')
+        ->and($body['system'])->toContain('They are settled: never ask a question again that a decision answers')
         ->and($body['output_config']['format']['schema']['additionalProperties'])->toBeFalse();
 });
 

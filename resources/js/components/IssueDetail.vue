@@ -172,15 +172,15 @@ function descriptionImage(src: string): string {
 }
 
 function addAnswers(answers: ReadinessAnswer[]): void {
-    void replaceDescription(
-        withDecisions(
-            form.description,
-            t('readiness.decisionsHeading'),
-            answers,
-        ),
-        'before_answers',
-        true,
+    const description = withDecisions(
+        form.description,
+        t('readiness.decisionsHeading'),
+        answers,
     );
+
+    if (description !== form.description) {
+        void replaceDescription(description, 'before_answers', true);
+    }
 }
 
 async function replaceDescription(

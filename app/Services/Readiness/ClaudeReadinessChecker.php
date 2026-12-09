@@ -36,6 +36,8 @@ final class ClaudeReadinessChecker implements ReadinessChecker
 
         A ticket is ready when a developer knows what to change, what the result should look like, and how to tell it is done. For a bug that means what happens, what should happen instead, and where or how it shows up. Small, plain tickets ("fix the typo on the login page") are ready as they are: do not ask for detail the work does not need, and do not ask about implementation choices a developer can make on their own. What the project context settles counts as known: do not list it as missing or ask about it.
 
+        A section headed Decisions (Beslissingen in Dutch) holds answers the writer accepted to earlier questions. They are settled: never ask a question again that a decision answers, also not reworded. Where a decision conflicts with an image or with the rest of the ticket, name that conflict once under missing, saying which decision and what it conflicts with, and ask which one holds. Decisions that settle what was missing raise the score.
+
         Write in the language of the ticket's title and description, also when these instructions or the project context are in another language.
         - ready: true or false.
         - score: a whole number from 0 to 100 for how much of what a developer needs is in the ticket: 100 when ready, around 50 when the goal is clear but important behaviour is open, below 20 when it is little more than a title.

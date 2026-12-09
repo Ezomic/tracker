@@ -434,6 +434,7 @@
         "accept": "Accepteren",
         "accepted": "Geaccepteerd",
         "addAnswers": "{n} antwoord aan het ticket toevoegen | {n} antwoorden aan het ticket toevoegen",
+        "answersAdded": "Toegevoegd aan de beschrijving. Het ticket wordt opnieuw gecontroleerd.",
         "decisionsHeading": "Beslissingen"
     },
     "activity": {
