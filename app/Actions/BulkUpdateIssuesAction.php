@@ -118,6 +118,8 @@ class BulkUpdateIssuesAction
 
         if (array_key_exists('assignee_id', $changes)) {
             $attributes['assignee_id'] = $changes['assignee_id'] === null ? null : Cast::int($changes['assignee_id']);
+            // Unassigning also drops a typed-in name; assigning a member drops it anyway.
+            $attributes['assignee_name'] = null;
         }
 
         if (array_key_exists('archived', $changes)) {

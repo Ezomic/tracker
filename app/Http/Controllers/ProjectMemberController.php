@@ -10,6 +10,7 @@ use App\Models\Project;
 use App\Models\User;
 use App\Support\Cast;
 use Illuminate\Database\Eloquent\Relations\Pivot;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
@@ -47,6 +48,18 @@ class ProjectMemberController extends Controller
             'canManage' => $canManage,
             'currentUserId' => $this->currentUser($request)->id,
         ]);
+    }
+
+    /**
+     * Who an issue in the project can be assigned to, for the new-issue form.
+     */
+    public function options(Project $project): JsonResponse
+    {
+        $this->authorize('view', $project);
+
+        return response()->json($project->members()->orderBy('name')->get()
+            ->map(fn (User $user): array => ['id' => $user->id, 'name' => $user->name, 'email' => $user->email])
+            ->values());
     }
 
     public function store(StoreProjectMemberRequest $request, Project $project): RedirectResponse

@@ -174,8 +174,11 @@ class IssueController extends Controller
             description: $request->string('description')->toString() ?: null,
             parent: $parent,
             owner: $this->currentUser($request),
+            assignee: $request->filled('assignee_id') ? User::query()->find($request->integer('assignee_id')) : null,
             priority: $priority === null ? $template?->priority : IssuePriority::from(Cast::string($priority)),
             template: $template,
+            assigneeName: $request->string('assignee_name')->toString() ?: null,
+            reporterName: $request->string('reporter_name')->toString() ?: null,
         );
 
         if ($template !== null) {
@@ -766,6 +769,7 @@ class IssueController extends Controller
                 'name' => $issue->project->name,
             ],
             'owner' => $this->serializeUser($issue->relationLoaded('owner') ? $issue->owner : null),
+            'reporterName' => $issue->reporter_name,
             'externalReporter' => $issue->external_reporter,
             'originatingReport' => $issue->originatingReport(),
             'links' => $issue->relationLoaded('links') ? $issue->links->map(fn (IssueLink $link) => [
@@ -782,6 +786,7 @@ class IssueController extends Controller
             'watcherCount' => Cast::int($issue->getAttribute('watcher_count')),
             'watching' => (bool) $issue->getAttribute('watching'),
             'assignee' => $this->serializeUser($issue->relationLoaded('assignee') ? $issue->assignee : null),
+            'assigneeName' => $issue->assignee_name,
             'createdAt' => $issue->created_at?->toIso8601String(),
             'archivedAt' => $issue->archived_at?->toIso8601String(),
             'archiveReason' => $issue->archive_reason,

@@ -79,6 +79,9 @@ class UpdateIssueRequest extends FormRequest
                     }
                 },
             ],
+            // Someone with no account here. A member or a name, never both.
+            'assignee_name' => ['nullable', 'string', 'max:255', 'prohibits:assignee_id'],
+            'reporter_name' => ['nullable', 'string', 'max:255'],
             'labels' => ['array'],
             'labels.*' => [
                 'integer',

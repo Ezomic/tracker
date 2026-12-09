@@ -60,6 +60,12 @@ import { getInitials } from '@/composables/useInitials';
 import { openBlockers } from '@/lib/agentContext';
 import { azureAttachmentId } from '@/lib/azureImages';
 import { keepDescription } from '@/lib/issueImprove';
+import {
+    assigneeChoice,
+    assigneeFields,
+    pendingName,
+    reporterField,
+} from '@/lib/issuePeople';
 import { issueTabFrom, urlWithIssueTab } from '@/lib/issueTab';
 import type { IssueTab } from '@/lib/issueTab';
 import { withDecisions } from '@/lib/readinessAnswers';
@@ -154,11 +160,27 @@ const form = reactive({
     priority: props.issue.priority,
     // "" and "unassigned" stand in for null; the request normalises both back.
     parentId: props.issue.parent ? String(props.issue.parent.id) : '',
-    assigneeId: props.issue.assignee
-        ? String(props.issue.assignee.id)
-        : 'unassigned',
+    assigneeId: assigneeChoice(props.issue),
+    assigneeName: props.issue.assigneeName ?? '',
+    // Shows who filed it until someone else's name is typed in.
+    reporter: props.issue.reporterName ?? props.issue.owner?.name ?? '',
     labels: props.issue.labels.map((label) => label.id),
 });
+
+// A member or a typed-in name is the assignee, never both. Until a name is
+// typed the assignee is left out, so picking "someone else" changes nothing yet.
+function peopleFields(): Record<string, string> {
+    const reporter = {
+        reporter_name: reporterField(form.reporter, props.issue.owner?.name),
+    };
+
+    return pendingName(form.assigneeId, form.assigneeName)
+        ? reporter
+        : {
+              ...assigneeFields(form.assigneeId, form.assigneeName),
+              ...reporter,
+          };
+}
 
 const saveState = ref<'idle' | 'saving' | 'saved'>('idle');
 const errors = ref<Record<string, string>>({});
@@ -174,8 +196,7 @@ const save = useDebounceFn(() => {
             type: form.type,
             priority: form.priority,
             parent_id: form.parentId,
-            assignee_id:
-                form.assigneeId === 'unassigned' ? '' : form.assigneeId,
+            ...peopleFields(),
             labels: form.labels,
         },
         {
@@ -241,8 +262,7 @@ async function replaceDescription(
             type: form.type,
             priority: form.priority,
             parent_id: form.parentId,
-            assignee_id:
-                form.assigneeId === 'unassigned' ? '' : form.assigneeId,
+            ...peopleFields(),
             labels: form.labels,
         },
         {
@@ -678,9 +698,11 @@ const statusDot: Record<Issue['status'], string> = {
                             v-model:priority="form.priority"
                             v-model:type="form.type"
                             v-model:assignee-id="form.assigneeId"
+                            v-model:assignee-name="form.assigneeName"
                             :members="members"
                         />
                         <InputError :message="errors.assignee_id" />
+                        <InputError :message="errors.assignee_name" />
                     </div>
 
                     <div class="grid gap-1.5">
@@ -1064,12 +1086,37 @@ const statusDot: Record<Issue['status'], string> = {
                     </div>
 
                     <div class="grid gap-1.5">
-                        <Label class="text-xs text-muted-foreground">
-                            {{ $t('issue.owner') }}
+                        <Label
+                            for="reporter"
+                            class="text-xs text-muted-foreground"
+                        >
+                            {{ $t('issue.reporter') }}
                         </Label>
-                        <p class="text-sm">
-                            {{ issue.owner?.name ?? $t('issue.unknown') }}
+                        <Input
+                            id="reporter"
+                            v-model="form.reporter"
+                            maxlength="255"
+                            :placeholder="
+                                issue.owner?.name ?? $t('issue.unknown')
+                            "
+                        />
+                        <p
+                            v-if="
+                                issue.owner &&
+                                reporterField(
+                                    form.reporter,
+                                    issue.owner.name,
+                                ) !== ''
+                            "
+                            class="text-xs text-muted-foreground"
+                        >
+                            {{
+                                $t('issue.filedByMember', {
+                                    name: issue.owner.name,
+                                })
+                            }}
                         </p>
+                        <InputError :message="errors.reporter_name" />
                     </div>
 
                     <div v-if="groupedLinks.length > 0" class="grid gap-1.5">

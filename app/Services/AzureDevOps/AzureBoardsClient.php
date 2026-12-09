@@ -272,7 +272,25 @@ class AzureBoardsClient
             parentId: $parentId,
             changedAt: $this->moment($fields['System.ChangedDate'] ?? null),
             parentRelation: $parentRelation,
+            assignedTo: $this->person($fields['System.AssignedTo'] ?? null, 'displayName'),
+            assignedToLogin: $this->person($fields['System.AssignedTo'] ?? null, 'uniqueName'),
+            createdBy: $this->person($fields['System.CreatedBy'] ?? null, 'displayName'),
         );
+    }
+
+    /**
+     * One part of an identity field. Azure sends an object, or on older API
+     * versions a "Name <login>" string; a missing or odd value is just no one.
+     */
+    private function person(mixed $value, string $part): ?string
+    {
+        if (is_string($value) && preg_match('/^(.*?)\s*<([^>]+)>$/', $value, $match) === 1) {
+            $value = ['displayName' => $match[1], 'uniqueName' => $match[2]];
+        }
+
+        $text = is_array($value) ? ($value[$part] ?? null) : ($part === 'displayName' ? $value : null);
+
+        return is_string($text) && trim($text) !== '' ? mb_substr(trim($text), 0, 255) : null;
     }
 
     /**

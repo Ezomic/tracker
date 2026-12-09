@@ -72,6 +72,9 @@ class UpdateIssueApiRequest extends FormRequest
                     }
                 },
             ],
+            // A member or a name is the assignee, never both.
+            'assignee_name' => ['sometimes', 'nullable', 'string', 'max:255', 'prohibits:assignee'],
+            'reporter_name' => ['sometimes', 'nullable', 'string', 'max:255'],
             'labels' => ['sometimes', 'array'],
             'labels.*' => [
                 'string',

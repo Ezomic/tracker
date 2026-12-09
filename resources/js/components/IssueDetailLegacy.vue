@@ -39,6 +39,12 @@ import {
     SelectValue,
 } from '@/components/ui/select';
 import { getInitials } from '@/composables/useInitials';
+import {
+    assigneeChoice,
+    assigneeFields,
+    BY_NAME,
+    reporterField,
+} from '@/lib/issuePeople';
 import { archive, show, unarchive } from '@/routes/issues';
 import {
     destroy as destroyComment,
@@ -212,13 +218,14 @@ const doneChildrenCount = computed(
 const description = ref(props.issue.description ?? '');
 
 // The Select needs a non-empty value, so "unassigned" stands in for null and
-// the hidden input submits an empty value the request normalises back to null.
-const assigneeId = ref(
-    props.issue.assignee ? String(props.issue.assignee.id) : 'unassigned',
-);
+// the hidden inputs submit empty values the request normalises back to null.
+// A member or a typed-in name is the assignee, never both.
+const assigneeId = ref(assigneeChoice(props.issue));
+const assigneeName = ref(props.issue.assigneeName ?? '');
 const submittedAssignee = computed(() =>
-    assigneeId.value === 'unassigned' ? '' : assigneeId.value,
+    assigneeFields(assigneeId.value, assigneeName.value),
 );
+const reporter = ref(props.issue.reporterName ?? props.issue.owner?.name ?? '');
 
 const statusDot: Record<Issue['status'], string> = {
     backlog: 'bg-muted-foreground/50',
@@ -386,7 +393,12 @@ const statusDot: Record<Issue['status'], string> = {
                     <input
                         type="hidden"
                         name="assignee_id"
-                        :value="submittedAssignee"
+                        :value="submittedAssignee.assignee_id"
+                    />
+                    <input
+                        type="hidden"
+                        name="assignee_name"
+                        :value="submittedAssignee.assignee_name"
                     />
                     <Select v-model="assigneeId">
                         <SelectTrigger id="assignee" class="w-full">
@@ -403,18 +415,41 @@ const statusDot: Record<Issue['status'], string> = {
                             >
                                 {{ person.name }}
                             </SelectItem>
+                            <SelectItem :value="BY_NAME">
+                                {{ $t('issue.assigneeByName') }}
+                            </SelectItem>
                         </SelectContent>
                     </Select>
+                    <Input
+                        v-if="assigneeId === BY_NAME"
+                        v-model="assigneeName"
+                        maxlength="255"
+                        :aria-label="$t('issue.assigneeName')"
+                        :placeholder="$t('issue.assigneeNamePlaceholder')"
+                    />
                     <InputError :message="errors.assignee_id" />
+                    <InputError :message="errors.assignee_name" />
                 </div>
 
                 <div class="grid gap-1.5">
-                    <Label class="text-xs text-muted-foreground">{{
-                        $t('issue.owner')
-                    }}</Label>
-                    <p class="text-sm">
-                        {{ issue.owner?.name ?? $t('issue.unknown') }}
-                    </p>
+                    <Label
+                        for="legacy-reporter"
+                        class="text-xs text-muted-foreground"
+                    >
+                        {{ $t('issue.reporter') }}
+                    </Label>
+                    <input
+                        type="hidden"
+                        name="reporter_name"
+                        :value="reporterField(reporter, issue.owner?.name)"
+                    />
+                    <Input
+                        id="legacy-reporter"
+                        v-model="reporter"
+                        maxlength="255"
+                        :placeholder="issue.owner?.name ?? $t('issue.unknown')"
+                    />
+                    <InputError :message="errors.reporter_name" />
                 </div>
 
                 <div v-if="issue.template" class="grid gap-1.5">

@@ -322,6 +322,13 @@ final class FakeAzureBoards
             $fields['System.Description'] = $item['description'];
         }
 
+        // Identity fields, as Azure sends them: an object, or a "Name <login>" string.
+        foreach (['assigned_to' => 'System.AssignedTo', 'created_by' => 'System.CreatedBy'] as $key => $field) {
+            if (isset($item[$key])) {
+                $fields[$field] = $item[$key];
+            }
+        }
+
         $payload = ['id' => $item['id'], 'rev' => $item['rev'], 'fields' => $fields];
 
         if ($item['parent'] !== null) {

@@ -7,6 +7,7 @@ import { useI18n } from 'vue-i18n';
 import IssueViewToggle from '@/components/IssueViewToggle.vue';
 import LabelBadge from '@/components/LabelBadge.vue';
 import NewIssueDialog from '@/components/NewIssueDialog.vue';
+import PersonAvatar from '@/components/PersonAvatar.vue';
 import ProjectLinks from '@/components/ProjectLinks.vue';
 import SavedViews from '@/components/SavedViews.vue';
 import { Badge } from '@/components/ui/badge';
@@ -20,6 +21,7 @@ import {
     SelectTrigger,
     SelectValue,
 } from '@/components/ui/select';
+import { assigneePerson } from '@/lib/issuePeople';
 import { bulk, index, show } from '@/routes/issues';
 import type {
     EpicOption,
@@ -514,6 +516,10 @@ function applyBulk(changes: Record<string, unknown>) {
                             <Badge variant="outline" class="font-normal">
                                 {{ $t(`issueType.${issue.type}`) }}
                             </Badge>
+                            <PersonAvatar
+                                v-if="assigneePerson(issue)"
+                                :person="assigneePerson(issue)!"
+                            />
                         </div>
                     </Link>
                 </div>

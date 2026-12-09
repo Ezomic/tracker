@@ -111,6 +111,8 @@ export interface Issue {
         name: string;
     };
     owner: IssueUser | null;
+    /** Who reported it when that is not the member who filed it, e.g. a client. */
+    reporterName: string | null;
     /** Set when another app filed this on behalf of someone with no account here. */
     externalReporter: string | null;
     /** Relations to other issues, both directions already resolved. */
@@ -131,6 +133,8 @@ export interface Issue {
         url: string | null;
     } | null;
     assignee: IssueUser | null;
+    /** An assignee with no account here; never set together with `assignee`. */
+    assigneeName: string | null;
     createdAt: string;
     archivedAt: string | null;
     archiveReason: string | null;

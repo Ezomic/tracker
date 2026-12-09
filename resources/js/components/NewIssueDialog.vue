@@ -27,8 +27,21 @@ import {
 } from '@/components/ui/select';
 import { Spinner } from '@/components/ui/spinner';
 import { applyDraft, requestIssueDraft } from '@/lib/issueDraft';
+import {
+    assigneeFields,
+    BY_NAME,
+    reporterField,
+    UNASSIGNED,
+} from '@/lib/issuePeople';
+import { options as memberOptions } from '@/routes/projects/members';
 import { options as templateOptions } from '@/routes/templates';
-import type { EpicOption, Issue, IssueTemplate, Project } from '@/types';
+import type {
+    EpicOption,
+    Issue,
+    IssueTemplate,
+    IssueUser,
+    Project,
+} from '@/types';
 
 const DRAFT_TEXT_MAX = 10000;
 const priorities: Issue['priority'][] = [
@@ -62,6 +75,16 @@ const priority = ref<Issue['priority']>('none');
 
 const page = usePage();
 const { t } = useI18n();
+
+// The reporter starts as you; type a client's name to file it for them.
+const reporter = ref('');
+const assigneeId = ref<string>(UNASSIGNED);
+const assigneeName = ref('');
+const members = ref<IssueUser[]>([]);
+const people = computed(() => ({
+    ...assigneeFields(assigneeId.value, assigneeName.value),
+    reporter_name: reporterField(reporter.value, page.props.auth.user.name),
+}));
 const canDraft = computed(() =>
     (page.props.currentOrganization?.claudeProjectIds ?? []).some(
         (id) => String(id) === projectId.value,
@@ -124,8 +147,30 @@ watch(open, async (isOpen) => {
     }
 });
 
+// Who the issue can be assigned to, fetched per project as it is picked.
+watch(selectedProject, async (project) => {
+    members.value = [];
+    assigneeId.value = UNASSIGNED;
+
+    if (!project) {
+        return;
+    }
+
+    const response = await fetch(memberOptions({ project: project.key }).url, {
+        headers: { Accept: 'application/json' },
+        credentials: 'same-origin',
+    });
+
+    if (response.ok && selectedProject.value?.id === project.id) {
+        members.value = await response.json();
+    }
+});
+
 function choose(template: IssueTemplate | null) {
     chosen.value = template;
+    reporter.value = page.props.auth.user.name;
+    assigneeId.value = UNASSIGNED;
+    assigneeName.value = '';
     title.value = '';
     description.value = template?.description ?? '';
     type.value = template?.type ?? 'feature';
@@ -438,6 +483,71 @@ async function draft() {
                         </SelectContent>
                     </Select>
                     <InputError :message="errors.parent_id" />
+                </div>
+
+                <div class="grid gap-2 sm:grid-cols-2">
+                    <div class="grid content-start gap-2">
+                        <Label for="new-assignee">{{
+                            $t('issue.assignee')
+                        }}</Label>
+                        <input
+                            type="hidden"
+                            name="assignee_id"
+                            :value="people.assignee_id"
+                        />
+                        <input
+                            type="hidden"
+                            name="assignee_name"
+                            :value="people.assignee_name"
+                        />
+                        <Select v-model="assigneeId">
+                            <SelectTrigger id="new-assignee" class="w-full">
+                                <SelectValue />
+                            </SelectTrigger>
+                            <SelectContent>
+                                <SelectItem :value="UNASSIGNED">{{
+                                    $t('issue.unassigned')
+                                }}</SelectItem>
+                                <SelectItem
+                                    v-for="member in members"
+                                    :key="member.id"
+                                    :value="String(member.id)"
+                                >
+                                    {{ member.name }}
+                                </SelectItem>
+                                <SelectItem :value="BY_NAME">{{
+                                    $t('issue.assigneeByName')
+                                }}</SelectItem>
+                            </SelectContent>
+                        </Select>
+                        <Input
+                            v-if="assigneeId === BY_NAME"
+                            v-model="assigneeName"
+                            maxlength="255"
+                            :aria-label="$t('issue.assigneeName')"
+                            :placeholder="$t('issue.assigneeNamePlaceholder')"
+                        />
+                        <InputError :message="errors.assignee_id" />
+                        <InputError :message="errors.assignee_name" />
+                    </div>
+
+                    <div class="grid content-start gap-2">
+                        <Label for="new-reporter">{{
+                            $t('issue.reporter')
+                        }}</Label>
+                        <input
+                            type="hidden"
+                            name="reporter_name"
+                            :value="people.reporter_name"
+                        />
+                        <Input
+                            id="new-reporter"
+                            v-model="reporter"
+                            maxlength="255"
+                            :placeholder="page.props.auth.user.name"
+                        />
+                        <InputError :message="errors.reporter_name" />
+                    </div>
                 </div>
 
                 <div class="grid gap-2">
