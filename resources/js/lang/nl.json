@@ -393,8 +393,8 @@
         "delete": "Reactie verwijderen"
     },
     "agent": {
-        "start": "Laat Claude dit bouwen",
-        "confirmTitle": "Claude dit ticket laten bouwen?",
+        "start": "Laat AI dit ticket bouwen",
+        "confirmTitle": "AI dit ticket laten bouwen?",
         "confirmBody": "Claude begint in {repository} op de branch van dit ticket en opent een concept-pull request. Claude voegt nooit samen. Het ticket gaat naar In uitvoering.",
         "notChecked": "Dit ticket is nog niet gecontroleerd. Claude weet alleen wat er in het ticket staat.",
         "notReady": "Volgens de laatste controle ontbreekt er informatie in dit ticket.",
@@ -527,7 +527,7 @@
         "productionUrl": "Productie-URL",
         "githubRepos": "GitHub-repositories",
         "agentRepo": "Claude werkt in",
-        "agentRepoHelp": "De repository waarin Claude tickets bouwt als iemand op Laat Claude dit bouwen drukt. Die heeft de workflow claude-ticket nodig.",
+        "agentRepoHelp": "De repository waarin Claude tickets bouwt als iemand op Laat AI dit ticket bouwen drukt. Die heeft de workflow claude-ticket nodig.",
         "claude": "Claude gebruiken in dit project",
         "claudeContext": "Projectcontext voor Claude",
         "claudeContextPlaceholder": "Rollen en wat elke rol mag, lijsten met categorieën, termen die de klant gebruikt...",

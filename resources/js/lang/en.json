@@ -393,8 +393,8 @@
         "delete": "Delete comment"
     },
     "agent": {
-        "start": "Let Claude build this",
-        "confirmTitle": "Let Claude build this ticket?",
+        "start": "Let AI build this ticket",
+        "confirmTitle": "Let AI build this ticket?",
         "confirmBody": "Claude starts in {repository} on this ticket's branch and opens a draft pull request. It never merges. The ticket moves to In progress.",
         "notChecked": "This ticket has not been checked yet. Claude only knows what the ticket says.",
         "notReady": "The last check says this ticket needs more information.",
@@ -527,7 +527,7 @@
         "productionUrl": "Production URL",
         "githubRepos": "GitHub repos",
         "agentRepo": "Claude works in",
-        "agentRepoHelp": "The repo Claude builds tickets in when someone presses Let Claude build this. It needs the claude-ticket workflow.",
+        "agentRepoHelp": "The repo Claude builds tickets in when someone presses Let AI build this ticket. It needs the claude-ticket workflow.",
         "claude": "Use Claude in this project",
         "claudeContext": "Project context for Claude",
         "claudeContextPlaceholder": "Roles and what each may do, category lists, terms the client uses...",
