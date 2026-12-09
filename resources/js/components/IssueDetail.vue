@@ -55,6 +55,7 @@ import {
     SelectValue,
 } from '@/components/ui/select';
 import { getInitials } from '@/composables/useInitials';
+import { azureAttachmentId } from '@/lib/azureImages';
 import { keepDescription } from '@/lib/issueImprove';
 import { withDecisions } from '@/lib/readinessAnswers';
 import type { ReadinessAnswer } from '@/lib/readinessAnswers';
@@ -67,6 +68,7 @@ import {
     updateAzureBoard,
     updateStatus,
 } from '@/routes/issues';
+import { show as showAzureImage } from '@/routes/issues/azure-images';
 import {
     destroy as destroyComment,
     update as updateComment,
@@ -160,6 +162,15 @@ watch(form, save);
 // The current text is kept as a version first, so this step can be undone
 // from the history. Saved at once rather than on the autosave debounce, so a
 // readiness check that follows reads the new text.
+// Azure DevOps images need an Azure sign-in, so they load through the tracker.
+function descriptionImage(src: string): string {
+    const attachment = azureAttachmentId(src);
+
+    return attachment === null
+        ? src
+        : showAzureImage({ issue: props.issue.identifier, attachment }).url;
+}
+
 function addAnswers(answers: ReadinessAnswer[]): void {
     void replaceDescription(
         withDecisions(
@@ -615,6 +626,10 @@ const statusDot: Record<Issue['status'], string> = {
                     name="description"
                     :rows="3"
                     :placeholder="$t('newIssue.descriptionPlaceholder')"
+                    :initial-mode="
+                        form.description.trim() === '' ? 'write' : 'preview'
+                    "
+                    :image-url="descriptionImage"
                 />
                 <InputError :message="errors.description" />
             </div>
