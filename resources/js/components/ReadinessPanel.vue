@@ -149,6 +149,17 @@ const checkedAt = computed(() =>
                     <p class="text-sm text-muted-foreground">
                         {{ readiness.summary }}
                     </p>
+                    <p
+                        v-if="readiness.repositories.length"
+                        class="text-xs text-muted-foreground"
+                    >
+                        {{
+                            $t('readiness.repositories', {
+                                repositories:
+                                    readiness.repositories.join(' → '),
+                            })
+                        }}
+                    </p>
                 </div>
             </div>
 

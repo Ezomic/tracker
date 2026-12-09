@@ -219,7 +219,7 @@ class IssueController extends Controller
             'canCheckReadiness' => $this->currentUser($request)->can('update', $issue)
                 && $integrations->claude($issue->project),
             'agentRepository' => $this->currentUser($request)->can('update', $issue->project) && $integrations->agent($issue->project)
-                ? $issue->project->agentRepository()
+                ? $issue->nextAgentRepository() ?? $issue->project->agentRepository()
                 : null,
             'agentRepositories' => $this->currentUser($request)->can('update', $issue->project) && $integrations->agent($issue->project)
                 ? $issue->project->agentRepositories()
@@ -249,6 +249,8 @@ class IssueController extends Controller
             'questions' => $readiness['questions'],
             // Checks from before suggestions existed have none.
             'suggestions' => $readiness['suggestions'] ?? array_fill(0, count($readiness['questions']), ''),
+            // The repositories it is built in, in order; empty when the check named none.
+            'repositories' => ($readiness['repositories'] ?? []) === [] ? [] : $issue->agentRepositoryPlan(),
             'checkedAt' => $readiness['checked_at'],
             'checkedBy' => User::query()->whereKey($readiness['checked_by'])->value('name'),
             'posted' => $readiness['posted'],

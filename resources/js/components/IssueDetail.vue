@@ -467,6 +467,10 @@ function describeActivity(
             return t('activity.prMerged');
         case 'agent_started':
             return t('activity.agentStarted');
+        case 'agent_next_failed':
+            return t('activity.agentNextFailed', {
+                repository: data.repository,
+            });
         case 'agent_finished':
             return data.conclusion === 'success'
                 ? t('activity.agentFinished')
@@ -838,7 +842,9 @@ const statusDot: Record<Issue['status'], string> = {
                                         item.user?.name ??
                                         (item.type === 'azure_conflict'
                                             ? 'Azure Boards'
-                                            : item.type === 'agent_finished'
+                                            : item.type === 'agent_finished' ||
+                                                item.type ===
+                                                    'agent_next_failed'
                                               ? 'Claude'
                                               : $t('activity.someone'))
                                     }}

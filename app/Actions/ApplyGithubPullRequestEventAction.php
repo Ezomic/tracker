@@ -5,8 +5,10 @@ declare(strict_types=1);
 namespace App\Actions;
 
 use App\Enums\IssueStatus;
+use App\Jobs\StartNextAgentRunJob;
 use App\Models\Issue;
 use App\Models\WorkflowState;
+use App\Support\Cast;
 use App\Support\GithubIssueLookup;
 
 class ApplyGithubPullRequestEventAction
@@ -33,22 +35,49 @@ class ApplyGithubPullRequestEventAction
         $action = data_get($payload, 'action');
         $merged = data_get($payload, 'pull_request.merged', false);
         $prUrl = data_get($payload, 'pull_request.html_url');
+        // forBranch found the issue, so the repository is a linked one's name.
+        $repository = strtolower(Cast::string(data_get($payload, 'repository.full_name')));
 
         if (in_array($action, ['opened', 'reopened'], true)) {
             $this->moveTo($issue, IssueStatus::InReview);
             $issue->forceFill(['github_pr_url' => $prUrl])->save();
 
-            $issue->recordActivity('pr_opened', ['url' => $prUrl]);
+            $issue->recordActivity('pr_opened', ['url' => $prUrl, 'repository' => $repository]);
 
             return;
         }
 
         if ($action === 'closed' && $merged === true) {
-            $this->moveTo($issue, IssueStatus::Done);
             $issue->forceFill(['github_pr_url' => $prUrl])->save();
+            $issue->recordActivity('pr_merged', ['url' => $prUrl, 'repository' => $repository]);
 
-            $issue->recordActivity('pr_merged', ['url' => $prUrl]);
+            $next = $this->nextStep($issue, $repository);
+
+            if ($next !== null) {
+                StartNextAgentRunJob::dispatch($issue, $next);
+
+                return;
+            }
+
+            $this->moveTo($issue, IssueStatus::Done);
         }
+    }
+
+    /**
+     * The repository Claude goes on in, for a ticket Claude builds in several
+     * repositories in order (an API before the screen that calls it), when
+     * this merge finished one step of that plan and another is left.
+     */
+    private function nextStep(Issue $issue, string $merged): ?string
+    {
+        $plan = array_map(strtolower(...), $issue->agentRepositoryPlan());
+
+        if (count($plan) < 2 || ! in_array($merged, $plan, true)
+            || ! $issue->activities()->where('type', 'agent_started')->exists()) {
+            return null;
+        }
+
+        return $issue->nextAgentRepository();
     }
 
     /**

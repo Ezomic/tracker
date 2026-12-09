@@ -42,7 +42,7 @@ use Illuminate\Support\Str;
  * @property string|null $azure_board
  * @property int|null $azure_rev
  * @property array{title: string, description: string|null, description_hash: string|null, state: string, parent: int|null, board: string}|null $azure_synced
- * @property array{ready: bool, can_start?: bool, score?: int|null, criteria?: array<string, string>, summary: string, missing: list<string>, questions: list<string>, suggestions?: list<string>, fingerprint: string, checked_at: string, checked_by: int|null, posted: bool}|null $readiness
+ * @property array{ready: bool, can_start?: bool, score?: int|null, criteria?: array<string, string>, summary: string, missing: list<string>, questions: list<string>, suggestions?: list<string>, repositories?: list<string>, fingerprint: string, checked_at: string, checked_by: int|null, posted: bool}|null $readiness
  * @property IssuePriority $priority
  * @property IssueStatus $status
  * @property int|null $workflow_state_id
@@ -291,6 +291,70 @@ class Issue extends Model
      * What a readiness check reads, hashed: a check is out of date once this
      * differs from the one stored with it.
      */
+    /**
+     * The repositories Claude builds this ticket in, in order: what the last
+     * readiness check named among the project's, else the project's default.
+     *
+     * @return list<string>
+     */
+    public function agentRepositoryPlan(): array
+    {
+        $allowed = $this->project->agentRepositories();
+        $plan = array_values(array_filter(
+            $this->readiness['repositories'] ?? [],
+            fn (string $repository): bool => in_array($repository, $allowed, true),
+        ));
+
+        if ($plan !== []) {
+            return $plan;
+        }
+
+        $default = $this->project->agentRepository();
+
+        return $default === null ? [] : [$default];
+    }
+
+    /**
+     * Where Claude goes on with this ticket: the first repository of the plan
+     * whose pull request for it is not merged yet. Null when all are.
+     */
+    public function nextAgentRepository(): ?string
+    {
+        $merged = $this->mergedRepositories();
+
+        foreach ($this->agentRepositoryPlan() as $repository) {
+            if (! in_array(strtolower($repository), $merged, true)) {
+                return $repository;
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * The repositories (owner/name, lower case) a pull request for this ticket was merged in.
+     *
+     * @return list<string>
+     */
+    public function mergedRepositories(): array
+    {
+        $merged = [];
+
+        foreach ($this->activities()->where('type', 'pr_merged')->pluck('data') as $data) {
+            $data = is_array($data) ? $data : [];
+            // Merges recorded before the repository was kept name it only in the link.
+            $repository = is_string($data['repository'] ?? null) ? $data['repository']
+                : (preg_match('#^https://github\.com/([^/]+/[^/]+)/pull/#', Cast::string($data['url'] ?? null), $match) === 1 ? $match[1] : '');
+            $repository = strtolower($repository);
+
+            if ($repository !== '' && ! in_array($repository, $merged, true)) {
+                $merged[] = $repository;
+            }
+        }
+
+        return $merged;
+    }
+
     public function readinessFingerprint(): string
     {
         return sha1((string) json_encode([

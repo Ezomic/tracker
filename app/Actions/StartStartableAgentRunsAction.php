@@ -17,8 +17,9 @@ class StartStartableAgentRunsAction
 
     /**
      * Start Claude on every backlog ticket of the project whose last readiness
-     * check says it can start, in board order, in the project's repository.
-     * One failing ticket does not stop the rest.
+     * check says it can start, in board order. Each starts in the repository
+     * its plan goes on in, else in the given one. One failing ticket does not
+     * stop the rest.
      *
      * @return array{started: list<string>, failed: list<string>}
      */
@@ -33,7 +34,7 @@ class StartStartableAgentRunsAction
             $issue = Issue::query()->findOrFail($id);
 
             try {
-                $this->start->handle($issue, $user, $repository);
+                $this->start->handle($issue, $user, $issue->nextAgentRepository() ?? $repository);
                 $started[] = $issue->identifier;
             } catch (AgentRunFailed) {
                 $failed[] = $issue->identifier;
