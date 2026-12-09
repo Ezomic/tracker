@@ -437,7 +437,8 @@
             "roles": "Rollen en rechten",
             "data": "Velden en validatie",
             "errors": "Foutgevallen",
-            "consistency": "Geen tegenstrijdigheden"
+            "consistency": "Geen tegenstrijdigheden",
+            "buildable": "Nu te bouwen"
         },
         "ratings": {
             "met": "Duidelijk",

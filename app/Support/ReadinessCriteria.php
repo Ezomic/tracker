@@ -11,7 +11,7 @@ namespace App\Support;
  */
 final class ReadinessCriteria
 {
-    public const array KEYS = ['goal', 'result', 'acceptance', 'roles', 'data', 'errors', 'consistency'];
+    public const array KEYS = ['goal', 'result', 'acceptance', 'roles', 'data', 'errors', 'consistency', 'buildable'];
 
     public const array RATINGS = ['met', 'partial', 'missing', 'n/a'];
 
@@ -65,8 +65,9 @@ final class ReadinessCriteria
 
     /**
      * Points a builder may decide alone when the ticket is silent, stating the
-     * choice in the pull request: how errors are handled. Roles, fields and
-     * contradictions are the writer's call, so they still block.
+     * choice in the pull request: how errors are handled. Roles, fields,
+     * contradictions and work that cannot be built yet (too big, or resting on
+     * what does not exist) are the writer's call, so they still block.
      */
     private const array BUILDER_DECIDES = ['errors'];
 
