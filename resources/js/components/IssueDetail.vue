@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Link, router } from '@inertiajs/vue3';
+import { Link, router, usePage } from '@inertiajs/vue3';
 import {
     Archive,
     ArchiveRestore,
@@ -14,6 +14,7 @@ import {
     GitPullRequest,
     Pencil,
     Plus,
+    Sparkles,
     Trash2,
 } from '@lucide/vue';
 import { useDebounceFn } from '@vueuse/core';
@@ -54,10 +55,13 @@ import {
     SelectTrigger,
     SelectValue,
 } from '@/components/ui/select';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { getInitials } from '@/composables/useInitials';
 import { openBlockers } from '@/lib/agentContext';
 import { azureAttachmentId } from '@/lib/azureImages';
 import { keepDescription } from '@/lib/issueImprove';
+import { issueTabFrom, urlWithIssueTab } from '@/lib/issueTab';
+import type { IssueTab } from '@/lib/issueTab';
 import { withDecisions } from '@/lib/readinessAnswers';
 import type { ReadinessAnswer } from '@/lib/readinessAnswers';
 import {
@@ -109,6 +113,39 @@ const props = defineProps<{
 }>();
 
 const { t } = useI18n();
+const page = usePage();
+
+// The Claude features get a tab of their own. Each panel already appears only
+// when its integration is on for this project (or a past readiness check is
+// there to read), so with nothing to show there is no tab bar at all.
+const showReadiness = computed(
+    () => Boolean(props.canCheckReadiness) || Boolean(props.readiness),
+);
+const showAgent = computed(() => Boolean(props.agentRepository));
+const aiAvailable = computed(() => showReadiness.value || showAgent.value);
+
+const tab = ref<IssueTab>(issueTabFrom(page.url, aiAvailable.value));
+
+function selectTab(value: string | number): void {
+    tab.value = value === 'ai' ? 'ai' : 'details';
+}
+
+watch(aiAvailable, (available) => {
+    if (!available) {
+        tab.value = 'details';
+    }
+});
+
+// Kept in the address bar so the tab can be linked and survives a reload. A
+// plain history replace rather than an Inertia visit: switching tabs fetches
+// nothing, and Inertia's page state in history.state is carried over.
+watch(tab, (value) => {
+    window.history.replaceState(
+        window.history.state,
+        '',
+        urlWithIssueTab(window.location.href, value),
+    );
+});
 
 const form = reactive({
     title: props.issue.title,
@@ -582,601 +619,714 @@ const statusDot: Record<Issue['status'], string> = {
         {{ issue.archiveReason }}
     </p>
 
-    <div class="grid flex-1 items-start lg:grid-cols-[minmax(0,1fr)_272px]">
-        <div class="flex min-w-0 flex-col gap-6 p-4 lg:p-6">
-            <div class="grid gap-1.5">
-                <Input
-                    v-model="form.title"
-                    required
-                    class="h-auto border-0 bg-transparent px-0 py-0 text-xl font-medium shadow-none focus-visible:ring-0 dark:bg-transparent"
-                />
-                <p v-if="issue.parent" class="text-sm text-muted-foreground">
-                    {{ $t('issue.partOf') }}
-                    <Link
-                        :href="show({ issue: issue.parent.identifier })"
-                        class="text-foreground hover:underline"
-                    >
-                        {{ issue.parent.identifier }} —
-                        {{ issue.parent.title }}
-                    </Link>
-                </p>
-                <InputError :message="errors.title" />
-            </div>
-
-            <div class="grid gap-1.5">
-                <IssuePropertyBar
-                    v-model:status="status"
-                    v-model:priority="form.priority"
-                    v-model:type="form.type"
-                    v-model:assignee-id="form.assigneeId"
-                    :members="members"
-                />
-                <InputError :message="errors.assignee_id" />
-            </div>
-
-            <div class="grid gap-1.5">
-                <div class="flex items-center justify-between gap-2">
-                    <Label
-                        for="description"
-                        class="text-xs text-muted-foreground"
-                    >
-                        {{ $t('common.description') }}
-                    </Label>
-                    <DescriptionHistory
-                        v-if="(descriptionRevisions ?? []).length > 0"
-                        :revisions="descriptionRevisions ?? []"
-                        :can-restore="canArchive"
-                        @restore="
-                            (text) => replaceDescription(text, 'before_restore')
-                        "
-                    />
-                </div>
-                <MarkdownEditor
-                    v-model="form.description"
-                    name="description"
-                    :rows="3"
-                    :placeholder="$t('newIssue.descriptionPlaceholder')"
-                    :initial-mode="
-                        form.description.trim() === '' ? 'write' : 'preview'
-                    "
-                    :image-url="descriptionImage"
-                />
-                <InputError :message="errors.description" />
-            </div>
-
-            <div
-                v-if="issue.children.length > 0"
-                class="overflow-hidden rounded-xl border border-sidebar-border/70 dark:border-sidebar-border"
-            >
-                <div
-                    class="flex items-center gap-3 border-b border-sidebar-border/70 bg-muted/50 px-3 py-2 dark:border-sidebar-border"
+    <Tabs
+        :model-value="tab"
+        :unmount-on-hide="false"
+        class="flex-1 gap-0"
+        @update:model-value="selectTab"
+    >
+        <div
+            v-if="aiAvailable"
+            class="border-b border-sidebar-border/70 px-4 py-2 dark:border-sidebar-border"
+        >
+            <TabsList>
+                <TabsTrigger
+                    value="details"
+                    class="px-3"
+                    data-test="issue-tab-details"
                 >
-                    <span class="text-xs text-muted-foreground">
-                        {{ $t('issue.subIssues') }}
-                    </span>
-                    <div class="ml-auto flex items-center gap-2">
-                        <div
-                            class="h-1 w-16 overflow-hidden rounded-full bg-muted"
-                        >
-                            <div
-                                class="h-full rounded-full bg-emerald-500"
-                                :style="{ width: `${childProgress}%` }"
-                            />
-                        </div>
-                        <span class="text-xs text-muted-foreground">
-                            {{
-                                $t('issue.subDone', {
-                                    done: doneChildrenCount,
-                                    total: issue.children.length,
-                                })
-                            }}
-                        </span>
-                    </div>
-                </div>
-                <Link
-                    v-for="child in issue.children"
-                    :key="child.identifier"
-                    :href="show({ issue: child.identifier })"
-                    class="flex items-center gap-2 border-b border-sidebar-border/70 px-3 py-2 text-sm last:border-b-0 hover:bg-accent dark:border-sidebar-border"
-                >
-                    <span
-                        class="size-2 shrink-0 rounded-full"
-                        :class="statusDot[child.status]"
-                    />
-                    <span class="font-mono text-xs text-muted-foreground">
-                        {{ child.identifier }}
-                    </span>
-                    <span class="truncate">{{ child.title }}</span>
-                </Link>
-            </div>
-
-            <IssueAttachments
-                class="border-t border-sidebar-border/70 pt-5 dark:border-sidebar-border"
-                :issue-identifier="issue.identifier"
-                :attachments="attachments"
-                :can-upload="canArchive"
-            />
-
-            <div
-                class="flex flex-col gap-4 border-t border-sidebar-border/70 pt-5 dark:border-sidebar-border"
-            >
-                <h2 class="text-sm font-medium">{{ $t('activity.title') }}</h2>
-
-                <div v-if="timeline.length > 0" class="flex flex-col gap-4">
-                    <template
-                        v-for="item in timeline"
-                        :key="`${item.kind}-${item.id}`"
-                    >
-                        <div v-if="item.kind === 'comment'" class="flex gap-3">
-                            <Avatar class="size-8 shrink-0">
-                                <AvatarFallback class="text-xs">
-                                    {{
-                                        getInitials(
-                                            item.user?.name ??
-                                                item.authorName ??
-                                                undefined,
-                                        )
-                                    }}
-                                </AvatarFallback>
-                            </Avatar>
-                            <div class="min-w-0 flex-1">
-                                <div class="flex items-center gap-2">
-                                    <span class="text-sm font-medium">
-                                        {{
-                                            item.user?.name ??
-                                            item.authorName ??
-                                            $t('issue.unknown')
-                                        }}
-                                    </span>
-                                    <span class="text-xs text-muted-foreground">
-                                        {{ formatTimestamp(item.createdAt) }}
-                                    </span>
-                                    <span
-                                        v-if="item.editedAt"
-                                        class="text-xs text-muted-foreground"
-                                        :title="formatTimestamp(item.editedAt)"
-                                    >
-                                        · {{ $t('activity.edited') }}
-                                    </span>
-                                    <Button
-                                        v-if="
-                                            canEditComment(item) &&
-                                            editingCommentId !== item.id
-                                        "
-                                        type="button"
-                                        variant="ghost"
-                                        size="icon"
-                                        class="ml-auto size-7 shrink-0 text-muted-foreground"
-                                        @click="startEditing(item)"
-                                    >
-                                        <Pencil class="size-3.5" />
-                                    </Button>
-                                    <Button
-                                        v-if="canRemoveComment(item)"
-                                        type="button"
-                                        variant="ghost"
-                                        size="icon"
-                                        class="size-7 shrink-0 text-muted-foreground hover:text-destructive"
-                                        :class="{
-                                            'ml-auto':
-                                                !canEditComment(item) ||
-                                                editingCommentId === item.id,
-                                        }"
-                                        @click="removeComment(item)"
-                                    >
-                                        <Trash2 class="size-3.5" />
-                                    </Button>
-                                </div>
-                                <div
-                                    v-if="editingCommentId === item.id"
-                                    class="mt-1 flex flex-col gap-2"
-                                >
-                                    <AutoTextarea
-                                        v-model="editingBody"
-                                        class="text-sm"
-                                    />
-                                    <div class="flex gap-2">
-                                        <Button
-                                            type="button"
-                                            size="sm"
-                                            @click="saveComment(item)"
-                                        >
-                                            {{ $t('activity.save') }}
-                                        </Button>
-                                        <Button
-                                            type="button"
-                                            size="sm"
-                                            variant="ghost"
-                                            @click="cancelEditing"
-                                        >
-                                            {{ $t('common.cancel') }}
-                                        </Button>
-                                    </div>
-                                </div>
-                                <p
-                                    v-else
-                                    class="mt-0.5 text-sm whitespace-pre-wrap"
-                                >
-                                    {{ item.body }}
-                                </p>
-                            </div>
-                        </div>
-
-                        <div
-                            v-else-if="item.kind === 'commit'"
-                            class="flex items-center gap-2 pl-1 text-xs text-muted-foreground"
-                        >
-                            <GitCommit class="size-3.5 shrink-0" />
-                            <span class="min-w-0 truncate">
-                                <a
-                                    v-if="item.url"
-                                    :href="item.url"
-                                    target="_blank"
-                                    rel="noopener noreferrer"
-                                    class="font-mono text-foreground hover:underline"
-                                >
-                                    {{ item.shortSha }}
-                                </a>
-                                <span v-else class="font-mono text-foreground">
-                                    {{ item.shortSha }}
-                                </span>
-                                {{ item.message.split('\n')[0] }}
-                                <span v-if="item.authorName">
-                                    — {{ item.authorName }}
-                                </span>
-                            </span>
-                            <span class="shrink-0">
-                                · {{ formatTimestamp(item.createdAt) }}
-                            </span>
-                        </div>
-
-                        <div
-                            v-else
-                            class="flex items-center gap-2 pl-1 text-xs text-muted-foreground"
-                        >
-                            <span
-                                class="size-1.5 shrink-0 rounded-full bg-muted-foreground/40"
-                            />
-                            <span>
-                                <span class="font-medium text-foreground">
-                                    {{
-                                        item.user?.name ??
-                                        (item.type === 'azure_conflict'
-                                            ? 'Azure Boards'
-                                            : item.type === 'agent_finished' ||
-                                                item.type ===
-                                                    'agent_next_failed'
-                                              ? 'Claude'
-                                              : $t('activity.someone'))
-                                    }}
-                                </span>
-                                {{ describeActivity(item) }}
-                            </span>
-                            <span class="shrink-0">
-                                · {{ formatTimestamp(item.createdAt) }}
-                            </span>
-                        </div>
-                    </template>
-                </div>
-                <p v-else class="text-sm text-muted-foreground">
-                    {{ $t('activity.empty') }}
-                </p>
-
-                <div class="flex flex-col gap-2 pt-2">
-                    <AutoTextarea
-                        v-model="commentBody"
-                        rows="2"
-                        :placeholder="$t('comments.placeholder')"
-                        class="flex w-full rounded-md border border-input bg-transparent px-3 py-2 text-sm shadow-xs outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 dark:bg-input/30"
-                    />
-                    <InputError v-if="commentError" :message="commentError" />
-                    <div>
-                        <Button
-                            type="button"
-                            size="sm"
-                            :disabled="commentBody.trim() === ''"
-                            @click="postComment"
-                        >
-                            {{ $t('comments.add') }}
-                        </Button>
-                    </div>
-                </div>
-            </div>
+                    <FileText />
+                    {{ $t('issue.tabDetails') }}
+                </TabsTrigger>
+                <TabsTrigger value="ai" class="px-3" data-test="issue-tab-ai">
+                    <Sparkles />
+                    {{ $t('issue.tabAi') }}
+                </TabsTrigger>
+            </TabsList>
         </div>
 
-        <aside
-            class="flex flex-col gap-6 p-4 lg:sticky lg:top-0 lg:border-l lg:border-sidebar-border/70 lg:p-6 dark:lg:border-sidebar-border"
-        >
-            <ReadinessPanel
-                v-if="canCheckReadiness || readiness"
-                :identifier="issue.identifier"
-                :readiness="readiness ?? null"
-                :can-check="canCheckReadiness ?? false"
-                :description="form.description"
-                @improved="
-                    (text) => replaceDescription(text, 'before_improve', true)
-                "
-                @answered="addAnswers"
-            />
-            <AgentPanel
-                v-if="agentRepository"
-                :identifier="issue.identifier"
-                :repository="agentRepository"
-                :repositories="agentRepositories ?? [agentRepository]"
-                :readiness="readiness ?? null"
-                :can-draft="canCheckReadiness ?? false"
-                :blockers="openBlockers(issue.links)"
-            />
-            <div v-if="labels.length > 0" class="grid gap-2">
-                <Label class="text-xs text-muted-foreground">
-                    {{ $t('issue.labels') }}
-                </Label>
-                <div class="flex flex-wrap items-center gap-1.5">
-                    <LabelBadge
-                        v-for="label in selectedLabels"
-                        :key="label.id"
-                        :name="label.name"
-                        :color="label.color"
-                    />
-                    <DropdownMenu>
-                        <DropdownMenuTrigger
-                            class="inline-flex size-6 items-center justify-center rounded-full border border-dashed border-border text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
-                            :aria-label="$t('issue.addLabel')"
-                        >
-                            <Plus class="size-3.5" />
-                        </DropdownMenuTrigger>
-                        <DropdownMenuContent align="start">
-                            <DropdownMenuCheckboxItem
-                                v-for="label in labels"
-                                :key="label.id"
-                                :model-value="form.labels.includes(label.id)"
-                                @update:model-value="
-                                    (checked) => toggleLabel(label.id, checked)
-                                "
-                                @select.prevent
-                            >
-                                <LabelBadge
-                                    :name="label.name"
-                                    :color="label.color"
-                                />
-                            </DropdownMenuCheckboxItem>
-                        </DropdownMenuContent>
-                    </DropdownMenu>
-                </div>
-                <InputError :message="errors.labels" />
-            </div>
-
-            <div v-if="issue.children.length === 0" class="grid gap-1.5">
-                <Label for="parent_id" class="text-xs text-muted-foreground">
-                    {{ $t('issue.epic') }}
-                </Label>
-                <Select v-model="form.parentId">
-                    <SelectTrigger id="parent_id" class="w-full">
-                        <SelectValue :placeholder="$t('newIssue.noEpic')" />
-                    </SelectTrigger>
-                    <SelectContent>
-                        <SelectItem
-                            v-for="epic in epics"
-                            :key="epic.id"
-                            :value="String(epic.id)"
-                        >
-                            {{ epic.identifier }} — {{ epic.title }}
-                        </SelectItem>
-                    </SelectContent>
-                </Select>
-                <InputError :message="errors.parent_id" />
-            </div>
-
-            <div class="grid gap-1.5">
-                <Label class="text-xs text-muted-foreground">
-                    {{ $t('issue.owner') }}
-                </Label>
-                <p class="text-sm">
-                    {{ issue.owner?.name ?? $t('issue.unknown') }}
-                </p>
-            </div>
-
-            <div v-if="groupedLinks.length > 0" class="grid gap-1.5">
-                <Label class="text-xs text-muted-foreground">
-                    {{ $t('issue.links') }}
-                </Label>
-                <div
-                    v-for="group in groupedLinks"
-                    :key="group.relation"
-                    class="grid gap-1"
-                >
-                    <span class="text-xs text-muted-foreground">{{
-                        group.label
-                    }}</span>
-                    <div
-                        v-for="link in group.links"
-                        :key="link.id"
-                        class="flex items-center gap-1.5 text-sm"
-                    >
-                        <span
-                            class="size-1.5 shrink-0 rounded-full"
-                            :class="
-                                link.issue.status === 'done'
-                                    ? 'bg-emerald-500'
-                                    : 'bg-muted-foreground/50'
-                            "
+        <TabsContent value="details">
+            <div
+                class="grid flex-1 items-start lg:grid-cols-[minmax(0,1fr)_272px]"
+            >
+                <div class="flex min-w-0 flex-col gap-6 p-4 lg:p-6">
+                    <div class="grid gap-1.5">
+                        <Input
+                            v-model="form.title"
+                            required
+                            class="h-auto border-0 bg-transparent px-0 py-0 text-xl font-medium shadow-none focus-visible:ring-0 dark:bg-transparent"
                         />
+                        <p
+                            v-if="issue.parent"
+                            class="text-sm text-muted-foreground"
+                        >
+                            {{ $t('issue.partOf') }}
+                            <Link
+                                :href="show({ issue: issue.parent.identifier })"
+                                class="text-foreground hover:underline"
+                            >
+                                {{ issue.parent.identifier }} —
+                                {{ issue.parent.title }}
+                            </Link>
+                        </p>
+                        <InputError :message="errors.title" />
+                    </div>
+
+                    <div class="grid gap-1.5">
+                        <IssuePropertyBar
+                            v-model:status="status"
+                            v-model:priority="form.priority"
+                            v-model:type="form.type"
+                            v-model:assignee-id="form.assigneeId"
+                            :members="members"
+                        />
+                        <InputError :message="errors.assignee_id" />
+                    </div>
+
+                    <div class="grid gap-1.5">
+                        <div class="flex items-center justify-between gap-2">
+                            <Label
+                                for="description"
+                                class="text-xs text-muted-foreground"
+                            >
+                                {{ $t('common.description') }}
+                            </Label>
+                            <DescriptionHistory
+                                v-if="(descriptionRevisions ?? []).length > 0"
+                                :revisions="descriptionRevisions ?? []"
+                                :can-restore="canArchive"
+                                @restore="
+                                    (text) =>
+                                        replaceDescription(
+                                            text,
+                                            'before_restore',
+                                        )
+                                "
+                            />
+                        </div>
+                        <MarkdownEditor
+                            v-model="form.description"
+                            name="description"
+                            :rows="3"
+                            :placeholder="$t('newIssue.descriptionPlaceholder')"
+                            :initial-mode="
+                                form.description.trim() === ''
+                                    ? 'write'
+                                    : 'preview'
+                            "
+                            :image-url="descriptionImage"
+                        />
+                        <InputError :message="errors.description" />
+                    </div>
+
+                    <div
+                        v-if="issue.children.length > 0"
+                        class="overflow-hidden rounded-xl border border-sidebar-border/70 dark:border-sidebar-border"
+                    >
+                        <div
+                            class="flex items-center gap-3 border-b border-sidebar-border/70 bg-muted/50 px-3 py-2 dark:border-sidebar-border"
+                        >
+                            <span class="text-xs text-muted-foreground">
+                                {{ $t('issue.subIssues') }}
+                            </span>
+                            <div class="ml-auto flex items-center gap-2">
+                                <div
+                                    class="h-1 w-16 overflow-hidden rounded-full bg-muted"
+                                >
+                                    <div
+                                        class="h-full rounded-full bg-emerald-500"
+                                        :style="{ width: `${childProgress}%` }"
+                                    />
+                                </div>
+                                <span class="text-xs text-muted-foreground">
+                                    {{
+                                        $t('issue.subDone', {
+                                            done: doneChildrenCount,
+                                            total: issue.children.length,
+                                        })
+                                    }}
+                                </span>
+                            </div>
+                        </div>
                         <Link
-                            :href="show({ issue: link.issue.identifier })"
-                            class="truncate hover:underline"
-                            :title="link.issue.title"
+                            v-for="child in issue.children"
+                            :key="child.identifier"
+                            :href="show({ issue: child.identifier })"
+                            class="flex items-center gap-2 border-b border-sidebar-border/70 px-3 py-2 text-sm last:border-b-0 hover:bg-accent dark:border-sidebar-border"
                         >
-                            <span class="font-mono text-xs">{{
-                                link.issue.identifier
-                            }}</span>
-                            {{ link.issue.title }}
+                            <span
+                                class="size-2 shrink-0 rounded-full"
+                                :class="statusDot[child.status]"
+                            />
+                            <span
+                                class="font-mono text-xs text-muted-foreground"
+                            >
+                                {{ child.identifier }}
+                            </span>
+                            <span class="truncate">{{ child.title }}</span>
                         </Link>
-                        <button
-                            type="button"
-                            class="ml-auto shrink-0 text-muted-foreground hover:text-destructive"
-                            @click="removeLink(link.id)"
+                    </div>
+
+                    <IssueAttachments
+                        class="border-t border-sidebar-border/70 pt-5 dark:border-sidebar-border"
+                        :issue-identifier="issue.identifier"
+                        :attachments="attachments"
+                        :can-upload="canArchive"
+                    />
+
+                    <div
+                        class="flex flex-col gap-4 border-t border-sidebar-border/70 pt-5 dark:border-sidebar-border"
+                    >
+                        <h2 class="text-sm font-medium">
+                            {{ $t('activity.title') }}
+                        </h2>
+
+                        <div
+                            v-if="timeline.length > 0"
+                            class="flex flex-col gap-4"
                         >
-                            <Trash2 class="size-3.5" />
-                        </button>
+                            <template
+                                v-for="item in timeline"
+                                :key="`${item.kind}-${item.id}`"
+                            >
+                                <div
+                                    v-if="item.kind === 'comment'"
+                                    class="flex gap-3"
+                                >
+                                    <Avatar class="size-8 shrink-0">
+                                        <AvatarFallback class="text-xs">
+                                            {{
+                                                getInitials(
+                                                    item.user?.name ??
+                                                        item.authorName ??
+                                                        undefined,
+                                                )
+                                            }}
+                                        </AvatarFallback>
+                                    </Avatar>
+                                    <div class="min-w-0 flex-1">
+                                        <div class="flex items-center gap-2">
+                                            <span class="text-sm font-medium">
+                                                {{
+                                                    item.user?.name ??
+                                                    item.authorName ??
+                                                    $t('issue.unknown')
+                                                }}
+                                            </span>
+                                            <span
+                                                class="text-xs text-muted-foreground"
+                                            >
+                                                {{
+                                                    formatTimestamp(
+                                                        item.createdAt,
+                                                    )
+                                                }}
+                                            </span>
+                                            <span
+                                                v-if="item.editedAt"
+                                                class="text-xs text-muted-foreground"
+                                                :title="
+                                                    formatTimestamp(
+                                                        item.editedAt,
+                                                    )
+                                                "
+                                            >
+                                                · {{ $t('activity.edited') }}
+                                            </span>
+                                            <Button
+                                                v-if="
+                                                    canEditComment(item) &&
+                                                    editingCommentId !== item.id
+                                                "
+                                                type="button"
+                                                variant="ghost"
+                                                size="icon"
+                                                class="ml-auto size-7 shrink-0 text-muted-foreground"
+                                                @click="startEditing(item)"
+                                            >
+                                                <Pencil class="size-3.5" />
+                                            </Button>
+                                            <Button
+                                                v-if="canRemoveComment(item)"
+                                                type="button"
+                                                variant="ghost"
+                                                size="icon"
+                                                class="size-7 shrink-0 text-muted-foreground hover:text-destructive"
+                                                :class="{
+                                                    'ml-auto':
+                                                        !canEditComment(item) ||
+                                                        editingCommentId ===
+                                                            item.id,
+                                                }"
+                                                @click="removeComment(item)"
+                                            >
+                                                <Trash2 class="size-3.5" />
+                                            </Button>
+                                        </div>
+                                        <div
+                                            v-if="editingCommentId === item.id"
+                                            class="mt-1 flex flex-col gap-2"
+                                        >
+                                            <AutoTextarea
+                                                v-model="editingBody"
+                                                class="text-sm"
+                                            />
+                                            <div class="flex gap-2">
+                                                <Button
+                                                    type="button"
+                                                    size="sm"
+                                                    @click="saveComment(item)"
+                                                >
+                                                    {{ $t('activity.save') }}
+                                                </Button>
+                                                <Button
+                                                    type="button"
+                                                    size="sm"
+                                                    variant="ghost"
+                                                    @click="cancelEditing"
+                                                >
+                                                    {{ $t('common.cancel') }}
+                                                </Button>
+                                            </div>
+                                        </div>
+                                        <p
+                                            v-else
+                                            class="mt-0.5 text-sm whitespace-pre-wrap"
+                                        >
+                                            {{ item.body }}
+                                        </p>
+                                    </div>
+                                </div>
+
+                                <div
+                                    v-else-if="item.kind === 'commit'"
+                                    class="flex items-center gap-2 pl-1 text-xs text-muted-foreground"
+                                >
+                                    <GitCommit class="size-3.5 shrink-0" />
+                                    <span class="min-w-0 truncate">
+                                        <a
+                                            v-if="item.url"
+                                            :href="item.url"
+                                            target="_blank"
+                                            rel="noopener noreferrer"
+                                            class="font-mono text-foreground hover:underline"
+                                        >
+                                            {{ item.shortSha }}
+                                        </a>
+                                        <span
+                                            v-else
+                                            class="font-mono text-foreground"
+                                        >
+                                            {{ item.shortSha }}
+                                        </span>
+                                        {{ item.message.split('\n')[0] }}
+                                        <span v-if="item.authorName">
+                                            — {{ item.authorName }}
+                                        </span>
+                                    </span>
+                                    <span class="shrink-0">
+                                        · {{ formatTimestamp(item.createdAt) }}
+                                    </span>
+                                </div>
+
+                                <div
+                                    v-else
+                                    class="flex items-center gap-2 pl-1 text-xs text-muted-foreground"
+                                >
+                                    <span
+                                        class="size-1.5 shrink-0 rounded-full bg-muted-foreground/40"
+                                    />
+                                    <span>
+                                        <span
+                                            class="font-medium text-foreground"
+                                        >
+                                            {{
+                                                item.user?.name ??
+                                                (item.type === 'azure_conflict'
+                                                    ? 'Azure Boards'
+                                                    : item.type ===
+                                                            'agent_finished' ||
+                                                        item.type ===
+                                                            'agent_next_failed'
+                                                      ? 'Claude'
+                                                      : $t('activity.someone'))
+                                            }}
+                                        </span>
+                                        {{ describeActivity(item) }}
+                                    </span>
+                                    <span class="shrink-0">
+                                        · {{ formatTimestamp(item.createdAt) }}
+                                    </span>
+                                </div>
+                            </template>
+                        </div>
+                        <p v-else class="text-sm text-muted-foreground">
+                            {{ $t('activity.empty') }}
+                        </p>
+
+                        <div class="flex flex-col gap-2 pt-2">
+                            <AutoTextarea
+                                v-model="commentBody"
+                                rows="2"
+                                :placeholder="$t('comments.placeholder')"
+                                class="flex w-full rounded-md border border-input bg-transparent px-3 py-2 text-sm shadow-xs outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 dark:bg-input/30"
+                            />
+                            <InputError
+                                v-if="commentError"
+                                :message="commentError"
+                            />
+                            <div>
+                                <Button
+                                    type="button"
+                                    size="sm"
+                                    :disabled="commentBody.trim() === ''"
+                                    @click="postComment"
+                                >
+                                    {{ $t('comments.add') }}
+                                </Button>
+                            </div>
+                        </div>
                     </div>
                 </div>
-            </div>
 
-            <div class="grid gap-1.5">
-                <Label class="text-xs text-muted-foreground">
-                    {{ $t('issue.watching') }}
-                </Label>
-                <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    class="justify-start"
-                    @click="toggleWatch"
+                <aside
+                    class="flex flex-col gap-6 p-4 lg:sticky lg:top-0 lg:border-l lg:border-sidebar-border/70 lg:p-6 dark:lg:border-sidebar-border"
                 >
-                    <Eye v-if="issue.watching" class="size-4" />
-                    <EyeOff v-else class="size-4" />
-                    <span>{{
-                        issue.watching
-                            ? $t('issue.watchingOn')
-                            : $t('issue.watchingOff')
-                    }}</span>
-                    <span
-                        v-if="issue.watcherCount > 0"
-                        class="ml-auto text-xs text-muted-foreground"
-                        >{{ issue.watcherCount }}</span
-                    >
-                </Button>
-            </div>
+                    <div v-if="labels.length > 0" class="grid gap-2">
+                        <Label class="text-xs text-muted-foreground">
+                            {{ $t('issue.labels') }}
+                        </Label>
+                        <div class="flex flex-wrap items-center gap-1.5">
+                            <LabelBadge
+                                v-for="label in selectedLabels"
+                                :key="label.id"
+                                :name="label.name"
+                                :color="label.color"
+                            />
+                            <DropdownMenu>
+                                <DropdownMenuTrigger
+                                    class="inline-flex size-6 items-center justify-center rounded-full border border-dashed border-border text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
+                                    :aria-label="$t('issue.addLabel')"
+                                >
+                                    <Plus class="size-3.5" />
+                                </DropdownMenuTrigger>
+                                <DropdownMenuContent align="start">
+                                    <DropdownMenuCheckboxItem
+                                        v-for="label in labels"
+                                        :key="label.id"
+                                        :model-value="
+                                            form.labels.includes(label.id)
+                                        "
+                                        @update:model-value="
+                                            (checked) =>
+                                                toggleLabel(label.id, checked)
+                                        "
+                                        @select.prevent
+                                    >
+                                        <LabelBadge
+                                            :name="label.name"
+                                            :color="label.color"
+                                        />
+                                    </DropdownMenuCheckboxItem>
+                                </DropdownMenuContent>
+                            </DropdownMenu>
+                        </div>
+                        <InputError :message="errors.labels" />
+                    </div>
 
-            <div v-if="issue.originatingReport" class="grid gap-1.5">
-                <Label class="text-xs text-muted-foreground">
-                    {{ $t('issue.reportedFrom') }}
-                </Label>
-                <a
-                    v-if="issue.originatingReport.url"
-                    :href="issue.originatingReport.url"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    class="inline-flex items-center gap-1.5 text-sm hover:underline"
-                >
-                    <ExternalLink
-                        class="size-4 shrink-0 text-muted-foreground"
-                    />
-                    <span class="truncate"
-                        >{{ issue.originatingReport.label
-                        }}<template v-if="issue.originatingReport.reference">
-                            #{{ issue.originatingReport.reference }}</template
-                        ></span
+                    <div
+                        v-if="issue.children.length === 0"
+                        class="grid gap-1.5"
                     >
-                </a>
-                <p v-else class="inline-flex items-center gap-1.5 text-sm">
-                    <ExternalLink
-                        class="size-4 shrink-0 text-muted-foreground"
-                    />
-                    <span class="truncate"
-                        >{{ issue.originatingReport.label
-                        }}<template v-if="issue.originatingReport.reference">
-                            #{{ issue.originatingReport.reference }}</template
-                        ></span
-                    >
-                </p>
-            </div>
-
-            <div v-if="issue.azureBoard" class="grid gap-1.5">
-                <Label class="text-xs text-muted-foreground">
-                    {{ $t('azureSync.board') }}
-                </Label>
-                <Select
-                    v-if="(azureBoardOptions ?? []).length > 1"
-                    v-model="azureBoard"
-                >
-                    <SelectTrigger id="issue-azure-board" class="w-full">
-                        <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                        <SelectItem
-                            v-for="board in azureBoardOptions"
-                            :key="board"
-                            :value="board"
+                        <Label
+                            for="parent_id"
+                            class="text-xs text-muted-foreground"
                         >
-                            {{ board }}
-                        </SelectItem>
-                    </SelectContent>
-                </Select>
-                <p v-else class="text-sm">{{ issue.azureBoard }}</p>
+                            {{ $t('issue.epic') }}
+                        </Label>
+                        <Select v-model="form.parentId">
+                            <SelectTrigger id="parent_id" class="w-full">
+                                <SelectValue
+                                    :placeholder="$t('newIssue.noEpic')"
+                                />
+                            </SelectTrigger>
+                            <SelectContent>
+                                <SelectItem
+                                    v-for="epic in epics"
+                                    :key="epic.id"
+                                    :value="String(epic.id)"
+                                >
+                                    {{ epic.identifier }} — {{ epic.title }}
+                                </SelectItem>
+                            </SelectContent>
+                        </Select>
+                        <InputError :message="errors.parent_id" />
+                    </div>
+
+                    <div class="grid gap-1.5">
+                        <Label class="text-xs text-muted-foreground">
+                            {{ $t('issue.owner') }}
+                        </Label>
+                        <p class="text-sm">
+                            {{ issue.owner?.name ?? $t('issue.unknown') }}
+                        </p>
+                    </div>
+
+                    <div v-if="groupedLinks.length > 0" class="grid gap-1.5">
+                        <Label class="text-xs text-muted-foreground">
+                            {{ $t('issue.links') }}
+                        </Label>
+                        <div
+                            v-for="group in groupedLinks"
+                            :key="group.relation"
+                            class="grid gap-1"
+                        >
+                            <span class="text-xs text-muted-foreground">{{
+                                group.label
+                            }}</span>
+                            <div
+                                v-for="link in group.links"
+                                :key="link.id"
+                                class="flex items-center gap-1.5 text-sm"
+                            >
+                                <span
+                                    class="size-1.5 shrink-0 rounded-full"
+                                    :class="
+                                        link.issue.status === 'done'
+                                            ? 'bg-emerald-500'
+                                            : 'bg-muted-foreground/50'
+                                    "
+                                />
+                                <Link
+                                    :href="
+                                        show({ issue: link.issue.identifier })
+                                    "
+                                    class="truncate hover:underline"
+                                    :title="link.issue.title"
+                                >
+                                    <span class="font-mono text-xs">{{
+                                        link.issue.identifier
+                                    }}</span>
+                                    {{ link.issue.title }}
+                                </Link>
+                                <button
+                                    type="button"
+                                    class="ml-auto shrink-0 text-muted-foreground hover:text-destructive"
+                                    @click="removeLink(link.id)"
+                                >
+                                    <Trash2 class="size-3.5" />
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="grid gap-1.5">
+                        <Label class="text-xs text-muted-foreground">
+                            {{ $t('issue.watching') }}
+                        </Label>
+                        <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            class="justify-start"
+                            @click="toggleWatch"
+                        >
+                            <Eye v-if="issue.watching" class="size-4" />
+                            <EyeOff v-else class="size-4" />
+                            <span>{{
+                                issue.watching
+                                    ? $t('issue.watchingOn')
+                                    : $t('issue.watchingOff')
+                            }}</span>
+                            <span
+                                v-if="issue.watcherCount > 0"
+                                class="ml-auto text-xs text-muted-foreground"
+                                >{{ issue.watcherCount }}</span
+                            >
+                        </Button>
+                    </div>
+
+                    <div v-if="issue.originatingReport" class="grid gap-1.5">
+                        <Label class="text-xs text-muted-foreground">
+                            {{ $t('issue.reportedFrom') }}
+                        </Label>
+                        <a
+                            v-if="issue.originatingReport.url"
+                            :href="issue.originatingReport.url"
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            class="inline-flex items-center gap-1.5 text-sm hover:underline"
+                        >
+                            <ExternalLink
+                                class="size-4 shrink-0 text-muted-foreground"
+                            />
+                            <span class="truncate"
+                                >{{ issue.originatingReport.label
+                                }}<template
+                                    v-if="issue.originatingReport.reference"
+                                >
+                                    #{{
+                                        issue.originatingReport.reference
+                                    }}</template
+                                ></span
+                            >
+                        </a>
+                        <p
+                            v-else
+                            class="inline-flex items-center gap-1.5 text-sm"
+                        >
+                            <ExternalLink
+                                class="size-4 shrink-0 text-muted-foreground"
+                            />
+                            <span class="truncate"
+                                >{{ issue.originatingReport.label
+                                }}<template
+                                    v-if="issue.originatingReport.reference"
+                                >
+                                    #{{
+                                        issue.originatingReport.reference
+                                    }}</template
+                                ></span
+                            >
+                        </p>
+                    </div>
+
+                    <div v-if="issue.azureBoard" class="grid gap-1.5">
+                        <Label class="text-xs text-muted-foreground">
+                            {{ $t('azureSync.board') }}
+                        </Label>
+                        <Select
+                            v-if="(azureBoardOptions ?? []).length > 1"
+                            v-model="azureBoard"
+                        >
+                            <SelectTrigger
+                                id="issue-azure-board"
+                                class="w-full"
+                            >
+                                <SelectValue />
+                            </SelectTrigger>
+                            <SelectContent>
+                                <SelectItem
+                                    v-for="board in azureBoardOptions"
+                                    :key="board"
+                                    :value="board"
+                                >
+                                    {{ board }}
+                                </SelectItem>
+                            </SelectContent>
+                        </Select>
+                        <p v-else class="text-sm">{{ issue.azureBoard }}</p>
+                    </div>
+
+                    <div v-if="issue.externalReporter" class="grid gap-1.5">
+                        <Label class="text-xs text-muted-foreground">
+                            {{ $t('issue.externalReporter') }}
+                        </Label>
+                        <p class="inline-flex items-center gap-1.5 text-sm">
+                            <Bot
+                                class="size-4 shrink-0 text-muted-foreground"
+                            />
+                            <span class="truncate">{{
+                                issue.externalReporter
+                            }}</span>
+                        </p>
+                        <p class="text-xs text-muted-foreground">
+                            {{ $t('issue.externalReporterHint') }}
+                        </p>
+                    </div>
+
+                    <div v-if="issue.template" class="grid gap-1.5">
+                        <Label class="text-xs text-muted-foreground">
+                            {{ $t('issue.template') }}
+                        </Label>
+                        <p class="inline-flex items-center gap-1.5 text-sm">
+                            <FileText
+                                class="size-4 shrink-0 text-muted-foreground"
+                            />
+                            <span class="truncate">{{
+                                issue.template.name
+                            }}</span>
+                        </p>
+                    </div>
+
+                    <div class="grid gap-2">
+                        <Label class="text-xs text-muted-foreground">
+                            {{ $t('issue.development') }}
+                        </Label>
+
+                        <a
+                            v-if="issue.branchUrl"
+                            :href="issue.branchUrl"
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            class="inline-flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground"
+                        >
+                            <GitBranch class="size-4 shrink-0" />
+                            <span class="truncate font-mono text-xs">
+                                {{ issue.branchName }}
+                            </span>
+                        </a>
+                        <code
+                            v-else
+                            class="truncate rounded-md bg-muted px-2 py-1.5 font-mono text-xs text-muted-foreground"
+                        >
+                            {{ issue.branchName }}
+                        </code>
+
+                        <a
+                            v-if="issue.commitsUrl"
+                            :href="issue.commitsUrl"
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            class="inline-flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground"
+                        >
+                            <GitCommit class="size-4 shrink-0" />
+                            {{ $t('issue.commits') }}
+                        </a>
+
+                        <a
+                            v-if="issue.githubPrUrl"
+                            :href="issue.githubPrUrl"
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            class="inline-flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground"
+                        >
+                            <GitPullRequest class="size-4 shrink-0" />
+                            {{ $t('issue.pullRequest') }}
+                        </a>
+                    </div>
+                </aside>
             </div>
+        </TabsContent>
 
-            <div v-if="issue.externalReporter" class="grid gap-1.5">
-                <Label class="text-xs text-muted-foreground">
-                    {{ $t('issue.externalReporter') }}
-                </Label>
-                <p class="inline-flex items-center gap-1.5 text-sm">
-                    <Bot class="size-4 shrink-0 text-muted-foreground" />
-                    <span class="truncate">{{ issue.externalReporter }}</span>
-                </p>
-                <p class="text-xs text-muted-foreground">
-                    {{ $t('issue.externalReporterHint') }}
-                </p>
+        <TabsContent v-if="aiAvailable" value="ai">
+            <div
+                class="mx-auto flex w-full max-w-3xl flex-col gap-6 p-4 lg:p-6"
+            >
+                <ReadinessPanel
+                    v-if="showReadiness"
+                    :identifier="issue.identifier"
+                    :readiness="readiness ?? null"
+                    :can-check="canCheckReadiness ?? false"
+                    :description="form.description"
+                    @improved="
+                        (text) =>
+                            replaceDescription(text, 'before_improve', true)
+                    "
+                    @answered="addAnswers"
+                />
+                <AgentPanel
+                    v-if="showAgent && agentRepository"
+                    :identifier="issue.identifier"
+                    :repository="agentRepository"
+                    :repositories="agentRepositories ?? [agentRepository]"
+                    :readiness="readiness ?? null"
+                    :can-draft="canCheckReadiness ?? false"
+                    :blockers="openBlockers(issue.links)"
+                />
             </div>
-
-            <div v-if="issue.template" class="grid gap-1.5">
-                <Label class="text-xs text-muted-foreground">
-                    {{ $t('issue.template') }}
-                </Label>
-                <p class="inline-flex items-center gap-1.5 text-sm">
-                    <FileText class="size-4 shrink-0 text-muted-foreground" />
-                    <span class="truncate">{{ issue.template.name }}</span>
-                </p>
-            </div>
-
-            <div class="grid gap-2">
-                <Label class="text-xs text-muted-foreground">
-                    {{ $t('issue.development') }}
-                </Label>
-
-                <a
-                    v-if="issue.branchUrl"
-                    :href="issue.branchUrl"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    class="inline-flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground"
-                >
-                    <GitBranch class="size-4 shrink-0" />
-                    <span class="truncate font-mono text-xs">
-                        {{ issue.branchName }}
-                    </span>
-                </a>
-                <code
-                    v-else
-                    class="truncate rounded-md bg-muted px-2 py-1.5 font-mono text-xs text-muted-foreground"
-                >
-                    {{ issue.branchName }}
-                </code>
-
-                <a
-                    v-if="issue.commitsUrl"
-                    :href="issue.commitsUrl"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    class="inline-flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground"
-                >
-                    <GitCommit class="size-4 shrink-0" />
-                    {{ $t('issue.commits') }}
-                </a>
-
-                <a
-                    v-if="issue.githubPrUrl"
-                    :href="issue.githubPrUrl"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    class="inline-flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground"
-                >
-                    <GitPullRequest class="size-4 shrink-0" />
-                    {{ $t('issue.pullRequest') }}
-                </a>
-            </div>
-        </aside>
-    </div>
+        </TabsContent>
+    </Tabs>
 
     <Dialog v-model:open="archiveOpen">
         <DialogContent>
