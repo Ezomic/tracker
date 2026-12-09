@@ -467,6 +467,10 @@ function describeActivity(
             return t('activity.prMerged');
         case 'agent_started':
             return t('activity.agentStarted');
+        case 'agent_finished':
+            return data.conclusion === 'success'
+                ? t('activity.agentFinished')
+                : t('activity.agentFinishedWithoutPr');
         case 'readiness_checked':
             return data.ready
                 ? t('activity.readinessReady')
@@ -701,7 +705,13 @@ const statusDot: Record<Issue['status'], string> = {
                         <div v-if="item.kind === 'comment'" class="flex gap-3">
                             <Avatar class="size-8 shrink-0">
                                 <AvatarFallback class="text-xs">
-                                    {{ getInitials(item.user?.name) }}
+                                    {{
+                                        getInitials(
+                                            item.user?.name ??
+                                                item.authorName ??
+                                                undefined,
+                                        )
+                                    }}
                                 </AvatarFallback>
                             </Avatar>
                             <div class="min-w-0 flex-1">
@@ -709,6 +719,7 @@ const statusDot: Record<Issue['status'], string> = {
                                     <span class="text-sm font-medium">
                                         {{
                                             item.user?.name ??
+                                            item.authorName ??
                                             $t('issue.unknown')
                                         }}
                                     </span>
@@ -827,7 +838,9 @@ const statusDot: Record<Issue['status'], string> = {
                                         item.user?.name ??
                                         (item.type === 'azure_conflict'
                                             ? 'Azure Boards'
-                                            : $t('activity.someone'))
+                                            : item.type === 'agent_finished'
+                                              ? 'Claude'
+                                              : $t('activity.someone'))
                                     }}
                                 </span>
                                 {{ describeActivity(item) }}

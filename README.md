@@ -43,7 +43,7 @@ It replaced Linear once that hit its free-tier active-issue cap. The goals were 
 
 **Integration**
 
-- GitHub webhook links pull requests to issues by branch name
+- GitHub webhook links pull requests to issues by branch name. Send it the **Pull requests**, **Pushes** and **Workflow runs** events: the last lets a Claude run that ends without a pull request put its notes on the ticket as a comment and move a ticket it took out of the backlog back there
 - Per-project GitHub repos, production URL, and docs links
 - Portal app-switcher in the navbar: jump to the other Thijssensoftware apps you can access, fetched per-user from Thijssensoftware ID
 - JSON API with Sanctum tokens

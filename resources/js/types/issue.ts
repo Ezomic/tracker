@@ -65,6 +65,8 @@ export type TimelineItem =
           /** Set once the author has edited it; null means untouched since posting. */
           editedAt: string | null;
           user: IssueUser | null;
+          /** Who wrote it when no member did, such as Claude after a run. */
+          authorName: string | null;
           body: string;
       }
     | {
