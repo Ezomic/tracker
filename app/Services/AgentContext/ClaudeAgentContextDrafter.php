@@ -27,7 +27,7 @@ final class ClaudeAgentContextDrafter implements AgentContextDrafter
     private const int MAX_TOKENS = 2048;
 
     /** Part of the cache key: bump it when the instructions change, so old drafts are not served. */
-    public const int VERSION = 2;
+    public const int VERSION = 3;
 
     private const string INSTRUCTIONS = <<<'TEXT'
         A coding agent is about to build a ticket from an issue tracker in one repository, and opens a draft pull request. It receives the ticket, the open questions from an earlier check together with their suggested answers, and after that a short "extra context" from the person starting the run, which it follows where it disagrees with the rest. You draft that extra context. The person reads and edits it before the run starts.
@@ -41,16 +41,8 @@ final class ClaudeAgentContextDrafter implements AgentContextDrafter
 
         Write a short Markdown list, at most about 8 lines, in the language of the ticket's own title and description. The section headings around them are added by the tracker in English and do not decide the language. Decisions you make yourself start with "Assumption:" in that language ("Aanname:" in Dutch). Do not repeat the ticket, do not invent requirements, names or numbers nothing points to, and do not add general advice about code quality, tests or pull requests. When there is nothing to add, the context is an empty string.
 
-        Then rate the readiness checklist as it would be if your context were added to the ticket. Each point is "met" (a developer can build it as written, small choices left to them), "partial" (named but open in a way that changes what gets built), "missing" (not there at all) or "n/a" (this ticket does not need it):
-        - goal: why the change is wanted.
-        - result: what it should do or look like when done.
-        - acceptance: how to tell it is done.
-        - roles: who may do or see what.
-        - data: the fields, values and validation involved.
-        - errors: what happens when something fails or input is wrong.
-        - consistency: the description, decisions, images and epic agree.
-        - buildable: it can be built now, as one change, on what exists or is part of it.
-        When the message gives current ratings, start from them and raise a point only where your context settles what kept it down; never lower one. A placeholder for missing data can settle "data" and "buildable" for this run. Do not raise a point your context does not touch.
+        Then rate the readiness checklist as it would be if your context were added to the ticket. The message gives the current ratings: start from them and raise a point only where your context settles what kept it down; never lower one, and do not raise a point your context does not touch. A placeholder for missing data can settle "data", and "buildable" only where missing data was what blocked it; context cannot make a ticket smaller or build what it rests on.
+        TEXT.' '.ReadinessCriteria::CHECKLIST."\n".<<<'TEXT'
         TEXT;
 
     public function __construct(

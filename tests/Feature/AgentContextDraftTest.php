@@ -10,6 +10,7 @@ use App\Services\AgentContext\AgentContextDrafter;
 use App\Services\AgentContext\AgentContextDraftFailed;
 use App\Services\AgentContext\ClaudeAgentContextDrafter;
 use App\Support\ClaudeUsageTag;
+use App\Support\ReadinessCriteria;
 use GuzzleHttp\Client as Guzzle;
 use GuzzleHttp\Exception\ConnectException;
 use GuzzleHttp\Handler\MockHandler;
@@ -158,26 +159,46 @@ it('gives the readiness score now and as the draft would make it, never lower', 
     ]])->saveQuietly();
     $drafter = fakeContextDrafter('- Aanname: gebruik nepdata.', [
         'goal' => 'partial', 'result' => 'met', 'acceptance' => 'n/a', 'roles' => 'met',
-        'data' => 'met', 'errors' => 'met', 'consistency' => 'met', 'buildable' => 'met',
+        'data' => 'met', 'errors' => 'met', 'consistency' => 'met', 'buildable' => 'partial',
     ]);
 
     $this->actingAs($user)->postJson("/issues/{$issue->identifier}/agent/context")
         ->assertOk()
-        ->assertExactJson(['context' => '- Aanname: gebruik nepdata.', 'score_before' => 64, 'score_after' => 93]);
+        ->assertExactJson(['context' => '- Aanname: gebruik nepdata.', 'score_before' => 64, 'score_after' => 86]);
 
     expect($drafter->tickets[0])->toContain("## Current checklist ratings\n\n- goal: met\n- result: met\n- acceptance: partial\n- roles: n/a\n- data: partial\n- errors: partial\n- consistency: met\n- buildable: missing");
 });
 
-it('scores the draft alone when the ticket was never checked', function () {
+it('gives no scores when the ticket has no rated check to compare with', function (?array $readiness) {
     [$user, $issue] = draftableAgentTicket();
-    fakeContextDrafter('- Use fake data.', [
-        'goal' => 'met', 'result' => 'met', 'acceptance' => 'met', 'roles' => 'n/a',
-        'data' => 'partial', 'errors' => 'met', 'consistency' => 'met', 'buildable' => 'met',
-    ]);
+    $issue->forceFill(['readiness' => $readiness])->saveQuietly();
+    fakeContextDrafter('- Use fake data.', array_fill_keys(ReadinessCriteria::KEYS, 'met'));
 
     $this->actingAs($user)->postJson("/issues/{$issue->identifier}/agent/context")
         ->assertOk()
-        ->assertExactJson(['context' => '- Use fake data.', 'score_before' => null, 'score_after' => 93]);
+        ->assertExactJson(['context' => '- Use fake data.', 'score_before' => null, 'score_after' => null]);
+})->with([
+    'never checked' => [null],
+    'checked before the checklist' => [[
+        'ready' => false, 'score' => 70, 'summary' => 'Old.', 'missing' => [], 'questions' => [],
+        'fingerprint' => 'x', 'checked_at' => '2026-11-01T10:00:00+00:00', 'checked_by' => null, 'posted' => false,
+    ]],
+]);
+
+it('scores only the points the last check rated, so an older checklist never reads as a drop', function () {
+    [$user, $issue] = draftableAgentTicket();
+    $current = ['goal' => 'met', 'result' => 'met', 'acceptance' => 'met', 'roles' => 'met', 'data' => 'met', 'errors' => 'met', 'consistency' => 'met'];
+    $issue->forceFill(['readiness' => [
+        'ready' => true, 'score' => 100, 'criteria' => $current, 'summary' => 'Ready.', 'missing' => [], 'questions' => [],
+        'fingerprint' => 'x', 'checked_at' => now()->toIso8601String(), 'checked_by' => null, 'posted' => false,
+    ]])->saveQuietly();
+    $drafter = fakeContextDrafter('', [...array_fill_keys(ReadinessCriteria::KEYS, 'met'), 'buildable' => 'partial']);
+
+    $this->actingAs($user)->postJson("/issues/{$issue->identifier}/agent/context")
+        ->assertOk()
+        ->assertExactJson(['context' => '', 'score_before' => 100, 'score_after' => 100]);
+
+    expect($drafter->tickets[0])->toContain("- consistency: met\n\n## This run");
 });
 
 it('answers an empty draft when there is nothing to add', function () {

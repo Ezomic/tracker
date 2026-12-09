@@ -408,7 +408,6 @@
         "drafting": "AI stelt context voor deze run op…",
         "draftFailed": "AI kon geen context opstellen. Schrijf zelf iets, of laat het leeg.",
         "readinessGain": "Gereedheid {before}% → {after}% (+{added}%) met het AI-concept",
-        "readinessWith": "Gereedheid {after}% met het AI-concept",
         "readinessEdited": "(beoordeeld vóór jouw wijzigingen)",
         "startAll": "Laat Claude startklare bouwen ({n})",
         "startAllTitle": "Claude {n} ticket laten bouwen? | Claude {n} tickets laten bouwen?",

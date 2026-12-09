@@ -1,7 +1,7 @@
-import { ref, watch } from 'vue';
+import { computed, ref } from 'vue';
 import { xsrfToken } from '@/lib/issueDraft';
 
-export type ReadinessGain = { before: number | null; after: number };
+export type ReadinessGain = { before: number; after: number };
 
 export type AgentContextResult =
     { context: string; gain: ReadinessGain | null } | { error: string | null };
@@ -34,14 +34,9 @@ export async function requestAgentContext(
             return {
                 context: body.context,
                 gain:
+                    typeof body.score_before === 'number' &&
                     typeof body.score_after === 'number'
-                        ? {
-                              before:
-                                  typeof body.score_before === 'number'
-                                      ? body.score_before
-                                      : null,
-                              after: body.score_after,
-                          }
+                        ? { before: body.score_before, after: body.score_after }
                         : null,
             };
         }
@@ -73,25 +68,20 @@ export function createContextDraft(
     const message = ref<string | null>(null);
     /** The readiness score now and with the draft, while the box holds a draft. */
     const gain = ref<ReadinessGain | null>(null);
-    const edited = ref(false);
-    let lastDraft = '';
+    const lastDraft = ref('');
+    /** Whether the person changed the box since the last draft filled it. */
+    const edited = computed(() => text.value !== lastDraft.value);
     let draftedFor: string | null = null;
     let generation = 0;
 
-    const isEdited = (): boolean => text.value !== lastDraft;
-
-    watch(text, () => {
-        edited.value = isEdited();
-    });
-
     async function draft(repository: string): Promise<void> {
-        if (isEdited() || (draftedFor === repository && !failed.value)) {
+        if (edited.value || (draftedFor === repository && !failed.value)) {
             return;
         }
 
         const current = ++generation;
         // Another repository's draft says what to do there, not here.
-        text.value = lastDraft = '';
+        text.value = lastDraft.value = '';
         draftedFor = null;
         gain.value = null;
         drafting.value = true;
@@ -106,12 +96,12 @@ export function createContextDraft(
 
         drafting.value = false;
 
-        if (isEdited()) {
+        if (edited.value) {
             return;
         }
 
         if ('context' in result) {
-            text.value = lastDraft = result.context;
+            text.value = lastDraft.value = result.context;
             draftedFor = repository;
             gain.value = result.gain;
 
@@ -131,7 +121,7 @@ export function createContextDraft(
     /** After a start: an empty box, and the next open drafts afresh. */
     function clear(): void {
         stop();
-        text.value = lastDraft = '';
+        text.value = lastDraft.value = '';
         draftedFor = null;
         gain.value = null;
         failed.value = false;

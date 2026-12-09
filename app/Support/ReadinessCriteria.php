@@ -15,6 +15,19 @@ final class ReadinessCriteria
 
     public const array RATINGS = ['met', 'partial', 'missing', 'n/a'];
 
+    /** What each rating and point means, shared by every prompt that rates the checklist. */
+    public const string CHECKLIST = <<<'TEXT'
+    Each point is "met" (a developer can build it as written, small choices left to them), "partial" (named but open in a way that changes what gets built), "missing" (not there at all) or "n/a" (this ticket does not need it; a typo fix needs no roles or error cases):
+    - goal: why the change is wanted.
+    - result: what it should do or look like when done; for a bug, what happens and what should happen instead.
+    - acceptance: how to tell it is done.
+    - roles: who may do or see what.
+    - data: the fields, values and validation involved.
+    - errors: what happens when something fails or input is wrong.
+    - consistency: the description, decisions, images and epic agree. "partial" for a conflict a builder can resolve with a sensible choice, "missing" when they contradict on what to build.
+    - buildable: it can be built now, as one change. "met" when it fits one pull request (of the size the project context names, else a modest change) and everything it builds on exists or is part of it; "partial" when it fits but part of what it builds on is not settled by the project context; "missing" when it is too big for one change and needs splitting, builds on something the project context says does not exist yet and that this ticket does not include, or conflicts with a decision in the project context. Without a project context, judge the size alone. Name what blocks it under missing, and ask how to split it or what must come first.
+    TEXT;
+
     /**
      * Claude's ratings kept to the checklist; anything unrated counts as missing.
      *

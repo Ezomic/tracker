@@ -21,8 +21,6 @@ class DraftAgentContextAction
 
     public function __construct(private readonly AgentContextDrafter $drafter) {}
 
-    private const array RANK = ['missing' => 0, 'partial' => 1, 'met' => 2];
-
     /**
      * Proposed extra context for a run in the repository, with the ticket's
      * readiness score now and as the draft would make it. Nothing is saved on
@@ -30,7 +28,7 @@ class DraftAgentContextAction
      * starts. One draft per version of the ticket, its check and the
      * repository, so reopening the dialog costs nothing; a failure is not kept.
      *
-     * @return array{context: string, score_before: int|null, score_after: int}
+     * @return array{context: string, score_before: int|null, score_after: int|null}
      *
      * @throws AgentContextDraftFailed
      */
@@ -52,19 +50,22 @@ class DraftAgentContextAction
             ClaudeUsageTag::for(ClaudeUsageTag::AGENT_CONTEXT, $issue->project),
         ));
         $current = $issue->readiness['criteria'] ?? null;
+        $raised = $current === null ? null : $this->raised($current, $draft['criteria']);
 
         return [
             // Cut to what the start accepts, so a prefilled draft never fails it.
             'context' => mb_substr($draft['context'], 0, StartAgentRunRequest::CONTEXT_MAX),
+            // Only against a check with ratings: a score from scratch would not compare with the ticket's.
             'score_before' => $current === null ? null : ReadinessCriteria::score($current),
-            'score_after' => ReadinessCriteria::score($current === null ? $draft['criteria'] : $this->raised($current, $draft['criteria'])),
+            'score_after' => $raised === null ? null : ReadinessCriteria::score($raised),
         ];
     }
 
     /**
-     * Each point at the better of its current and its drafted rating: context
-     * only adds to a ticket, so it never lowers a point, and what does not
-     * apply keeps not applying.
+     * Each point the last check rated, at the better of that rating and the
+     * drafted one: context only adds to a ticket, so it never lowers a point,
+     * what does not apply keeps not applying, and a point that check did not
+     * know (an older checklist) stays out, so both scores count the same points.
      *
      * @param  array<string, string>  $current
      * @param  array<string, string>  $drafted
@@ -72,13 +73,14 @@ class DraftAgentContextAction
      */
     private function raised(array $current, array $drafted): array
     {
+        $levels = ['missing', 'partial', 'met'];
+        $rank = array_flip($levels);
         $raised = [];
 
-        foreach (ReadinessCriteria::from($current) as $key => $rating) {
-            $draftedRating = $drafted[$key] ?? $rating;
-            $raised[$key] = $rating === 'n/a' || $draftedRating === 'n/a' || self::RANK[$draftedRating] <= self::RANK[$rating]
+        foreach ($current as $key => $rating) {
+            $raised[$key] = in_array('n/a', [$rating, $drafted[$key]], true)
                 ? $rating
-                : $draftedRating;
+                : $levels[max($rank[$rating], $rank[$drafted[$key]])];
         }
 
         return $raised;

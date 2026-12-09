@@ -1,5 +1,4 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { nextTick } from 'vue';
 import type { AgentContextResult } from './agentContext';
 import { createContextDraft, requestAgentContext } from './agentContext';
 
@@ -53,10 +52,14 @@ describe('requestAgentContext', () => {
             gain: { before: 57, after: 86 },
         });
 
-        respond(200, { context: '- A.', score_before: null, score_after: 86 });
+        respond(200, {
+            context: '- A.',
+            score_before: null,
+            score_after: null,
+        });
         expect(await requestAgentContext('/u', 'owner/app', '')).toEqual({
             context: '- A.',
-            gain: { before: null, after: 86 },
+            gain: null,
         });
     });
 
@@ -224,13 +227,25 @@ describe('createContextDraft', () => {
         expect(box.edited.value).toBe(false);
 
         box.text.value = '- App part, edited.';
-        await nextTick();
         expect(box.edited.value).toBe(true);
         expect(box.gain.value).toEqual({ before: 57, after: 86 });
 
         box.clear();
-        await nextTick();
         expect(box.gain.value).toBeNull();
+        expect(box.edited.value).toBe(false);
+    });
+
+    it('is not edited after a start that followed emptying the box', async () => {
+        const { request, answer } = pending();
+        const box = createContextDraft(request);
+
+        const first = box.draft('owner/app');
+        await answer(0, { context: '- App.', gain: { before: 50, after: 75 } });
+        await first;
+        box.text.value = '';
+        expect(box.edited.value).toBe(true);
+
+        box.clear();
         expect(box.edited.value).toBe(false);
     });
 

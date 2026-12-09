@@ -65,6 +65,16 @@ function draftIfAllowed(): void {
 
 watch(open, (isOpen) => (isOpen ? draftIfAllowed() : stopDrafting()));
 watch(chosen, draftIfAllowed);
+// A newer check changes what the draft and its scores rest on: an untouched
+// draft goes, so the next open drafts against the new check.
+watch(
+    () => props.readiness?.checkedAt,
+    () => {
+        if (!edited.value) {
+            clearContext();
+        }
+    },
+);
 
 const warning = computed(() => {
     if (!props.readiness) {
@@ -157,20 +167,16 @@ function start(): void {
                         {{ $t('agent.drafting') }}
                     </p>
                     <p
-                        v-else-if="gain"
+                        v-else-if="gain && gain.after > gain.before"
                         class="text-xs text-muted-foreground"
                         data-test="readiness-gain"
                     >
                         <span class="font-medium text-foreground">{{
-                            gain.before === null
-                                ? $t('agent.readinessWith', {
-                                      after: gain.after,
-                                  })
-                                : $t('agent.readinessGain', {
-                                      before: gain.before,
-                                      after: gain.after,
-                                      added: gain.after - gain.before,
-                                  })
+                            $t('agent.readinessGain', {
+                                before: gain.before,
+                                after: gain.after,
+                                added: gain.after - gain.before,
+                            })
                         }}</span>
                         <template v-if="edited">
                             {{ $t('agent.readinessEdited') }}</template
