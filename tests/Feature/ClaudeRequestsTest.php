@@ -55,7 +55,7 @@ function claudeAnswer(string $json): array
  * @param  array<int, array<string, mixed>>  $history
  * @return array<string, mixed>
  */
-function sentBody(array $history): array
+function claudeRequestBody(array $history): array
 {
     return json_decode((string) $history[0]['request']->getBody(), true);
 }
@@ -75,7 +75,7 @@ it('asks for a readiness verdict with the exact schema, and records and logs the
     $verdict = $checker->check('# T-1 Typo', $this->tag);
 
     $list = ['type' => 'array', 'items' => ['type' => 'string']];
-    $body = sentBody($history);
+    $body = claudeRequestBody($history);
     expect($verdict)->toBe(['ready' => true, 'summary' => 'Clear.', 'missing' => [], 'questions' => []])
         ->and($body['max_tokens'])->toBe(4096)
         ->and($body['output_config']['format']['schema'])->toBe([
@@ -94,7 +94,7 @@ it('asks for an improved description with the exact schema, and records and logs
 
     expect($improver->improve('# T-1', $this->tag))->toBe('Better.');
 
-    $body = sentBody($history);
+    $body = claudeRequestBody($history);
     expect($body['max_tokens'])->toBe(8192)
         ->and($body['messages'])->toBe([['role' => 'user', 'content' => '# T-1']])
         ->and($body['output_config']['effort'])->toBe('low')
@@ -114,7 +114,7 @@ it('asks for tickets from a note with the exact schema and the context after the
 
     expect($planner->plan('# Meeting', 'Epics: (none)', $this->tag))->toBe([['title' => 'One']]);
 
-    $body = sentBody($history);
+    $body = claudeRequestBody($history);
     $ticket = $body['output_config']['format']['schema']['properties']['tickets'];
     expect($body['max_tokens'])->toBe(16000)
         ->and($body['messages'])->toBe([['role' => 'user', 'content' => '# Meeting']])
