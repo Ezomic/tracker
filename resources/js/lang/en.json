@@ -407,8 +407,13 @@
         "context": "Extra context (optional)",
         "contextPlaceholder": "For example: use fake data for now, the real list comes later.",
         "contextHint": "Claude reads this after the ticket and follows it where they disagree. It is also kept on the ticket as your comment.",
+        "blockedBy": "Needs this ticket done first: | Needs these tickets done first:",
+        "blockedByHint": "Claude would build on work that is not there yet. Start anyway only when that is what you want, and say so in the extra context.",
         "drafting": "AI is drafting context for this run…",
         "draftFailed": "AI could not draft context. Write your own, or leave it empty.",
+        "readinessGain": "Readiness {before}% → {after}% (+{added}%) with the AI draft",
+        "readinessSame": "Readiness stays at {score}% with the AI draft",
+        "readinessEdited": "(rated before your edits)",
         "startAll": "Let Claude build startable ({n})",
         "startAllTitle": "Let Claude build {n} ticket? | Let Claude build {n} tickets?",
         "startAllBody": "Claude starts on every backlog ticket marked Ready or Can start, one pull request each, in the repository its readiness check picked, or else in {repository}. A ticket that needs several repositories goes on in the next one once its pull request is merged. Epics are skipped. It never merges. The tickets move to In progress."
@@ -436,6 +441,9 @@
         "failed": "Claude could not be reached. Try again in a moment."
     },
     "readiness": {
+        "adviceLabel": "Suggestion:",
+        "addAdvice": "Add to ticket",
+        "adviceAdded": "Added to the ticket.",
         "canStart": "Can start",
         "canStartHelp": "The goal is clear and nothing the writer must decide is missing. The dev agent can begin, building with the suggested answers below and listing them, and its own choices for error cases, in its pull request.",
         "repositories": "Built in {repositories}, in this order: each next one starts when the pull request before it is merged.",

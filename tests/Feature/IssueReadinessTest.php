@@ -127,6 +127,54 @@ it('keeps each suggested answer with its question, also when a question is dropp
         ->where('readiness.suggestions', ['Title and status.', 'Admins only.', '']));
 });
 
+it('keeps advice only for points that are not met, trimmed and non-empty', function () {
+    [$user, $issue] = readinessTicket();
+    fakeReadiness([...notReady(), 'advice' => [
+        'goal' => 'Not needed, it is met.',
+        'result' => ' The PDF lists every card per lane. ',
+        'data' => '',
+        'roles' => 'Admins only.',
+        'errors' => 42,
+    ]]);
+
+    $this->actingAs($user)->post("/issues/{$issue->identifier}/readiness")->assertRedirect();
+
+    expect($issue->refresh()->readiness['advice'])->toBe(['result' => 'The PDF lists every card per lane.']);
+    $this->actingAs($user)->get("/issues/{$issue->identifier}")->assertInertia(fn ($page) => $page
+        ->where('readiness.advice', ['result' => 'The PDF lists every card per lane.']));
+});
+
+it('keeps advice for partial points too', function () {
+    [$user, $issue] = readinessTicket();
+    fakeReadiness([...notReady(), 'advice' => ['data' => 'Columns: title, status, assignee.']]);
+
+    $this->actingAs($user)->post("/issues/{$issue->identifier}/readiness")->assertRedirect();
+
+    expect($issue->refresh()->readiness['advice'])->toBe(['data' => 'Columns: title, status, assignee.']);
+});
+
+it('stores no advice when the check sends none', function (mixed $advice) {
+    [$user, $issue] = readinessTicket();
+    fakeReadiness([...notReady(), 'advice' => $advice]);
+
+    $this->actingAs($user)->post("/issues/{$issue->identifier}/readiness")->assertRedirect();
+
+    expect($issue->refresh()->readiness['advice'])->toBe([]);
+})->with(['missing' => [null], 'not an object' => ['text']]);
+
+it('sends advice as an object, empty for a check from before advice existed', function () {
+    [$user, $issue] = readinessTicket();
+    $issue->forceFill(['readiness' => [
+        'ready' => false, 'summary' => 'Unclear.', 'missing' => [], 'questions' => [],
+        'fingerprint' => 'x', 'checked_at' => now()->toIso8601String(), 'checked_by' => null, 'posted' => false,
+    ]])->saveQuietly();
+
+    // An empty list would reach the page as [], which reads no advice by key the same but is the wrong shape.
+    $page = $this->actingAs($user)->get("/issues/{$issue->identifier}")->viewData('page');
+
+    expect(json_encode($page['props']['readiness']['advice']))->toBe('{}');
+});
+
 it('shows a check from before suggestions existed with empty ones', function () {
     [$user, $issue] = readinessTicket();
     $issue->forceFill(['readiness' => [

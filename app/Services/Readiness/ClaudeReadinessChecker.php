@@ -38,16 +38,8 @@ final class ClaudeReadinessChecker implements ReadinessChecker
 
         A section headed Decisions (Beslissingen in Dutch) holds answers the writer accepted to earlier questions. They are settled: never ask a question again that a decision answers, also not reworded. Where a decision conflicts with an image or with the rest of the ticket, name that conflict once under missing, saying which decision and what it conflicts with, and ask which one holds.
 
-        Rate the ticket on a fixed checklist. Each point is "met" (a developer can build it as written, small choices left to them), "partial" (named but open in a way that changes what gets built), "missing" (not there at all) or "n/a" (this ticket does not need it; a typo fix needs no roles or error cases):
-        - goal: why the change is wanted.
-        - result: what it should do or look like when done; for a bug, what happens and what should happen instead.
-        - acceptance: how to tell it is done.
-        - roles: who may do or see what.
-        - data: the fields, values and validation involved.
-        - errors: what happens when something fails or input is wrong.
-        - consistency: the description, decisions, images and epic agree. "partial" for a conflict a builder can resolve with a sensible choice, "missing" when they contradict on what to build.
-        - buildable: it can be built now, as one change. "met" when it fits one pull request (of the size the project context names, else a modest change) and everything it builds on exists or is part of it; "partial" when it fits but part of what it builds on is not settled by the project context; "missing" when it is too big for one change and needs splitting, builds on something the project context says does not exist yet and that this ticket does not include, or conflicts with a decision in the project context. Without a project context, judge the size alone. Name what blocks it under missing, and ask how to split it or what must come first.
-
+        Rate the ticket on a fixed checklist.
+        TEXT.' '.ReadinessCriteria::CHECKLIST."\n\n".<<<'TEXT'
         The message may end with the previous check of this ticket. Start from its ratings and change one only when the ticket changed in a way that affects it: an answer or new fact raises a point; a point goes down only for a new conflict or a removed fact, and then name that under missing.
 
         Write in the language of the ticket's title and description, also when these instructions or the project context are in another language.
@@ -56,6 +48,7 @@ final class ClaudeReadinessChecker implements ReadinessChecker
         - missing: the information that is missing, one short item each. Empty when ready.
         - questions: concrete questions to the writer that would fill those gaps, one each. Empty when ready.
         - suggestions: for each question, in the same order, the answer you think most likely, in one or two short sentences the writer could accept as is. Base it on the ticket, its epic, its comments and the project context, and on common practice for this kind of feature. Use "" when nothing gives you a reasonable basis to guess, such as a name, number or business rule only the writer can know.
+        - advice: for each checklist point rated "partial" or "missing", what the writer could add to the ticket to make it "met": the content itself, in one or two short sentences they could add as is, with your most likely guess filled in from the ticket, its epic, its comments, the project context and common practice for this kind of feature. Not a question and not an instruction ("Add the roles"), but the text to add ("Only project admins can export; members see the button disabled."). Use "" for points rated "met" or "n/a", and when nothing gives you a reasonable basis to guess, such as a name, number or business rule only the writer can know.
         - repositories: when the ticket ends with a section headed Repositories, the ones from that list this ticket needs changes in, in the order they must be built: one whose change another needs (such as an API the other calls) comes first. Use the project context to tell what each repository holds. Empty when no such section is given, or when nothing tells you where the work belongs.
         TEXT;
 
@@ -140,9 +133,15 @@ final class ClaudeReadinessChecker implements ReadinessChecker
                 'missing' => $list,
                 'questions' => $list,
                 'suggestions' => $list,
+                'advice' => [
+                    'type' => 'object',
+                    'properties' => array_fill_keys(ReadinessCriteria::KEYS, ['type' => 'string']),
+                    'required' => ReadinessCriteria::KEYS,
+                    'additionalProperties' => false,
+                ],
                 'repositories' => $list,
             ],
-            'required' => ['criteria', 'summary', 'missing', 'questions', 'suggestions', 'repositories'],
+            'required' => ['criteria', 'summary', 'missing', 'questions', 'suggestions', 'advice', 'repositories'],
             'additionalProperties' => false,
         ];
     }

@@ -57,6 +57,7 @@ import {
 } from '@/components/ui/select';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { getInitials } from '@/composables/useInitials';
+import { openBlockers } from '@/lib/agentContext';
 import { azureAttachmentId } from '@/lib/azureImages';
 import { keepDescription } from '@/lib/issueImprove';
 import { issueTabFrom, urlWithIssueTab } from '@/lib/issueTab';
@@ -1321,6 +1322,7 @@ const statusDot: Record<Issue['status'], string> = {
                     :repositories="agentRepositories ?? [agentRepository]"
                     :readiness="readiness ?? null"
                     :can-draft="canCheckReadiness ?? false"
+                    :blockers="openBlockers(issue.links)"
                 />
             </div>
         </TabsContent>

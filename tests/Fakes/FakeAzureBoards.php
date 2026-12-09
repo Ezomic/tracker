@@ -104,7 +104,7 @@ final class FakeAzureBoards
         return $this;
     }
 
-    public function fail(int $status): self
+    public function fail(?int $status): self
     {
         $this->failWith = $status;
 

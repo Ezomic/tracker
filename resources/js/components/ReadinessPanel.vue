@@ -5,6 +5,7 @@ import {
     CircleCheck,
     MessageSquarePlus,
     Play,
+    Plus,
     Sparkles,
 } from '@lucide/vue';
 import { computed, ref } from 'vue';
@@ -23,11 +24,6 @@ const props = defineProps<{
     readiness: IssueReadiness | null;
     canCheck: boolean;
     description: string;
-}>();
-
-defineEmits<{
-    improved: [description: string];
-    answered: [answers: ReadinessAnswer[]];
 }>();
 
 const page = usePage();
@@ -51,6 +47,32 @@ const ratingTone: Record<ReadinessRating, string> = {
     'n/a': 'text-muted-foreground',
 };
 const busy = ref<'check' | 'post' | null>(null);
+
+const emit = defineEmits<{
+    improved: [description: string];
+    answered: [answers: ReadinessAnswer[]];
+}>();
+
+function advice(key: string): string | null {
+    return props.readiness?.advice?.[key] || null;
+}
+
+// Added advice lands under Decisions word for word, so finding it there means it was taken.
+function added(key: string): boolean {
+    const text = advice(key);
+
+    return text !== null && props.description.includes(text);
+}
+
+function addAdvice(key: string): void {
+    const text = advice(key);
+
+    if (text !== null) {
+        emit('answered', [
+            { question: t(`readiness.criteria.${key}`), answer: text },
+        ]);
+    }
+}
 
 function send(url: string, kind: 'check' | 'post'): void {
     router.post(
@@ -167,12 +189,41 @@ const checkedAt = computed(() =>
                 <li
                     v-for="(rating, key) in readiness.criteria"
                     :key="key"
-                    class="flex items-center justify-between gap-2"
+                    class="grid gap-1"
                 >
-                    <span>{{ $t(`readiness.criteria.${key}`) }}</span>
-                    <span class="text-xs" :class="ratingTone[rating]">
-                        {{ $t(`readiness.ratings.${rating}`) }}
-                    </span>
+                    <div class="flex items-center justify-between gap-2">
+                        <span>{{ $t(`readiness.criteria.${key}`) }}</span>
+                        <span class="text-xs" :class="ratingTone[rating]">
+                            {{ $t(`readiness.ratings.${rating}`) }}
+                        </span>
+                    </div>
+                    <div
+                        v-if="advice(key)"
+                        class="grid gap-1 rounded-md bg-muted/50 px-2 py-1.5 text-xs"
+                    >
+                        <p class="text-muted-foreground">
+                            <span class="font-medium text-foreground">
+                                {{ $t('readiness.adviceLabel') }}
+                            </span>
+                            {{ advice(key) }}
+                        </p>
+                        <p
+                            v-if="added(key)"
+                            class="text-emerald-600 dark:text-emerald-400"
+                        >
+                            {{ $t('readiness.adviceAdded') }}
+                        </p>
+                        <Button
+                            v-else-if="canCheck"
+                            size="sm"
+                            variant="ghost"
+                            class="h-6 justify-self-start px-1.5 text-xs"
+                            @click="addAdvice(key)"
+                        >
+                            <Plus class="size-3" />
+                            {{ $t('readiness.addAdvice') }}
+                        </Button>
+                    </div>
                 </li>
             </ul>
 

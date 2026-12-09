@@ -1,7 +1,10 @@
-import { ref } from 'vue';
+import { computed, ref } from 'vue';
 import { xsrfToken } from '@/lib/issueDraft';
 
-export type AgentContextResult = { context: string } | { error: string | null };
+export type ReadinessGain = { before: number; after: number };
+
+export type AgentContextResult =
+    { context: string; gain: ReadinessGain | null } | { error: string | null };
 
 /**
  * Ask the AI for extra context for a run in the repository. Nothing is saved;
@@ -28,7 +31,14 @@ export async function requestAgentContext(
         const body = await response.json().catch(() => null);
 
         if (response.ok && typeof body?.context === 'string') {
-            return { context: body.context };
+            return {
+                context: body.context,
+                gain:
+                    typeof body.score_before === 'number' &&
+                    typeof body.score_after === 'number'
+                        ? { before: body.score_before, after: body.score_after }
+                        : null,
+            };
         }
 
         // Only our own failure carries a message meant for people; a throttle's is not translated.
@@ -41,6 +51,47 @@ export async function requestAgentContext(
     } catch {
         return { error: null };
     }
+}
+
+export type Blocker = {
+    identifier: string;
+    title: string;
+    status: string;
+};
+
+/**
+ * The tickets this one is blocked by that are not done yet: Claude would
+ * build on work that is not there.
+ */
+export function openBlockers(
+    links: { relation: string; issue: Blocker }[],
+): Blocker[] {
+    return links
+        .filter(
+            (link) =>
+                link.relation === 'blocked_by' && link.issue.status !== 'done',
+        )
+        .map((link) => link.issue);
+}
+
+/**
+ * How the dialog words a readiness gain: a rise names both scores, no rise
+ * says the score stays.
+ */
+export function gainMessage(gain: ReadinessGain): {
+    key: 'agent.readinessGain' | 'agent.readinessSame';
+    params: Record<string, number>;
+} {
+    return gain.after > gain.before
+        ? {
+              key: 'agent.readinessGain',
+              params: {
+                  before: gain.before,
+                  after: gain.after,
+                  added: gain.after - gain.before,
+              },
+          }
+        : { key: 'agent.readinessSame', params: { score: gain.before } };
 }
 
 /**
@@ -56,21 +107,24 @@ export function createContextDraft(
     const drafting = ref(false);
     const failed = ref(false);
     const message = ref<string | null>(null);
-    let lastDraft = '';
+    /** The readiness score now and with the draft, while the box holds a draft. */
+    const gain = ref<ReadinessGain | null>(null);
+    const lastDraft = ref('');
+    /** Whether the person changed the box since the last draft filled it. */
+    const edited = computed(() => text.value !== lastDraft.value);
     let draftedFor: string | null = null;
     let generation = 0;
 
-    const edited = (): boolean => text.value !== lastDraft;
-
     async function draft(repository: string): Promise<void> {
-        if (edited() || (draftedFor === repository && !failed.value)) {
+        if (edited.value || (draftedFor === repository && !failed.value)) {
             return;
         }
 
         const current = ++generation;
         // Another repository's draft says what to do there, not here.
-        text.value = lastDraft = '';
+        text.value = lastDraft.value = '';
         draftedFor = null;
+        gain.value = null;
         drafting.value = true;
         failed.value = false;
         message.value = null;
@@ -83,13 +137,14 @@ export function createContextDraft(
 
         drafting.value = false;
 
-        if (edited()) {
+        if (edited.value) {
             return;
         }
 
         if ('context' in result) {
-            text.value = lastDraft = result.context;
+            text.value = lastDraft.value = result.context;
             draftedFor = repository;
+            gain.value = result.gain;
 
             return;
         }
@@ -107,11 +162,22 @@ export function createContextDraft(
     /** After a start: an empty box, and the next open drafts afresh. */
     function clear(): void {
         stop();
-        text.value = lastDraft = '';
+        text.value = lastDraft.value = '';
         draftedFor = null;
+        gain.value = null;
         failed.value = false;
         message.value = null;
     }
 
-    return { text, drafting, failed, message, draft, stop, clear };
+    return {
+        text,
+        drafting,
+        failed,
+        message,
+        gain,
+        edited,
+        draft,
+        stop,
+        clear,
+    };
 }

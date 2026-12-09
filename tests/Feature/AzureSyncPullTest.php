@@ -12,6 +12,7 @@ use App\Models\Project;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Log;
 use Tests\Fakes\FakeAzureBoards;
 
 function azureProject(array $sync = []): Project
@@ -323,7 +324,7 @@ describe('failures and guards', function () {
         expect($this->azure->requests)->toBe([]);
     });
 
-    it('fails the scheduled command only on a new failure, so the admin is mailed once', function () {
+    it('mails the admin once when a failure needs someone to act', function () {
         $this->azure->add(5, 'Taak');
         $project = azureProject();
 
@@ -335,6 +336,94 @@ describe('failures and guards', function () {
 
         expect($project->azureSync->fresh()?->status)->toBe(AzureSyncStatus::Failed);
     });
+
+    it('mails the admin about a passing Azure error only when the next run fails too', function (int $status) {
+        $this->azure->add(5, 'Taak');
+        azureProject();
+
+        $this->azure->fail($status);
+        $this->artisan('azure:sync')->assertSuccessful();
+        $this->artisan('azure:sync')->assertFailed();
+        $this->artisan('azure:sync')->assertSuccessful();
+    })->with(['rate limited' => 429, 'server error' => 500]);
+
+    it('stays quiet when a passing Azure error clears up by the next run', function () {
+        $this->azure->add(5, 'Taak');
+        $project = azureProject();
+
+        $this->azure->fail(500);
+        $this->artisan('azure:sync')->assertSuccessful();
+        $this->azure->fail(null);
+        $this->artisan('azure:sync')->assertSuccessful();
+        $this->azure->fail(500);
+        $this->artisan('azure:sync')->assertSuccessful();
+
+        expect($project->azureSync->fresh()?->failure_count)->toBe(1);
+    });
+
+    it('mails at once when a passing error turns into one that needs someone to act', function () {
+        $this->azure->add(5, 'Taak');
+        azureProject();
+
+        $this->azure->fail(500);
+        $this->artisan('azure:sync')->assertSuccessful();
+        $this->azure->fail(401);
+        $this->artisan('azure:sync')->assertFailed();
+    });
+
+    it('counts failures in a row and resets on success', function () {
+        $this->azure->add(5, 'Taak');
+        $project = azureProject();
+
+        $this->azure->fail(500);
+        pull($project);
+        expect(pull($project)?->failure_count)->toBe(2);
+
+        $this->azure->fail(null);
+        expect(pull($project)?->failure_count)->toBe(0);
+    });
+
+    it('logs every failure with its reason', function () {
+        Log::spy();
+        $project = azureProject();
+        $this->azure->fail(429);
+
+        pull($project);
+
+        Log::shouldHaveReceived('warning')->once()->with('Azure sync failed.', [
+            'project' => $project->id,
+            'error' => 'rate_limited',
+            'failures_in_a_row' => 1,
+        ]);
+    });
+
+    it('tells passing errors from ones that need someone to act', function (AzureSyncError $error, bool $transient) {
+        expect($error->isTransient())->toBe($transient);
+    })->with([
+        [AzureSyncError::RateLimited, true],
+        [AzureSyncError::Unreachable, true],
+        [AzureSyncError::AzureError, true],
+        [AzureSyncError::Changed, true],
+        [AzureSyncError::TokenRejected, false],
+        [AzureSyncError::ProjectNotFound, false],
+        [AzureSyncError::Forbidden, false],
+        [AzureSyncError::UnexpectedResponse, false],
+        [AzureSyncError::Unexpected, false],
+    ]);
+
+    it('needs attention only for a failure, and for a passing one only from the second', function (?AzureSyncStatus $status, ?AzureSyncError $error, int $count, bool $needs) {
+        $sync = new AzureSync(['status' => $status, 'error' => $error, 'failure_count' => $count]);
+
+        expect($sync->needsAttention())->toBe($needs);
+    })->with([
+        'never ran' => [null, null, 0, false],
+        'succeeded' => [AzureSyncStatus::Succeeded, null, 0, false],
+        'failed without a reason' => [AzureSyncStatus::Failed, null, 1, false],
+        'bad token once' => [AzureSyncStatus::Failed, AzureSyncError::TokenRejected, 1, true],
+        'outage once' => [AzureSyncStatus::Failed, AzureSyncError::Unreachable, 1, false],
+        'outage twice' => [AzureSyncStatus::Failed, AzureSyncError::Unreachable, 2, true],
+        'outage thrice' => [AzureSyncStatus::Failed, AzureSyncError::Unreachable, 3, true],
+    ]);
 
     it('stores the token encrypted', function () {
         $project = azureProject();
