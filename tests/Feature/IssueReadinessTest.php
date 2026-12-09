@@ -46,29 +46,54 @@ function fakeReadiness(array|ReadinessCheckFailed $result): FakeReadinessChecker
 function notReady(): array
 {
     return [
-        'ready' => false,
+        'criteria' => readinessCriteria('met', ['result' => 'missing', 'data' => 'partial']),
         'summary' => 'The layout of the PDF is not described.',
         'missing' => ['What the PDF should contain', '  '],
         'questions' => ['Which columns go in the PDF?', 'Who may export?'],
     ];
 }
 
-it('keeps the readiness score, with ready always 100 and not ready below it', function (bool $ready, mixed $score, ?int $stored) {
+it('computes the score, ready and can start from the checklist', function (mixed $criteria, int $score, bool $ready, bool $canStart) {
     [$user, $issue] = readinessTicket();
-    fakeReadiness([...notReady(), 'ready' => $ready, 'score' => $score]);
+    fakeReadiness([...notReady(), 'criteria' => $criteria]);
 
     $this->actingAs($user)->post("/issues/{$issue->identifier}/readiness")->assertRedirect();
 
-    expect($issue->refresh()->readiness['score'])->toBe($stored);
-    $this->actingAs($user)->get("/issues/{$issue->identifier}")->assertInertia(fn ($page) => $page->where('readiness.score', $stored));
-    $this->actingAs($user)->get("/{$issue->project->key}/board")->assertInertia(fn ($page) => $page->where('issues.0.readinessScore', $stored));
+    expect($issue->refresh()->readiness)->toMatchArray(['score' => $score, 'ready' => $ready, 'can_start' => $canStart]);
+    $this->actingAs($user)->get("/issues/{$issue->identifier}")->assertInertia(fn ($page) => $page
+        ->where('readiness.score', $score)->where('readiness.ready', $ready)->where('readiness.canStart', $canStart));
+    $this->actingAs($user)->get("/{$issue->project->key}/board")->assertInertia(fn ($page) => $page
+        ->where('issues.0.readinessScore', $score)->where('issues.0.readinessCanStart', $canStart));
 })->with([
-    'ready whatever the score' => [true, 40, 100],
-    'not ready' => [false, 72, 72],
-    'not ready but 100' => [false, 100, 99],
-    'below zero' => [false, -5, 0],
-    'not a number' => [false, '80', null],
+    'all clear' => [readinessCriteria(), 100, true, true],
+    'clear where it applies' => [readinessCriteria('n/a', ['goal' => 'met', 'result' => 'met']), 100, true, true],
+    'nothing applies' => [readinessCriteria('n/a'), 100, true, true],
+    'open choices only' => [readinessCriteria('met', ['roles' => 'partial', 'errors' => 'partial']), 86, false, true],
+    'one point missing' => [readinessCriteria('met', ['errors' => 'missing']), 86, false, false],
+    'result only partly clear' => [readinessCriteria('met', ['result' => 'partial']), 93, false, false],
+    'goal missing' => [readinessCriteria('met', ['goal' => 'missing']), 86, false, false],
+    'unknown ratings count as missing' => [['goal' => 'met', 'result' => 'yes'], 14, false, false],
 ]);
+
+it('refuses a verdict without a checklist', function () {
+    [$user, $issue] = readinessTicket();
+    fakeReadiness(['ready' => true, 'summary' => 'Clear.', 'missing' => [], 'questions' => []]);
+
+    $this->actingAs($user)->post("/issues/{$issue->identifier}/readiness")->assertSessionHasErrors('readiness');
+
+    expect($issue->refresh()->readiness)->toBeNull();
+});
+
+it('gives the next check the previous ratings to revise', function () {
+    [$user, $issue] = readinessTicket();
+    $checker = fakeReadiness(notReady());
+
+    $this->actingAs($user)->post("/issues/{$issue->identifier}/readiness")->assertRedirect();
+    $this->actingAs($user)->post("/issues/{$issue->identifier}/readiness")->assertRedirect();
+
+    expect($checker->tickets[0])->not->toContain('Previous check')
+        ->and($checker->tickets[1])->toEndWith("## Previous check of this ticket\n- goal: met\n- result: missing\n- acceptance: met\n- roles: met\n- data: partial\n- errors: met\n- consistency: met\n- Missing then: What the PDF should contain");
+});
 
 it('shows a check from before the score without one', function () {
     [$user, $issue] = readinessTicket();
@@ -227,7 +252,7 @@ it('posts the questions as one comment, once, without making the check stale', f
 
 it('posts nothing when the check had no questions', function () {
     [$user, $issue] = readinessTicket();
-    fakeReadiness(['ready' => true, 'summary' => 'Clear enough.', 'missing' => [], 'questions' => []]);
+    fakeReadiness(['criteria' => readinessCriteria(), 'summary' => 'Clear enough.', 'missing' => [], 'questions' => []]);
     $this->actingAs($user)->post("/issues/{$issue->identifier}/readiness");
 
     $this->post("/issues/{$issue->identifier}/readiness/comment")->assertRedirect();

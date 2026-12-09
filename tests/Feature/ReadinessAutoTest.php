@@ -34,7 +34,7 @@ function autoReadinessProject(bool $on = false): array
 
 function autoChecker(): FakeReadinessChecker
 {
-    $checker = new FakeReadinessChecker(['ready' => true, 'summary' => 'Clear.', 'missing' => [], 'questions' => []]);
+    $checker = new FakeReadinessChecker(['criteria' => readinessCriteria(), 'summary' => 'Clear.', 'missing' => [], 'questions' => []]);
     app()->instance(ReadinessChecker::class, $checker);
 
     return $checker;

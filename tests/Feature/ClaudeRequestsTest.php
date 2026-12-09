@@ -70,18 +70,24 @@ beforeEach(function () {
 
 it('asks for a readiness verdict with the exact schema, and records and logs the usage', function () {
     $history = [];
-    $checker = new ClaudeReadinessChecker(claudeTransport(claudeAnswer('{"ready":true,"summary":"Clear.","missing":[],"questions":[]}'), $history));
+    $checker = new ClaudeReadinessChecker(claudeTransport(claudeAnswer('{"criteria":{"goal":"met"},"summary":"Clear.","missing":[],"questions":[]}'), $history));
 
     $verdict = $checker->check('# T-1 Typo', $this->tag);
 
     $list = ['type' => 'array', 'items' => ['type' => 'string']];
+    $rating = ['type' => 'string', 'enum' => ['met', 'partial', 'missing', 'n/a']];
+    $keys = ['goal', 'result', 'acceptance', 'roles', 'data', 'errors', 'consistency'];
     $body = claudeRequestBody($history);
-    expect($verdict)->toBe(['ready' => true, 'summary' => 'Clear.', 'missing' => [], 'questions' => []])
+    expect($verdict['criteria'])->toBe(['goal' => 'met'])
+        ->and($verdict['summary'])->toBe('Clear.')
         ->and($body['max_tokens'])->toBe(4096)
         ->and($body['output_config']['format']['schema'])->toBe([
             'type' => 'object',
-            'properties' => ['ready' => ['type' => 'boolean'], 'score' => ['type' => 'integer'], 'summary' => ['type' => 'string'], 'missing' => $list, 'questions' => $list, 'suggestions' => $list],
-            'required' => ['ready', 'score', 'summary', 'missing', 'questions', 'suggestions'],
+            'properties' => [
+                'criteria' => ['type' => 'object', 'properties' => array_fill_keys($keys, $rating), 'required' => $keys, 'additionalProperties' => false],
+                'summary' => ['type' => 'string'], 'missing' => $list, 'questions' => $list, 'suggestions' => $list,
+            ],
+            'required' => ['criteria', 'summary', 'missing', 'questions', 'suggestions'],
             'additionalProperties' => false,
         ])
         ->and(ClaudeUsage::query()->sole()->only(['feature', 'input_tokens', 'output_tokens']))->toBe(['feature' => 'readiness', 'input_tokens' => 120, 'output_tokens' => 30]);

@@ -4,9 +4,11 @@ import {
     CircleAlert,
     CircleCheck,
     MessageSquarePlus,
+    Play,
     Sparkles,
 } from '@lucide/vue';
 import { computed, ref } from 'vue';
+import { useI18n } from 'vue-i18n';
 import ImproveTicketDialog from '@/components/ImproveTicketDialog.vue';
 import ReadinessBadge from '@/components/ReadinessBadge.vue';
 import ReadinessQuestions from '@/components/ReadinessQuestions.vue';
@@ -14,7 +16,7 @@ import { Button } from '@/components/ui/button';
 import { Spinner } from '@/components/ui/spinner';
 import type { ReadinessAnswer } from '@/lib/readinessAnswers';
 import { comment, store } from '@/routes/issues/readiness';
-import type { IssueReadiness } from '@/types';
+import type { IssueReadiness, ReadinessRating } from '@/types';
 
 const props = defineProps<{
     identifier: string;
@@ -29,7 +31,25 @@ defineEmits<{
 }>();
 
 const page = usePage();
+const { t } = useI18n();
 const error = computed(() => page.props.errors?.readiness);
+
+const verdict = computed(() => {
+    if (props.readiness?.ready) {
+        return t('readiness.ready');
+    }
+
+    return props.readiness?.canStart
+        ? t('readiness.canStart')
+        : t('readiness.notReady');
+});
+
+const ratingTone: Record<ReadinessRating, string> = {
+    met: 'text-emerald-600 dark:text-emerald-400',
+    partial: 'text-amber-600 dark:text-amber-400',
+    missing: 'text-red-600 dark:text-red-400',
+    'n/a': 'text-muted-foreground',
+};
 const busy = ref<'check' | 'post' | null>(null);
 
 function send(url: string, kind: 'check' | 'post'): void {
@@ -103,28 +123,47 @@ const checkedAt = computed(() =>
                     v-if="readiness.ready"
                     class="mt-0.5 size-4 shrink-0 text-emerald-600 dark:text-emerald-400"
                 />
+                <Play
+                    v-else-if="readiness.canStart"
+                    class="mt-0.5 size-4 shrink-0 fill-current text-sky-600 dark:text-sky-400"
+                />
                 <CircleAlert
                     v-else
                     class="mt-0.5 size-4 shrink-0 text-amber-600 dark:text-amber-400"
                 />
                 <div class="grid gap-1">
                     <p class="flex items-center gap-2 text-sm font-medium">
-                        {{
-                            readiness.ready
-                                ? $t('readiness.ready')
-                                : $t('readiness.notReady')
-                        }}
+                        {{ verdict }}
                         <ReadinessBadge
                             v-if="readiness.score !== null"
                             :ready="readiness.ready"
                             :score="readiness.score"
                         />
                     </p>
+                    <p
+                        v-if="readiness.canStart && !readiness.ready"
+                        class="text-xs text-muted-foreground"
+                    >
+                        {{ $t('readiness.canStartHelp') }}
+                    </p>
                     <p class="text-sm text-muted-foreground">
                         {{ readiness.summary }}
                     </p>
                 </div>
             </div>
+
+            <ul v-if="readiness.criteria" class="grid gap-1 text-sm">
+                <li
+                    v-for="(rating, key) in readiness.criteria"
+                    :key="key"
+                    class="flex items-center justify-between gap-2"
+                >
+                    <span>{{ $t(`readiness.criteria.${key}`) }}</span>
+                    <span class="text-xs" :class="ratingTone[rating]">
+                        {{ $t(`readiness.ratings.${rating}`) }}
+                    </span>
+                </li>
+            </ul>
 
             <div v-if="readiness.missing.length > 0" class="grid gap-1">
                 <p class="text-xs font-medium text-muted-foreground">

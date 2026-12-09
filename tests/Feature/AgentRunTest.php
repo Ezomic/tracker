@@ -57,6 +57,21 @@ it('starts the workflow on the default branch with the ticket, and moves the tic
         ->and($issue->activities()->where('type', 'agent_started')->sole()->data)->toBe(['url' => 'https://github.com/Ezomic/tracker/actions/runs/7']);
 });
 
+it('hands the agent the open questions with their suggested answers as assumptions', function () {
+    [$user, , $issue] = agentProject();
+    $issue->forceFill(['readiness' => [
+        'ready' => false, 'can_start' => true, 'score' => 86, 'summary' => 'Almost.', 'missing' => [],
+        'questions' => ['Who may export?', 'Which paper size?'], 'suggestions' => ['Admins only.', ''],
+        'fingerprint' => 'x', 'checked_at' => now()->toIso8601String(), 'checked_by' => null, 'posted' => false,
+    ]])->saveQuietly();
+    fakeGitHubActions();
+
+    $this->actingAs($user)->post("/issues/{$issue->identifier}/agent")->assertRedirect();
+
+    Http::assertSent(fn (Request $request) => str_ends_with($request->url(), '/dispatches')
+        && str_ends_with($request['inputs']['ticket'], "## Assumed answers to open questions\n\n- **Who may export?** Admins only.\n- **Which paper size?** (no assumption: ask this in the pull request)"));
+});
+
 it('links to the workflow runs when GitHub gives no run', function () {
     [$user, , $issue] = agentProject();
     fakeGitHubActions(204, []);

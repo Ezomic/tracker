@@ -238,6 +238,7 @@
         "ready": "Klaar",
         "needsInfo": "Info nodig",
         "readinessScore": "{score}% klaar om te bouwen",
+        "canStart": "Kan starten",
         "newIssue": "Nieuw ticket",
         "empty": "Nog geen tickets.",
         "emptyColumn": "Geen tickets",
@@ -416,6 +417,23 @@
         "failed": "Claude is niet bereikbaar. Probeer het zo opnieuw."
     },
     "readiness": {
+        "canStart": "Kan starten",
+        "canStartHelp": "Doel en resultaat zijn duidelijk. De dev agent kan beginnen: hij bouwt met de voorgestelde antwoorden hieronder en noemt die in zijn pull request.",
+        "criteria": {
+            "goal": "Doel",
+            "result": "Verwacht resultaat",
+            "acceptance": "Acceptatiecriteria",
+            "roles": "Rollen en rechten",
+            "data": "Velden en validatie",
+            "errors": "Foutgevallen",
+            "consistency": "Geen tegenstrijdigheden"
+        },
+        "ratings": {
+            "met": "Duidelijk",
+            "partial": "Deels",
+            "missing": "Ontbreekt",
+            "n/a": "Niet nodig"
+        },
         "title": "Klaar om te bouwen?",
         "check": "Laat Claude controleren",
         "checkAgain": "Opnieuw controleren",

@@ -235,7 +235,10 @@ class IssueController extends Controller
 
         return [
             'ready' => $readiness['ready'],
+            'canStart' => $readiness['can_start'] ?? $readiness['ready'],
             'score' => $readiness['score'] ?? null,
+            // Checks from before the checklist have none.
+            'criteria' => $readiness['criteria'] ?? null,
             'summary' => $readiness['summary'],
             'missing' => $readiness['missing'],
             'questions' => $readiness['questions'],
@@ -744,6 +747,7 @@ class IssueController extends Controller
             'azureBoard' => $issue->azure_board,
             'ready' => $issue->readiness['ready'] ?? null,
             'readinessScore' => $issue->readiness['score'] ?? null,
+            'readinessCanStart' => $issue->readiness['can_start'] ?? $issue->readiness['ready'] ?? null,
             'childrenCount' => $issue->children_count
                 ?? ($issue->relationLoaded('children') ? $issue->children->count() : 0),
             'childrenDoneCount' => Cast::int($issue->getAttribute('children_done_count') ?? 0),
