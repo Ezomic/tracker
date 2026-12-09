@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Actions;
 
 use App\Enums\IssueStatus;
+use App\Models\AzureSync;
 use App\Models\Issue;
 use App\Models\User;
 use App\Models\WorkflowState;
@@ -41,9 +42,10 @@ class StartAgentRunAction
         }
 
         try {
+            [$identifier, $branch] = $this->names($issue);
             $url = $this->github->dispatch($repository, [
-                'identifier' => $issue->identifier,
-                'branch' => $issue->branch_name,
+                'identifier' => $identifier,
+                'branch' => $branch,
                 'ticket' => mb_substr($this->ticket($issue), 0, self::TICKET_MAX),
             ]);
         } catch (AgentRunFailed $failed) {
@@ -59,6 +61,24 @@ class StartAgentRunAction
         $issue->recordActivity('agent_started', ['url' => $url], $user->id);
 
         return $url;
+    }
+
+    /**
+     * The identifier and branch the agent works under. A ticket synced from
+     * Azure Boards goes by its work item there (AB#15, feature/AB15-...), the
+     * names repositories that track work in Azure expect and link on.
+     *
+     * @return array{0: string, 1: string}
+     */
+    private function names(Issue $issue): array
+    {
+        if ($issue->source !== AzureSync::SOURCE || ! ctype_digit((string) $issue->external_ref)) {
+            return [$issue->identifier, $issue->branch_name];
+        }
+
+        $branch = preg_replace('#^(feature|fix)/'.preg_quote($issue->identifier, '#').'-#', '$1/AB'.$issue->external_ref.'-', $issue->branch_name);
+
+        return ["AB#{$issue->external_ref}", $branch ?? $issue->branch_name];
     }
 
     /**
