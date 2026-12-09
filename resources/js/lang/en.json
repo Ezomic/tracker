@@ -254,7 +254,13 @@
         "otherStates": "Other states",
         "addedToEpic": "{issue} added to {epic}",
         "removedFromEpic": "{issue} removed from {epic}",
-        "undo": "Undo"
+        "undo": "Undo",
+        "devProgress": "{percent}% through development",
+        "devStage": {
+            "started": "Started, no commits yet",
+            "committed": "Commits pushed, no pull request yet",
+            "pullRequest": "Pull request open"
+        }
     },
     "savedViews": {
         "label": "Views",
