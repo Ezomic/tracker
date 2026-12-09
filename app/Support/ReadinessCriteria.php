@@ -64,8 +64,16 @@ final class ReadinessCriteria
     }
 
     /**
-     * Enough to begin: the goal and the result are clear and nothing is wholly
-     * missing, so what is left are choices a builder can make and state.
+     * Points a builder may decide alone when the ticket is silent, stating the
+     * choice in the pull request: how errors are handled. Roles, fields and
+     * contradictions are the writer's call, so they still block.
+     */
+    private const array BUILDER_DECIDES = ['errors'];
+
+    /**
+     * Enough to begin: the goal is clear, the result at least partly, and
+     * nothing the writer must decide is wholly missing. What is left are
+     * choices a builder can make and state.
      *
      * @param  array<string, string>  $criteria
      */
@@ -75,8 +83,10 @@ final class ReadinessCriteria
             return true;
         }
 
+        $blocking = array_diff_key($criteria, array_flip(self::BUILDER_DECIDES));
+
         return $criteria['goal'] === 'met'
-            && $criteria['result'] === 'met'
-            && ! in_array('missing', $criteria, true);
+            && in_array($criteria['result'], ['met', 'partial'], true)
+            && ! in_array('missing', $blocking, true);
     }
 }

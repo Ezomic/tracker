@@ -418,7 +418,7 @@
     },
     "readiness": {
         "canStart": "Kan starten",
-        "canStartHelp": "Doel en resultaat zijn duidelijk. De dev agent kan beginnen: hij bouwt met de voorgestelde antwoorden hieronder en noemt die in zijn pull request.",
+        "canStartHelp": "Het doel is duidelijk en er ontbreekt niets wat de schrijver moet beslissen. De dev agent kan beginnen: hij bouwt met de voorgestelde antwoorden hieronder en noemt die, en zijn eigen keuzes voor foutgevallen, in zijn pull request.",
         "criteria": {
             "goal": "Doel",
             "result": "Verwacht resultaat",
