@@ -38,6 +38,7 @@ final class ClaudeReadinessChecker implements ReadinessChecker
         - summary: one or two sentences on your verdict.
         - missing: the information that is missing, one short item each. Empty when ready.
         - questions: concrete questions to the writer that would fill those gaps, one each. Empty when ready.
+        - suggestions: for each question, in the same order, the answer you think most likely, in one or two short sentences the writer could accept as is. Base it on the ticket, its epic, its comments and the project context, and on common practice for this kind of feature. Use "" when nothing gives you a reasonable basis to guess, such as a name, number or business rule only the writer can know.
         TEXT;
 
     public function __construct(
@@ -109,8 +110,9 @@ final class ClaudeReadinessChecker implements ReadinessChecker
                 'summary' => ['type' => 'string'],
                 'missing' => $list,
                 'questions' => $list,
+                'suggestions' => $list,
             ],
-            'required' => ['ready', 'summary', 'missing', 'questions'],
+            'required' => ['ready', 'summary', 'missing', 'questions', 'suggestions'],
             'additionalProperties' => false,
         ];
     }

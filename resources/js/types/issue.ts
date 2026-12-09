@@ -18,6 +18,8 @@ export interface IssueReadiness {
     summary: string;
     missing: string[];
     questions: string[];
+    /** Claude's likely answer per question, at the same position; '' when it had no basis. */
+    suggestions: string[];
     checkedAt: string;
     checkedBy: string | null;
     /** The questions were already posted as a comment. */

@@ -16,7 +16,7 @@ class StoreDescriptionRevisionRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'reason' => ['required', Rule::in([IssueDescriptionRevision::BEFORE_IMPROVE, IssueDescriptionRevision::BEFORE_RESTORE])],
+            'reason' => ['required', Rule::in([IssueDescriptionRevision::BEFORE_IMPROVE, IssueDescriptionRevision::BEFORE_RESTORE, IssueDescriptionRevision::BEFORE_ANSWERS])],
         ];
     }
 }
