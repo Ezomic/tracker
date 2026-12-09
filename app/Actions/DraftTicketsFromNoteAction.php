@@ -9,9 +9,11 @@ use App\Enums\IssueStatus;
 use App\Enums\IssueType;
 use App\Models\Issue;
 use App\Models\Note;
+use App\Models\Project;
 use App\Services\Planning\TicketPlanFailed;
 use App\Services\Planning\TicketPlanner;
 use App\Support\ClaudeUsageTag;
+use App\Support\TicketText;
 use Illuminate\Support\Collection;
 
 class DraftTicketsFromNoteAction
@@ -37,7 +39,7 @@ class DraftTicketsFromNoteAction
     {
         $epics = $this->epics($note);
         $open = $this->openTickets($note);
-        $proposals = $this->planner->plan("# {$note->title}\n\n{$note->body}", $this->context($epics, $open), ClaudeUsageTag::for(ClaudeUsageTag::NOTES, $note->project));
+        $proposals = $this->planner->plan("# {$note->title}\n\n{$note->body}", $this->context($epics, $open, $note->project), ClaudeUsageTag::for(ClaudeUsageTag::NOTES, $note->project));
 
         $drafts = [];
 
@@ -116,9 +118,12 @@ class DraftTicketsFromNoteAction
      * @param  Collection<string, Issue>  $epics
      * @param  Collection<string, Issue>  $open
      */
-    private function context(Collection $epics, Collection $open): string
+    private function context(Collection $epics, Collection $open, Project $project): string
     {
-        return "Epics:\n".$this->lines($epics)."\n\nOpen tickets:\n".$this->lines($open);
+        $text = "Epics:\n".$this->lines($epics)."\n\nOpen tickets:\n".$this->lines($open);
+        $shared = TicketText::projectContext($project);
+
+        return $shared === null ? $text : "{$text}\n\n{$shared}";
     }
 
     /**

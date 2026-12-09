@@ -45,6 +45,7 @@ const description = ref(props.project.description ?? '');
 
 const page = usePage();
 const claude = ref(props.project.claudeEnabled ?? false);
+const claudeContext = ref(props.project.claudeContext ?? '');
 </script>
 
 <template>
@@ -52,7 +53,7 @@ const claude = ref(props.project.claudeEnabled ?? false);
         <DialogTrigger as-child>
             <Button variant="outline" size="sm">{{ $t('common.edit') }}</Button>
         </DialogTrigger>
-        <DialogContent>
+        <DialogContent class="max-h-[90vh] overflow-y-auto">
             <Form
                 v-bind="ProjectsController.update.form({ project: project.id })"
                 :options="{ preserveScroll: true }"
@@ -128,6 +129,28 @@ const claude = ref(props.project.claudeEnabled ?? false);
                         </p>
                         <InputError :message="errors.claude_enabled" />
                     </div>
+                </div>
+
+                <div
+                    v-if="page.props.currentOrganization?.aiDrafting && claude"
+                    class="grid gap-2"
+                >
+                    <Label :for="`claude-context-${project.id}`">{{
+                        $t('projects.claudeContext')
+                    }}</Label>
+                    <textarea
+                        :id="`claude-context-${project.id}`"
+                        v-model="claudeContext"
+                        name="claude_context"
+                        rows="5"
+                        maxlength="20000"
+                        :placeholder="$t('projects.claudeContextPlaceholder')"
+                        class="flex w-full rounded-md border border-input bg-transparent px-3 py-2 text-sm shadow-xs outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 dark:bg-input/30"
+                    />
+                    <p class="text-xs text-muted-foreground">
+                        {{ $t('projects.claudeContextHelp') }}
+                    </p>
+                    <InputError :message="errors.claude_context" />
                 </div>
 
                 <div v-if="project.githubRepos.length > 0" class="grid gap-2">

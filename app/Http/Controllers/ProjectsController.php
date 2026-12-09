@@ -6,6 +6,7 @@ namespace App\Http\Controllers;
 
 use App\Actions\ChangeProjectTypeAction;
 use App\Actions\CreateProjectAction;
+use App\Actions\SetReadinessAutoAction;
 use App\Enums\IssueStatus;
 use App\Http\Requests\StoreProjectRequest;
 use App\Http\Requests\UpdateProjectRequest;
@@ -76,6 +77,7 @@ class ProjectsController extends Controller
                         'productionUrl' => $project->production_url,
                         'agentRepo' => $project->agent_repo,
                         'claudeEnabled' => $project->claude_enabled,
+                        'claudeContext' => $project->claude_context,
                         'archiveAfterDays' => $project->archive_after_days,
                         'links' => $project->links(),
                         'openCount' => Cast::int($project->getAttribute('open_count')),
@@ -96,7 +98,7 @@ class ProjectsController extends Controller
         return to_route('projects.index');
     }
 
-    public function update(UpdateProjectRequest $request, Project $project, ChangeProjectTypeAction $action): RedirectResponse
+    public function update(UpdateProjectRequest $request, Project $project, ChangeProjectTypeAction $action, SetReadinessAutoAction $readiness): RedirectResponse
     {
         $this->authorize('update', $project);
 
@@ -106,6 +108,11 @@ class ProjectsController extends Controller
         unset($attributes['project_type_id']);
 
         $project->update($attributes);
+
+        // New shared facts can answer what the checks asked, so check again.
+        if ($project->wasChanged('claude_context') && $project->readiness_auto) {
+            $readiness->handle($project, true);
+        }
 
         if ($selectsType && $typeId !== $project->project_type_id) {
             $action->handle($project, $typeId === null ? null : ProjectType::find($typeId));

@@ -297,6 +297,7 @@ class Issue extends Model
             $this->title,
             $this->description,
             $this->comments()->orderBy('id')->pluck('body')->all(),
+            $this->project->claude_context,
         ]));
     }
 

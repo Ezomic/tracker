@@ -6,10 +6,11 @@ namespace App\Support;
 
 use App\Models\Comment;
 use App\Models\Issue;
+use App\Models\Project;
 
 /**
- * A ticket written out as Markdown for Claude: title, description, parent epic
- * and the comment thread.
+ * A ticket written out as Markdown for Claude: title, description, parent epic,
+ * the comment thread and the project's shared context.
  */
 final class TicketText
 {
@@ -29,6 +30,22 @@ final class TicketText
                 ->implode("\n\n");
         }
 
+        $context = self::projectContext($issue->project);
+
+        if ($context !== null) {
+            $parts[] = $context;
+        }
+
         return implode("\n\n", $parts);
+    }
+
+    /**
+     * The project's shared facts, as a closing section, or null when it has none.
+     */
+    public static function projectContext(Project $project): ?string
+    {
+        $context = trim($project->claude_context ?? '');
+
+        return $context === '' ? null : "## Project context (shared facts for every ticket in this project)\n\n{$context}";
     }
 }

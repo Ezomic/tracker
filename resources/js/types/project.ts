@@ -86,6 +86,8 @@ export interface Project {
     /** The linked repo Claude works in, or null. */
     agentRepo?: string | null;
     claudeEnabled?: boolean;
+    /** Shared facts every Claude check in this project reads. */
+    claudeContext?: string | null;
     productionUrl: string | null;
     archiveAfterDays: number | null;
     links: ProjectLinks;
