@@ -16,6 +16,18 @@ enum AzureSyncError: string
     case UnexpectedResponse = 'unexpected_response';
     case Unexpected = 'unexpected';
 
+    /**
+     * Errors that usually pass by the next run: rate limits, outages and
+     * edits racing the sync. The rest need someone to change something.
+     */
+    public function isTransient(): bool
+    {
+        return match ($this) {
+            self::RateLimited, self::Unreachable, self::AzureError, self::Changed => true,
+            self::TokenRejected, self::ProjectNotFound, self::Forbidden, self::UnexpectedResponse, self::Unexpected => false,
+        };
+    }
+
     public function description(): string
     {
         return match ($this) {
