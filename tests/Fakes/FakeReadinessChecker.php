@@ -6,6 +6,7 @@ namespace Tests\Fakes;
 
 use App\Services\Readiness\ReadinessChecker;
 use App\Services\Readiness\ReadinessCheckFailed;
+use App\Support\ClaudeUsageTag;
 
 final class FakeReadinessChecker implements ReadinessChecker
 {
@@ -17,7 +18,7 @@ final class FakeReadinessChecker implements ReadinessChecker
      */
     public function __construct(private readonly array|ReadinessCheckFailed $result = []) {}
 
-    public function check(string $ticket): array
+    public function check(string $ticket, ClaudeUsageTag $tag): array
     {
         $this->tickets[] = $ticket;
 

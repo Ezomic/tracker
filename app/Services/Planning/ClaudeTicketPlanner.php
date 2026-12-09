@@ -10,9 +10,11 @@ use Anthropic\Messages\Message;
 use Anthropic\Messages\OutputConfig;
 use Anthropic\Messages\TextBlock;
 use Anthropic\RequestOptions;
+use App\Actions\RecordClaudeUsageAction;
 use App\Enums\IssuePriority;
 use App\Enums\IssueType;
 use App\Support\Cast;
+use App\Support\ClaudeUsageTag;
 use GuzzleHttp\Client as Guzzle;
 use Illuminate\Container\Attributes\Give;
 use Illuminate\Support\Facades\Log;
@@ -44,9 +46,10 @@ final class ClaudeTicketPlanner implements TicketPlanner
         private readonly ClientInterface $transporter,
     ) {}
 
-    public function plan(string $note, string $context): array
+    public function plan(string $note, string $context, ClaudeUsageTag $tag): array
     {
         $message = $this->send($note, $context);
+        app(RecordClaudeUsageAction::class)->handle($tag, $message->model, $message->usage->inputTokens, $message->usage->outputTokens);
         $usage = [
             'model' => $message->model,
             'input_tokens' => $message->usage->inputTokens,

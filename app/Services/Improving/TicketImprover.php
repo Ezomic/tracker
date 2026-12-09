@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Services\Improving;
 
+use App\Support\ClaudeUsageTag;
 use Illuminate\Container\Attributes\Bind;
 
 #[Bind(ClaudeTicketImprover::class)]
@@ -15,5 +16,5 @@ interface TicketImprover
      *
      * @throws TicketImproveFailed
      */
-    public function improve(string $ticket): string;
+    public function improve(string $ticket, ClaudeUsageTag $tag): string;
 }

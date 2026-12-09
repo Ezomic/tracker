@@ -69,3 +69,24 @@ export interface DashboardMetrics {
     completedSpark: number[];
     cycleSpark: number[];
 }
+
+export interface ClaudeSpendProject {
+    key: string | null;
+    name: string | null;
+    color: string | null;
+    /** Dollars this calendar month. */
+    month: number;
+    /** Dollars since tracking started. */
+    total: number;
+    /** Dollars this month per feature: readiness, improve, notes, drafting. */
+    features: Record<string, number>;
+}
+
+export interface ClaudeSpend {
+    since: string | null;
+    month: number;
+    total: number;
+    /** Dev agent runs this month; they use the subscription, not the API. */
+    agentRuns: number;
+    projects: ClaudeSpendProject[];
+}

@@ -7,6 +7,7 @@ namespace App\Actions;
 use App\Models\Issue;
 use App\Services\Improving\TicketImproveFailed;
 use App\Services\Improving\TicketImprover;
+use App\Support\ClaudeUsageTag;
 use App\Support\TicketText;
 
 class ImproveIssueAction
@@ -21,7 +22,7 @@ class ImproveIssueAction
      */
     public function handle(Issue $issue): string
     {
-        return $this->improver->improve($this->ticket($issue));
+        return $this->improver->improve($this->ticket($issue), ClaudeUsageTag::for(ClaudeUsageTag::IMPROVE, $issue->project));
     }
 
     /**

@@ -6,6 +6,7 @@ namespace Tests\Fakes;
 
 use App\Services\Planning\TicketPlanFailed;
 use App\Services\Planning\TicketPlanner;
+use App\Support\ClaudeUsageTag;
 
 final class FakeTicketPlanner implements TicketPlanner
 {
@@ -17,7 +18,7 @@ final class FakeTicketPlanner implements TicketPlanner
      */
     public function __construct(private readonly array|TicketPlanFailed $result = []) {}
 
-    public function plan(string $note, string $context): array
+    public function plan(string $note, string $context, ClaudeUsageTag $tag): array
     {
         $this->calls[] = ['note' => $note, 'context' => $context];
 

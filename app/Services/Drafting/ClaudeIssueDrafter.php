@@ -10,11 +10,13 @@ use Anthropic\Messages\Message;
 use Anthropic\Messages\OutputConfig;
 use Anthropic\Messages\TextBlock;
 use Anthropic\RequestOptions;
+use App\Actions\RecordClaudeUsageAction;
 use App\Enums\IssuePriority;
 use App\Enums\IssueType;
 use App\Models\IssueTemplate;
 use App\Models\Project;
 use App\Support\Cast;
+use App\Support\ClaudeUsageTag;
 use Closure;
 use GuzzleHttp\Client as Guzzle;
 use Illuminate\Container\Attributes\Give;
@@ -51,6 +53,8 @@ final class ClaudeIssueDrafter implements IssueDrafter
     public function draft(string $text, Project $project, Collection $templates, ?IssueTemplate $template): array
     {
         $message = $this->send($text, fn (): string => $this->instructions($project, $templates, $template));
+        $tag = ClaudeUsageTag::for(ClaudeUsageTag::DRAFTING, $project);
+        app(RecordClaudeUsageAction::class)->handle($tag, $message->model, $message->usage->inputTokens, $message->usage->outputTokens);
         $usage = [
             'model' => $message->model,
             'input_tokens' => $message->usage->inputTokens,

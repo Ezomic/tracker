@@ -6,6 +6,7 @@ namespace Tests\Fakes;
 
 use App\Services\Improving\TicketImproveFailed;
 use App\Services\Improving\TicketImprover;
+use App\Support\ClaudeUsageTag;
 
 final class FakeTicketImprover implements TicketImprover
 {
@@ -14,7 +15,7 @@ final class FakeTicketImprover implements TicketImprover
 
     public function __construct(private readonly string|TicketImproveFailed $result = '') {}
 
-    public function improve(string $ticket): string
+    public function improve(string $ticket, ClaudeUsageTag $tag): string
     {
         $this->tickets[] = $ticket;
 

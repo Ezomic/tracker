@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Services\Readiness;
 
+use App\Support\ClaudeUsageTag;
 use Illuminate\Container\Attributes\Bind;
 
 #[Bind(ClaudeReadinessChecker::class)]
@@ -17,5 +18,5 @@ interface ReadinessChecker
      *
      * @throws ReadinessCheckFailed
      */
-    public function check(string $ticket): array;
+    public function check(string $ticket, ClaudeUsageTag $tag): array;
 }
