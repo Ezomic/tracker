@@ -6,6 +6,7 @@ use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\DescriptionRevisionController;
 use App\Http\Controllers\InvitationController;
 use App\Http\Controllers\IssueAgentController;
+use App\Http\Controllers\IssueAzureImageController;
 use App\Http\Controllers\IssueController;
 use App\Http\Controllers\IssueDraftController;
 use App\Http\Controllers\IssueImproveController;
@@ -106,6 +107,9 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::post('issues/{issue:identifier}/attachments', [AttachmentController::class, 'store'])->name('issues.attachments.store');
     Route::get('issues/{issue:identifier}/attachments/{attachment}', [AttachmentController::class, 'show'])->name('issues.attachments.show');
     Route::delete('issues/{issue:identifier}/attachments/{attachment}', [AttachmentController::class, 'destroy'])->name('issues.attachments.destroy');
+    Route::get('issues/{issue:identifier}/azure-images/{attachment}', [IssueAzureImageController::class, 'show'])
+        ->middleware('throttle:60,1')
+        ->name('issues.azure-images.show');
 
     Route::post('saved-views', [SavedViewController::class, 'store'])->name('saved-views.store');
     Route::delete('saved-views/{savedView}', [SavedViewController::class, 'destroy'])->name('saved-views.destroy');

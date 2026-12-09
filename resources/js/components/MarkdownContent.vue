@@ -2,9 +2,12 @@
 import { computed } from 'vue';
 import { renderMarkdown } from '@/lib/markdown';
 
-const props = defineProps<{ source: string }>();
+const props = defineProps<{
+    source: string;
+    imageUrl?: (src: string) => string;
+}>();
 
-const html = computed(() => renderMarkdown(props.source));
+const html = computed(() => renderMarkdown(props.source, props.imageUrl));
 </script>
 
 <template>

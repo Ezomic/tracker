@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { Bold, Code, Italic, Link2, List, ListOrdered } from '@lucide/vue';
-import { computed, nextTick, ref } from 'vue';
+import { computed, nextTick, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import MarkdownContent from '@/components/MarkdownContent.vue';
 
@@ -12,13 +12,21 @@ const props = withDefaults(
         name?: string;
         placeholder?: string;
         rows?: number;
+        initialMode?: 'write' | 'preview';
+        imageUrl?: (src: string) => string;
     }>(),
-    { rows: 6, placeholder: '', name: undefined },
+    {
+        rows: 6,
+        placeholder: '',
+        name: undefined,
+        initialMode: 'write',
+        imageUrl: undefined,
+    },
 );
 
 const emit = defineEmits<{ 'update:modelValue': [value: string] }>();
 
-const mode = ref<'write' | 'preview'>('write');
+const mode = ref<'write' | 'preview'>(props.initialMode);
 const textarea = ref<HTMLTextAreaElement | null>(null);
 
 const hasContent = computed(() => (props.modelValue ?? '').trim() !== '');
@@ -33,6 +41,13 @@ function grow() {
     el.style.height = 'auto';
     el.style.height = `${el.scrollHeight}px`;
 }
+
+// A textarea hidden on mount measured no height; size it once it shows.
+watch(mode, (value) => {
+    if (value === 'write') {
+        void nextTick(grow);
+    }
+});
 
 function onInput(event: Event) {
     emit('update:modelValue', (event.target as HTMLTextAreaElement).value);
@@ -170,7 +185,11 @@ const tools = computed(() => [
             @vue:mounted="grow"
         />
         <div v-show="mode === 'preview'" class="min-h-24 px-3 py-2 text-sm">
-            <MarkdownContent v-if="hasContent" :source="modelValue ?? ''" />
+            <MarkdownContent
+                v-if="hasContent"
+                :source="modelValue ?? ''"
+                :image-url="imageUrl"
+            />
             <p v-else class="text-muted-foreground">
                 {{ $t('markdown.nothingToPreview') }}
             </p>
