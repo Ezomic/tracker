@@ -1,6 +1,10 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { AgentContextResult } from './agentContext';
-import { createContextDraft, requestAgentContext } from './agentContext';
+import {
+    createContextDraft,
+    gainMessage,
+    requestAgentContext,
+} from './agentContext';
 
 function respond(status: number, body: unknown) {
     const fetchMock = vi.fn().mockResolvedValue(
@@ -259,5 +263,21 @@ describe('createContextDraft', () => {
         void box.draft('owner/site');
 
         expect(box.gain.value).toBeNull();
+    });
+});
+
+describe('gainMessage', () => {
+    it('names both scores and the rise when the draft raises readiness', () => {
+        expect(gainMessage({ before: 64, after: 86 })).toEqual({
+            key: 'agent.readinessGain',
+            params: { before: 64, after: 86, added: 22 },
+        });
+    });
+
+    it('says the score stays when the draft adds nothing', () => {
+        expect(gainMessage({ before: 75, after: 75 })).toEqual({
+            key: 'agent.readinessSame',
+            params: { score: 75 },
+        });
     });
 });
