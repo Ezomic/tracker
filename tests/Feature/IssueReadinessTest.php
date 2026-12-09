@@ -68,17 +68,19 @@ it('computes the score, ready and can start from the checklist', function (mixed
     'all clear' => [readinessCriteria(), 100, true, true],
     'clear where it applies' => [readinessCriteria('n/a', ['goal' => 'met', 'result' => 'met']), 100, true, true],
     'nothing applies' => [readinessCriteria('n/a'), 100, true, true],
-    'open choices only' => [readinessCriteria('met', ['roles' => 'partial', 'errors' => 'partial']), 86, false, true],
-    'only error cases missing' => [readinessCriteria('met', ['errors' => 'missing']), 86, false, true],
-    'result only partly clear' => [readinessCriteria('met', ['result' => 'partial']), 93, false, true],
-    'result partly clear and error cases missing' => [readinessCriteria('met', ['result' => 'partial', 'errors' => 'missing']), 79, false, true],
-    'result missing' => [readinessCriteria('met', ['result' => 'missing']), 86, false, false],
-    'goal only partly clear' => [readinessCriteria('met', ['goal' => 'partial']), 93, false, false],
-    'goal missing' => [readinessCriteria('met', ['goal' => 'missing']), 86, false, false],
-    'roles missing' => [readinessCriteria('met', ['roles' => 'missing']), 86, false, false],
-    'fields missing' => [readinessCriteria('met', ['data' => 'missing']), 86, false, false],
-    'a contradiction' => [readinessCriteria('met', ['consistency' => 'missing']), 86, false, false],
-    'unknown ratings count as missing' => [['goal' => 'met', 'result' => 'yes'], 14, false, false],
+    'open choices only' => [readinessCriteria('met', ['roles' => 'partial', 'errors' => 'partial']), 88, false, true],
+    'only error cases missing' => [readinessCriteria('met', ['errors' => 'missing']), 88, false, true],
+    'result only partly clear' => [readinessCriteria('met', ['result' => 'partial']), 94, false, true],
+    'result partly clear and error cases missing' => [readinessCriteria('met', ['result' => 'partial', 'errors' => 'missing']), 81, false, true],
+    'result missing' => [readinessCriteria('met', ['result' => 'missing']), 88, false, false],
+    'goal only partly clear' => [readinessCriteria('met', ['goal' => 'partial']), 94, false, false],
+    'goal missing' => [readinessCriteria('met', ['goal' => 'missing']), 88, false, false],
+    'roles missing' => [readinessCriteria('met', ['roles' => 'missing']), 88, false, false],
+    'fields missing' => [readinessCriteria('met', ['data' => 'missing']), 88, false, false],
+    'a contradiction' => [readinessCriteria('met', ['consistency' => 'missing']), 88, false, false],
+    'too big or resting on what does not exist yet' => [readinessCriteria('met', ['buildable' => 'missing']), 88, false, false],
+    'buildable, with what it rests on partly settled' => [readinessCriteria('met', ['buildable' => 'partial']), 94, false, true],
+    'unknown ratings count as missing' => [['goal' => 'met', 'result' => 'yes'], 13, false, false],
 ]);
 
 it('refuses a verdict without a checklist', function () {
@@ -98,7 +100,7 @@ it('gives the next check the previous ratings to revise', function () {
     $this->actingAs($user)->post("/issues/{$issue->identifier}/readiness")->assertRedirect();
 
     expect($checker->tickets[0])->not->toContain('Previous check')
-        ->and($checker->tickets[1])->toEndWith("## Previous check of this ticket\n- goal: met\n- result: missing\n- acceptance: met\n- roles: met\n- data: partial\n- errors: met\n- consistency: met\n- Missing then: What the PDF should contain");
+        ->and($checker->tickets[1])->toEndWith("## Previous check of this ticket\n- goal: met\n- result: missing\n- acceptance: met\n- roles: met\n- data: partial\n- errors: met\n- consistency: met\n- buildable: met\n- Missing then: What the PDF should contain");
 });
 
 it('shows a check from before the score without one', function () {

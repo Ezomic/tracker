@@ -437,7 +437,8 @@
             "roles": "Roles and rights",
             "data": "Fields and validation",
             "errors": "Error cases",
-            "consistency": "No contradictions"
+            "consistency": "No contradictions",
+            "buildable": "Buildable now"
         },
         "ratings": {
             "met": "Clear",

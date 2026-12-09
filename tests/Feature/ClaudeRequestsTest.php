@@ -76,7 +76,7 @@ it('asks for a readiness verdict with the exact schema, and records and logs the
 
     $list = ['type' => 'array', 'items' => ['type' => 'string']];
     $rating = ['type' => 'string', 'enum' => ['met', 'partial', 'missing', 'n/a']];
-    $keys = ['goal', 'result', 'acceptance', 'roles', 'data', 'errors', 'consistency'];
+    $keys = ['goal', 'result', 'acceptance', 'roles', 'data', 'errors', 'consistency', 'buildable'];
     $body = claudeRequestBody($history);
     expect($verdict['criteria'])->toBe(['goal' => 'met'])
         ->and($verdict['summary'])->toBe('Clear.')

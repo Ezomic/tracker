@@ -46,6 +46,7 @@ final class ClaudeReadinessChecker implements ReadinessChecker
         - data: the fields, values and validation involved.
         - errors: what happens when something fails or input is wrong.
         - consistency: the description, decisions, images and epic agree. "partial" for a conflict a builder can resolve with a sensible choice, "missing" when they contradict on what to build.
+        - buildable: it can be built now, as one change. "met" when it fits one pull request (of the size the project context names, else a modest change) and everything it builds on exists or is part of it; "partial" when it fits but part of what it builds on is not settled by the project context; "missing" when it is too big for one change and needs splitting, builds on something the project context says does not exist yet and that this ticket does not include, or conflicts with a decision in the project context. Without a project context, judge the size alone. Name what blocks it under missing, and ask how to split it or what must come first.
 
         The message may end with the previous check of this ticket. Start from its ratings and change one only when the ticket changed in a way that affects it: an answer or new fact raises a point; a point goes down only for a new conflict or a removed fact, and then name that under missing.
 
