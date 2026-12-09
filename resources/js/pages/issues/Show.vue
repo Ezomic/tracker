@@ -32,6 +32,7 @@ const props = defineProps<{
     canCheckReadiness: boolean;
     agentRepository: string | null;
     agentRepositories: string[];
+    agentEarlierRuns?: boolean;
     descriptionRevisions: DescriptionRevision[];
 }>();
 

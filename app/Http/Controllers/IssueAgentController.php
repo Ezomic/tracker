@@ -25,13 +25,19 @@ class IssueAgentController extends Controller
             return back()->withErrors(['agent' => __('Claude can only be started in a repository linked to this project.')]);
         }
 
+        $clean = $request->boolean('clean');
+
         try {
-            $action->handle($issue, $this->currentUser($request), $repository, context: $request->context());
+            $run = $action->handle($issue, $this->currentUser($request), $repository, context: $request->context(), clean: $clean);
         } catch (AgentRunFailed $failed) {
             return back()->withErrors(['agent' => $this->message($failed->getMessage(), $repository)]);
         }
 
-        Inertia::flash('toast', ['type' => 'success', 'message' => __('Claude is starting on this ticket.')]);
+        Inertia::flash('toast', match (true) {
+            $run->replacedPullRequest !== null && ! $run->replacedClosed => ['type' => 'warning', 'message' => __('Claude is starting clean on a new branch. Close the earlier pull request by hand: :url', ['url' => $run->replacedPullRequest])],
+            $clean => ['type' => 'success', 'message' => __('Claude is starting clean on a new branch.')],
+            default => ['type' => 'success', 'message' => __('Claude is starting on this ticket.')],
+        });
 
         return back();
     }

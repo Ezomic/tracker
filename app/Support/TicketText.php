@@ -14,7 +14,12 @@ use App\Models\Project;
  */
 final class TicketText
 {
-    public static function for(Issue $issue): string
+    /**
+     * $withEarlierRuns false leaves out what earlier dev agent runs left on
+     * the ticket (their notes and the context they were given), for a run
+     * that starts clean.
+     */
+    public static function for(Issue $issue, bool $withEarlierRuns = true): string
     {
         $parts = ["# {$issue->identifier} {$issue->title}", $issue->description ?: '(no description)'];
 
@@ -22,7 +27,12 @@ final class TicketText
             $parts[] = "## Parent epic: {$issue->parent->title}\n\n".($issue->parent->description ?: '(no description)');
         }
 
-        $comments = $issue->comments()->with('user')->orderBy('created_at')->orderBy('id')->get();
+        $comments = $issue->comments()
+            ->with('user')
+            ->when(! $withEarlierRuns, fn ($query) => $query->where('from_agent_run', false))
+            ->orderBy('created_at')
+            ->orderBy('id')
+            ->get();
 
         if ($comments->isNotEmpty()) {
             $parts[] = "## Comments\n\n".$comments

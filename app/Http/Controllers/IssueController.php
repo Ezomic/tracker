@@ -232,6 +232,8 @@ class IssueController extends Controller
             'agentRepositories' => $this->currentUser($request)->can('update', $issue->project) && $integrations->agent($issue->project)
                 ? $issue->project->agentRepositories()
                 : [],
+            // Whether a dev agent ran on it before, so the start dialog offers a clean run.
+            'agentEarlierRuns' => $issue->activities()->where('type', 'agent_started')->exists(),
         ]);
     }
 

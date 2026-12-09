@@ -11,6 +11,8 @@ use App\Models\User;
 use App\Models\WorkflowState;
 use App\Services\GitHub\AgentRunFailed;
 use App\Services\GitHub\GitHubActionsClient;
+use App\Services\GitHub\StartedRun;
+use App\Support\AgentBranch;
 use App\Support\TicketText;
 use Illuminate\Support\Facades\Cache;
 
@@ -42,26 +44,44 @@ class StartAgentRunAction
      * text, so it is never cut off, and once the run has started it is kept
      * as their comment, so the ticket's later runs see it too.
      *
+     * $clean starts over: a new branch from the default branch (the next
+     * round, see AgentBranch), a ticket text without what earlier runs left
+     * on it, and the earlier round's pull request closed when GitHub allows.
+     *
      * @throws AgentRunFailed
      */
-    public function handle(Issue $issue, User $user, string $repository, bool $startWork = false, ?string $context = null): string
+    public function handle(Issue $issue, User $user, string $repository, bool $startWork = false, ?string $context = null, bool $clean = false): StartedRun
     {
         if (! Cache::add(self::lockKey($issue), true, self::LOCK_SECONDS)) {
             throw new AgentRunFailed('busy');
         }
 
+        $branchName = $clean ? AgentBranch::next($issue->branch_name) : $issue->branch_name;
+
         try {
-            [$identifier, $branch] = $this->names($issue);
+            [$identifier, $branch] = $this->names($issue, $branchName);
             $run = $this->github->dispatch($repository, [
                 'identifier' => $identifier,
                 'branch' => $branch,
-                'ticket' => $this->input($issue, $user, $context),
+                'ticket' => $this->input($issue, $user, $context, ! $clean),
             ]);
         } catch (AgentRunFailed $failed) {
             self::release($issue);
 
             throw $failed;
         }
+
+        $replaced = $clean ? $issue->github_pr_url : null;
+
+        if ($clean) {
+            $issue->forceFill(['branch_name' => $branchName, 'github_pr_url' => null])->save();
+        }
+
+        $closed = $replaced !== null && $this->github->closePullRequest(
+            $replaced,
+            // English, as pull requests are; not the starter's language.
+            "Replaced by a clean run of Claude on `{$branch}`, started from the tracker.",
+        );
 
         $moved = $startWork || $issue->status === IssueStatus::Backlog;
 
@@ -76,13 +96,15 @@ class StartAgentRunAction
             'run_id' => $run->id,
             'repository' => $run->id === null ? null : strtolower($repository),
             'moved' => $run->id === null ? null : $moved,
+            'clean' => $clean ?: null,
+            'replaced' => $replaced,
         ], fn (mixed $value): bool => $value !== null), $user->id);
 
         if ($context !== null) {
             $this->keep($issue, $user, $context);
         }
 
-        return $run->url;
+        return new StartedRun($run->url, $replaced, $closed);
     }
 
     /** Lets the button start a new run on the ticket before the lock runs out. */
@@ -98,15 +120,15 @@ class StartAgentRunAction
      *
      * @return array{0: string, 1: string}
      */
-    private function names(Issue $issue): array
+    private function names(Issue $issue, string $branchName): array
     {
         if ($issue->source !== AzureSync::SOURCE || ! ctype_digit((string) $issue->external_ref)) {
-            return [$issue->identifier, $issue->branch_name];
+            return [$issue->identifier, $branchName];
         }
 
-        $branch = preg_replace('#^(feature|fix)/'.preg_quote($issue->identifier, '#').'-#', '$1/AB'.$issue->external_ref.'-', $issue->branch_name);
+        $branch = preg_replace('#^(feature|fix)/'.preg_quote($issue->identifier, '#').'-#', '$1/AB'.$issue->external_ref.'-', $branchName);
 
-        return ["AB#{$issue->external_ref}", $branch ?? $issue->branch_name];
+        return ["AB#{$issue->external_ref}", $branch ?? $branchName];
     }
 
     /**
@@ -116,18 +138,20 @@ class StartAgentRunAction
      */
     private function keep(Issue $issue, User $user, string $context): void
     {
-        $this->comment->handle($issue, $user, '**'.__('Context given to Claude\'s run:')."**\n\n{$context}");
+        $this->comment->handle($issue, $user, '**'.__('Context given to Claude\'s run:')."**\n\n{$context}")
+            ->forceFill(['from_agent_run' => true])
+            ->save();
 
         if ($issue->readiness !== null) {
             $issue->forceFill(['readiness' => [...$issue->readiness, 'fingerprint' => $issue->readinessFingerprint()]])->save();
         }
     }
 
-    private function input(Issue $issue, User $user, ?string $context): string
+    private function input(Issue $issue, User $user, ?string $context, bool $withEarlierRuns): string
     {
         $closing = $context === null ? '' : "\n\n## Extra context from {$user->name} for this run\n\nWhere it disagrees with the ticket or the assumed answers above, follow this.\n\n{$context}";
 
-        return mb_substr($this->ticket($issue), 0, self::TICKET_MAX - mb_strlen($closing)).$closing;
+        return mb_substr($this->ticket($issue, $withEarlierRuns), 0, self::TICKET_MAX - mb_strlen($closing)).$closing;
     }
 
     /**
@@ -135,9 +159,9 @@ class StartAgentRunAction
      * suggested, so the agent can start on a ticket that is not fully settled
      * and say in its pull request which answers it assumed.
      */
-    private function ticket(Issue $issue): string
+    private function ticket(Issue $issue, bool $withEarlierRuns): string
     {
-        $text = TicketText::for($issue);
+        $text = TicketText::for($issue, $withEarlierRuns);
         $questions = $issue->readiness['questions'] ?? [];
 
         if ($questions === []) {

@@ -27,6 +27,7 @@ class DraftAgentContextRequest extends FormRequest
 
         return [
             'repository' => ['nullable', 'string', Rule::in($issue instanceof Issue ? $issue->project->agentRepositories() : [])],
+            'clean' => ['sometimes', 'boolean'],
         ];
     }
 

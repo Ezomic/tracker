@@ -115,6 +115,7 @@ const props = defineProps<{
     canCheckReadiness?: boolean;
     agentRepository?: string | null;
     agentRepositories?: string[];
+    agentEarlierRuns?: boolean;
     descriptionRevisions?: DescriptionRevision[];
 }>();
 
@@ -1370,6 +1371,8 @@ const statusDot: Record<Issue['status'], string> = {
                     :readiness="readiness ?? null"
                     :can-draft="canCheckReadiness ?? false"
                     :blockers="openBlockers(issue.links)"
+                    :earlier-runs="agentEarlierRuns ?? false"
+                    :pull-request="issue.githubPrUrl"
                 />
             </div>
         </TabsContent>

@@ -58,6 +58,35 @@ class GitHubActionsClient
     }
 
     /**
+     * Close a pull request a clean run replaces, with a comment that says so.
+     * False when it is not a GitHub pull request link or GitHub refused: the
+     * person closes it by hand then.
+     */
+    public function closePullRequest(string $url, string $comment): bool
+    {
+        if (preg_match('#^https://github\.com/([^/]+/[^/]+)/pull/(\d+)$#', $url, $matches) !== 1) {
+            return false;
+        }
+
+        [, $repository, $number] = $matches;
+
+        try {
+            $this->guard($this->send(fn (PendingRequest $http): Response => $http->post(
+                $this->url($repository, "/issues/{$number}/comments"),
+                ['body' => $comment],
+            )));
+            $this->guard($this->send(fn (PendingRequest $http): Response => $http->patch(
+                $this->url($repository, "/pulls/{$number}"),
+                ['state' => 'closed'],
+            )));
+        } catch (AgentRunFailed) {
+            return false;
+        }
+
+        return true;
+    }
+
+    /**
      * One text file from an artifact of a run, at most $maxBytes of it, or null when the run left no
      * such artifact or file, or GitHub cannot be read. The caller decides
      * what to do without it.
