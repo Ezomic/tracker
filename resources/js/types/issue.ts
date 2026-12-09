@@ -139,6 +139,8 @@ export interface Issue {
     ready?: boolean | null;
     readinessScore?: number | null;
     readinessCanStart?: boolean | null;
+    /** On the board only: the tickets this one waits on that are not done. */
+    blockedBy?: string[] | null;
     /** In Progress only, on the board: 10 started, 40 committed, 70 pull request. */
     devProgress?: number | null;
     childrenCount: number;

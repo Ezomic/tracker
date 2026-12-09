@@ -240,6 +240,7 @@
         "needsInfo": "Needs info",
         "readinessScore": "{score}% ready to build",
         "canStart": "Can start",
+        "waitsFor": "Waits for {tickets}",
         "newIssue": "New issue",
         "empty": "No issues yet.",
         "emptyColumn": "No issues",

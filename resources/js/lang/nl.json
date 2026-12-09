@@ -240,6 +240,7 @@
         "needsInfo": "Info nodig",
         "readinessScore": "{score}% klaar om te bouwen",
         "canStart": "Kan starten",
+        "waitsFor": "Wacht op {tickets}",
         "newIssue": "Nieuw ticket",
         "empty": "Nog geen tickets.",
         "emptyColumn": "Geen tickets",

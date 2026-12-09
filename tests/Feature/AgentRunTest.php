@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Enums\IssueRelation;
 use App\Enums\IssueStatus;
 use App\Enums\ProjectLevel;
 use App\Models\AzureSync;
@@ -315,6 +316,34 @@ it('starts Claude on every startable backlog ticket of the project, and nothing 
         ->and($archived->refresh()->status)->toBe(IssueStatus::Backlog)
         ->and($epic->refresh()->status)->toBe(IssueStatus::Backlog)
         ->and($started->refresh()->activities()->where('type', 'agent_started')->exists())->toBeFalse();
+});
+
+it('leaves tickets that wait on an unfinished ticket out of start all, and names the blockers on the board', function () {
+    [$user, $project] = agentProject();
+    $make = fn (array $attributes = []) => Issue::factory()->create(['project_id' => $project->id, 'status' => IssueStatus::Backlog, 'readiness' => readinessWith(['can_start' => true]), ...$attributes]);
+    $openBlocker = $make(['status' => IssueStatus::InReview, 'board_position' => 1]);
+    $doneBlocker = $make(['status' => IssueStatus::Done, 'board_position' => 2]);
+    $waiting = $make(['board_position' => 3]);
+    $free = $make(['board_position' => 4]);
+    $related = $make(['board_position' => 5]);
+    $waiting->links()->create(['related_issue_id' => $openBlocker->id, 'relation' => IssueRelation::BlockedBy]);
+    $waiting->links()->create(['related_issue_id' => $doneBlocker->id, 'relation' => IssueRelation::BlockedBy]);
+    $free->links()->create(['related_issue_id' => $doneBlocker->id, 'relation' => IssueRelation::BlockedBy]);
+    $related->links()->create(['related_issue_id' => $openBlocker->id, 'relation' => IssueRelation::RelatesTo]);
+    $openBlocker->links()->create(['related_issue_id' => $waiting->id, 'relation' => IssueRelation::Blocks]);
+    fakeGitHubActions();
+
+    $this->actingAs($user)->get('/AGT/board')->assertInertia(fn (AssertableInertia $page) => $page
+        ->where('agent.startable', 2)
+        ->where('issues', fn ($issues) => collect($issues)->pluck('blockedBy', 'identifier')->filter()->all() === [
+            $waiting->identifier => [$openBlocker->identifier],
+        ]));
+
+    $this->actingAs($user)->post('/projects/AGT/agent-runs')->assertRedirect();
+
+    expect($free->refresh()->status)->toBe(IssueStatus::InProgress)
+        ->and($related->refresh()->status)->toBe(IssueStatus::InProgress)
+        ->and($waiting->refresh()->status)->toBe(IssueStatus::Backlog);
 });
 
 it('keeps starting the rest when one ticket cannot start, and names it', function () {
