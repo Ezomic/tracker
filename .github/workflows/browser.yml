@@ -8,6 +8,8 @@ on:
       - '**.md'
       - 'docs/**'
       - 'LICENSE'
+  # Started by claude-ticket.yml: its pushes start no workflows on their own.
+  workflow_dispatch:
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.head_ref || github.ref }}

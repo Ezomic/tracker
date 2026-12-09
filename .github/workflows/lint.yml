@@ -8,6 +8,8 @@ on:
       - '**.md'
       - 'docs/**'
       - 'LICENSE'
+  # Started by claude-ticket.yml: its pushes start no workflows on their own.
+  workflow_dispatch:
   # main is verified in its own right rather than inferred from a branch that
   # was green before merging. The repo is private on a plan without branch
   # protection, so required status checks cannot hold a merge back, and deploys
