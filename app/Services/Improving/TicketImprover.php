@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Services\Improving;
 
+use Anthropic\Messages\Base64ImageSource\MediaType;
 use App\Support\ClaudeUsageTag;
 use Illuminate\Container\Attributes\Bind;
 
@@ -14,7 +15,9 @@ interface TicketImprover
      * Rewrite a ticket's description so it is ready to build. The text comes
      * back as written, so it still needs checking.
      *
+     * @param  list<array{media_type: MediaType, data: string}>  $images
+     *
      * @throws TicketImproveFailed
      */
-    public function improve(string $ticket, ClaudeUsageTag $tag): string;
+    public function improve(string $ticket, ClaudeUsageTag $tag, array $images = []): string;
 }

@@ -24,6 +24,8 @@ class AzureBoardsClient
 {
     public const string NAME_PATTERN = '/\A[A-Za-z0-9][A-Za-z0-9 ._-]{0,63}\z/';
 
+    public const string ATTACHMENT_ID = '/\A[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\z/i';
+
     private const string HOST = 'https://dev.azure.com';
 
     private const string API_VERSION = '7.1';
@@ -291,6 +293,32 @@ class AzureBoardsClient
         }
 
         return [null, null];
+    }
+
+    /**
+     * The bytes of one work item attachment, or null when Azure does not hand
+     * it over. Only the id comes from outside: the address is built here.
+     */
+    public function attachment(string $id, int $maxBytes): ?string
+    {
+        if (preg_match(self::ATTACHMENT_ID, $id) !== 1) {
+            return null;
+        }
+
+        try {
+            $response = Http::withBasicAuth('', $this->token)
+                ->accept('*/*')
+                ->withUserAgent('tracker-azure-sync')
+                ->withoutRedirecting()
+                ->timeout(self::TIMEOUT_SECONDS)
+                ->get($this->orgUrl('/_apis/wit/attachments/'.$id), $this->withVersion([]));
+        } catch (ConnectionException) {
+            return null;
+        }
+
+        $body = $response->body();
+
+        return $response->status() === 200 && $body !== '' && strlen($body) <= $maxBytes ? $body : null;
     }
 
     /**

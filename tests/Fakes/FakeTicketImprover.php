@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Fakes;
 
+use Anthropic\Messages\Base64ImageSource\MediaType;
 use App\Services\Improving\TicketImproveFailed;
 use App\Services\Improving\TicketImprover;
 use App\Support\ClaudeUsageTag;
@@ -15,9 +16,13 @@ final class FakeTicketImprover implements TicketImprover
 
     public function __construct(private readonly string|TicketImproveFailed $result = '') {}
 
-    public function improve(string $ticket, ClaudeUsageTag $tag): string
+    /** @var list<list<array{media_type: MediaType, data: string}>> */
+    public array $images = [];
+
+    public function improve(string $ticket, ClaudeUsageTag $tag, array $images = []): string
     {
         $this->tickets[] = $ticket;
+        $this->images[] = $images;
 
         if ($this->result instanceof TicketImproveFailed) {
             throw $this->result;
