@@ -21,6 +21,13 @@ class IdPortalClient
 {
     private const TOKEN_CACHE_KEY = 'portal-client-token';
 
+    /**
+     * Seconds to wait on ID. Every authenticated page asks for the apps and a
+     * failure is not cached, so without this an ID outage would stall each page
+     * for Laravel's default 30 seconds.
+     */
+    private const TIMEOUT_SECONDS = 2;
+
     public function __construct(private readonly Integrations $integrations) {}
 
     /**
@@ -88,6 +95,8 @@ class IdPortalClient
             }
 
             $response = Http::withToken($token)
+                ->timeout(self::TIMEOUT_SECONDS)
+                ->connectTimeout(self::TIMEOUT_SECONDS)
                 ->acceptJson()
                 ->asJson()
                 ->post($this->url('/api/portal/apps'), ['email' => $user->email]);
@@ -116,11 +125,15 @@ class IdPortalClient
             return $cached;
         }
 
-        $response = Http::acceptJson()->asForm()->post($this->url('/oauth/token'), [
-            'grant_type' => 'client_credentials',
-            'client_id' => config('services.thijssensoftware.client_id'),
-            'client_secret' => config('services.thijssensoftware.client_secret'),
-        ]);
+        $response = Http::timeout(self::TIMEOUT_SECONDS)
+            ->connectTimeout(self::TIMEOUT_SECONDS)
+            ->acceptJson()
+            ->asForm()
+            ->post($this->url('/oauth/token'), [
+                'grant_type' => 'client_credentials',
+                'client_id' => config('services.thijssensoftware.client_id'),
+                'client_secret' => config('services.thijssensoftware.client_secret'),
+            ]);
 
         if ($response->failed()) {
             return null;
