@@ -5,6 +5,7 @@ declare(strict_types=1);
 use App\Enums\IssueStatus;
 use App\Enums\OrganizationRole;
 use App\Enums\ProjectLevel;
+use App\Models\AzureSync;
 use App\Models\Issue;
 use App\Models\Project;
 use App\Models\User;
@@ -71,6 +72,34 @@ it('hands the agent the open questions with their suggested answers as assumptio
     Http::assertSent(fn (Request $request) => str_ends_with($request->url(), '/dispatches')
         && str_ends_with($request['inputs']['ticket'], "## Assumed answers to open questions\n\n- **Who may export?** Admins only.\n- **Which paper size?** (no assumption: ask this in the pull request)"));
 });
+
+it('names the run after the Azure work item for a ticket synced from Azure', function () {
+    [$user, , $issue] = agentProject();
+    $issue->forceFill(['source' => AzureSync::SOURCE, 'external_ref' => '15', 'branch_name' => "feature/{$issue->identifier}-export-to-pdf"])->saveQuietly();
+    fakeGitHubActions();
+
+    $this->actingAs($user)->post("/issues/{$issue->identifier}/agent")->assertRedirect();
+
+    Http::assertSent(fn (Request $request) => str_ends_with($request->url(), '/dispatches')
+        && $request['inputs']['identifier'] === 'AB#15'
+        && $request['inputs']['branch'] === 'feature/AB15-export-to-pdf');
+});
+
+it('keeps the tracker names for tickets from elsewhere', function (array $attributes) {
+    [$user, , $issue] = agentProject();
+    $issue->forceFill($attributes)->saveQuietly();
+    fakeGitHubActions();
+
+    $this->actingAs($user)->post("/issues/{$issue->identifier}/agent")->assertRedirect();
+
+    Http::assertSent(fn (Request $request) => str_ends_with($request->url(), '/dispatches')
+        && $request['inputs']['identifier'] === $issue->identifier
+        && $request['inputs']['branch'] === $issue->branch_name);
+})->with([
+    'made in the tracker' => [['source' => null, 'external_ref' => null]],
+    'another source' => [['source' => 'sentry', 'external_ref' => '15']],
+    'an Azure ref that is not a number' => [['source' => AzureSync::SOURCE, 'external_ref' => 'abc']],
+]);
 
 it('links to the workflow runs when GitHub gives no run', function () {
     [$user, , $issue] = agentProject();
