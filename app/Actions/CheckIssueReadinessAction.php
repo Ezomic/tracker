@@ -48,6 +48,7 @@ class CheckIssueReadinessAction
             'missing' => $this->strings($verdict['missing'] ?? null),
             'questions' => $questions,
             'suggestions' => $suggestions,
+            'advice' => ReadinessCriteria::advice($verdict['advice'] ?? null, $criteria),
             'repositories' => $this->repositories($verdict['repositories'] ?? null, $issue),
             'fingerprint' => $issue->readinessFingerprint(),
             'checked_at' => now()->toIso8601String(),

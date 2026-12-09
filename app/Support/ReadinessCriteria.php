@@ -47,6 +47,30 @@ final class ReadinessCriteria
     }
 
     /**
+     * Claude's suggested addition per point, kept only for points that are not
+     * yet met and only when it is a non-empty string: a met point needs none.
+     *
+     * @param  array<string, string>  $criteria
+     * @return array<string, string>
+     */
+    public static function advice(mixed $advice, array $criteria): array
+    {
+        $advice = is_array($advice) ? $advice : [];
+        $kept = [];
+
+        foreach ($criteria as $key => $rating) {
+            $text = $advice[$key] ?? null;
+            $text = is_string($text) ? trim($text) : '';
+
+            if ($text !== '' && in_array($rating, ['partial', 'missing'], true)) {
+                $kept[$key] = $text;
+            }
+        }
+
+        return $kept;
+    }
+
+    /**
      * Met counts fully, partial half; points that do not apply are left out.
      *
      * @param  array<string, string>  $criteria
