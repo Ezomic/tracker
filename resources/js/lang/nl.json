@@ -392,7 +392,8 @@
         "notChecked": "Dit ticket is nog niet gecontroleerd. Claude weet alleen wat er in het ticket staat.",
         "notReady": "Volgens de laatste controle ontbreekt er informatie in dit ticket.",
         "stale": "Het ticket is gewijzigd sinds de controle.",
-        "confirm": "Start Claude"
+        "confirm": "Start Claude",
+        "repository": "Repository"
     },
     "descriptionHistory": {
         "button": "Geschiedenis ({count})",

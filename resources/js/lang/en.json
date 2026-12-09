@@ -392,7 +392,8 @@
         "notChecked": "This ticket has not been checked yet. Claude only knows what the ticket says.",
         "notReady": "The last check says this ticket needs more information.",
         "stale": "The ticket changed since it was checked.",
-        "confirm": "Start Claude"
+        "confirm": "Start Claude",
+        "repository": "Repository"
     },
     "descriptionHistory": {
         "button": "History ({count})",

@@ -240,6 +240,20 @@ class Project extends Model
     }
 
     /**
+     * Every linked repository Claude may be started in, as owner/name. The
+     * chosen default comes first.
+     *
+     * @return list<string>
+     */
+    public function agentRepositories(): array
+    {
+        $default = $this->agentRepository();
+        $all = array_map($this->repoSlug(...), $this->github_repos ?? []);
+
+        return array_values(array_unique($default === null ? $all : [$default, ...$all]));
+    }
+
+    /**
      * The normalised repo base URL (e.g. https://github.com/owner/repo) of the
      * project's first GitHub repo, or null. Used as a fallback for issue links.
      */
