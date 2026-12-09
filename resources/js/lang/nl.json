@@ -254,7 +254,13 @@
         "otherStates": "Andere statussen",
         "addedToEpic": "{issue} toegevoegd aan {epic}",
         "removedFromEpic": "{issue} verwijderd uit {epic}",
-        "undo": "Ongedaan maken"
+        "undo": "Ongedaan maken",
+        "devProgress": "{percent}% van de ontwikkeling",
+        "devStage": {
+            "started": "Gestart, nog geen commits",
+            "committed": "Commits gepusht, nog geen pull request",
+            "pullRequest": "Pull request open"
+        }
     },
     "savedViews": {
         "label": "Weergaven",

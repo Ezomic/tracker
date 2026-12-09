@@ -9,6 +9,7 @@ import {
 import { computed, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { toast } from 'vue-sonner';
+import DevProgressBadge from '@/components/DevProgressBadge.vue';
 import EpicPanel from '@/components/EpicPanel.vue';
 import IssueViewToggle from '@/components/IssueViewToggle.vue';
 import LabelBadge from '@/components/LabelBadge.vue';
@@ -562,8 +563,12 @@ function onDrop(event: DragEvent, column: BoardColumn) {
                                 >
                                     {{ issue.identifier }}
                                 </span>
+                                <DevProgressBadge
+                                    v-if="issue.devProgress != null"
+                                    :percent="issue.devProgress"
+                                />
                                 <ReadinessBadge
-                                    v-if="issue.ready != null"
+                                    v-else-if="issue.ready != null"
                                     :ready="issue.ready"
                                     :score="issue.readinessScore ?? null"
                                     :can-start="

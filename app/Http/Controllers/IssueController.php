@@ -47,6 +47,7 @@ use App\Models\WorkflowState;
 use App\Services\CurrentOrganization;
 use App\Services\Integrations;
 use App\Support\Cast;
+use App\Support\DevProgress;
 use App\Support\IssueSearch;
 use App\Support\ReadinessBudget;
 use App\Support\Staleness;
@@ -357,7 +358,7 @@ class IssueController extends Controller
             'issues' => $onBoard
                 // The epic panel and the chips on child cards name the parent,
                 // so it must pass the same filters as the cards themselves.
-                ->withCount(['children' => fn (Builder $children) => $children->whereIn($children->qualifyColumn('id'), $visibleIds)])
+                ->withCount(['children' => fn (Builder $children) => $children->whereIn($children->qualifyColumn('id'), $visibleIds), 'commits'])
                 ->with(['project', 'labels', 'assignee', 'parent' => fn (Relation $parent) => $parent->whereIn('issues.id', $boardIds)])
                 ->when($project?->id, fn (Builder $query, int $projectId) => $query->where('project_id', $projectId))
                 // Position first, then creation date as the tiebreak so lanes
@@ -756,6 +757,10 @@ class IssueController extends Controller
             'ready' => $issue->readiness['ready'] ?? null,
             'readinessScore' => $issue->readiness['score'] ?? null,
             'readinessCanStart' => $issue->readiness['can_start'] ?? $issue->readiness['ready'] ?? null,
+            // Only where the commits were counted (the board), so other pages send null.
+            'devProgress' => $issue->getAttribute('commits_count') === null
+                ? null
+                : DevProgress::percent($issue->status, Cast::int($issue->getAttribute('commits_count')), $issue->github_pr_url),
             'childrenCount' => $issue->children_count
                 ?? ($issue->relationLoaded('children') ? $issue->children->count() : 0),
             'childrenDoneCount' => Cast::int($issue->getAttribute('children_done_count') ?? 0),
