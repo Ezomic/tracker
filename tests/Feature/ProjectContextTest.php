@@ -51,14 +51,32 @@ it('sends the project context with a readiness check', function () {
 });
 
 it('sends the project context with a note to draft tickets from', function () {
-    [$user, $project] = contextProject();
+    [$user, $project, $issue] = contextProject();
     $note = Note::query()->create(['project_id' => $project->id, 'user_id' => $user->id, 'title' => 'Meeting', 'body' => '- Export to CSV']);
     $planner = new FakeTicketPlanner([]);
     app()->instance(TicketPlanner::class, $planner);
 
     $this->actingAs($user)->postJson("/CTX/notes/{$note->id}/tickets/draft")->assertOk();
 
-    expect($planner->calls[0]['context'])->toContain('Open tickets:')->toContain('Roles: Beheerder may do everything.');
+    expect($planner->calls[0]['context'])->toBe(
+        "Epics:\n(none)\n\nOpen tickets:\n- {$issue->identifier}: Export to PDF\n\n"
+        ."## Project context (shared facts for every ticket in this project)\n\nRoles: Beheerder may do everything."
+    );
+});
+
+it('keeps at most 20 drafted tickets and fills what Claude left out or got wrong', function () {
+    [$user, $project, $issue] = contextProject(null);
+    $note = Note::query()->create(['project_id' => $project->id, 'user_id' => $user->id, 'title' => 'Meeting', 'body' => 'Lots.']);
+    $proposals = array_map(fn (int $n): array => ['title' => "Ticket {$n}"], range(1, 21));
+    $proposals[0] = ['title' => 'First', 'description' => "  Padded.  \n", 'type' => 'bug', 'priority' => 7, 'epic' => $issue->identifier, 'duplicate_of' => [$issue->identifier]];
+    app()->instance(TicketPlanner::class, $planner = new FakeTicketPlanner($proposals));
+
+    $tickets = $this->actingAs($user)->postJson("/CTX/notes/{$note->id}/tickets/draft")->assertOk()->json('tickets');
+
+    expect($tickets)->toHaveCount(20)
+        ->and($tickets[0])->toBe(['title' => 'First', 'description' => 'Padded.', 'type' => 'feature', 'priority' => 'none', 'parent_id' => null, 'epic' => null, 'duplicate_of' => null])
+        ->and($tickets[19]['title'])->toBe('Ticket 20')
+        ->and($planner->calls[0]['context'])->toBe("Epics:\n(none)\n\nOpen tickets:\n- {$issue->identifier}: Export to PDF");
 });
 
 it('marks an earlier check as outdated when the project context changes', function () {
