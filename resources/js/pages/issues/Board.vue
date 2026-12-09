@@ -553,7 +553,9 @@ function onDrop(event: DragEvent, column: BoardColumn) {
                             @dragend="onDragEnd"
                             @dragover="onCardDragOver($event, issue)"
                         >
-                            <div class="flex items-center gap-2">
+                            <div
+                                class="flex flex-wrap items-center gap-x-2 gap-y-1"
+                            >
                                 <PriorityBars :priority="issue.priority" />
                                 <span
                                     class="font-mono text-xs text-muted-foreground"
