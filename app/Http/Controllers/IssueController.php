@@ -61,6 +61,9 @@ use Inertia\Response;
 
 class IssueController extends Controller
 {
+    /** Done cards the board ships before the lane asks for the rest. */
+    private const BOARD_DONE_LIMIT = 50;
+
     public function index(FilterIssuesRequest $request, CurrentOrganization $current, ?Project $project = null): Response
     {
         $user = $this->currentUser($request);
@@ -357,6 +360,28 @@ class IssueController extends Controller
         // count is a self-join where visibleTo's `issues.` columns would bind
         // to the parent row instead of the child.
         $visibleIds = Issue::query()->visibleTo($user)->inOrganization($organization)->select('issues.id');
+
+        // Done grows forever, so by default only the most recently closed
+        // cards ship; the lane offers the rest on request (?done=all).
+        $allDone = $request->query('done') === 'all';
+        $done = (clone $onBoard)
+            ->where('status', IssueStatus::Done->value)
+            ->when($project?->id, fn (Builder $query, int $projectId) => $query->where('project_id', $projectId));
+        $olderDone = $allDone ? 0 : max(0, (clone $done)->count() - self::BOARD_DONE_LIMIT);
+        if (! $allDone) {
+            $recentDoneIds = (clone $done)
+                ->select('issues.id')
+                ->orderByDesc('closed_at')
+                ->orderByDesc('updated_at')
+                ->orderByDesc('issues.id')
+                ->limit(self::BOARD_DONE_LIMIT)
+                ->pluck('issues.id')
+                ->all();
+            $onBoard->where(fn (Builder $query) => $query
+                ->where('status', '!=', IssueStatus::Done->value)
+                ->orWhereIn('issues.id', $recentDoneIds));
+        }
+
         $boardIds = (clone $onBoard)->select('issues.id');
 
         return Inertia::render('issues/Board', [
@@ -384,6 +409,7 @@ class IssueController extends Controller
             ],
             'workflowStates' => $this->boardStates($project, $organization),
             'showArchived' => $showArchived,
+            'olderDone' => $olderDone,
             'azureBoards' => $this->azureBoards($project),
             'readinessAuto' => $project !== null && $integrations->claude($project) ? [
                 'enabled' => $project->readiness_auto,
