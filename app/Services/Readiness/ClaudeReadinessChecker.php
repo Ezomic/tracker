@@ -48,6 +48,7 @@ final class ClaudeReadinessChecker implements ReadinessChecker
         - missing: the information that is missing, one short item each. Empty when ready.
         - questions: concrete questions to the writer that would fill those gaps, one each. Empty when ready.
         - suggestions: for each question, in the same order, the answer you think most likely, in one or two short sentences the writer could accept as is. Base it on the ticket, its epic, its comments and the project context, and on common practice for this kind of feature. Use "" when nothing gives you a reasonable basis to guess, such as a name, number or business rule only the writer can know.
+        - advice: for each checklist point rated "partial" or "missing", what the writer could add to the ticket to make it "met": the content itself, in one or two short sentences they could add as is, with your most likely guess filled in from the ticket, its epic, its comments, the project context and common practice for this kind of feature. Not a question and not an instruction ("Add the roles"), but the text to add ("Only project admins can export; members see the button disabled."). Use "" for points rated "met" or "n/a", and when nothing gives you a reasonable basis to guess, such as a name, number or business rule only the writer can know.
         - repositories: when the ticket ends with a section headed Repositories, the ones from that list this ticket needs changes in, in the order they must be built: one whose change another needs (such as an API the other calls) comes first. Use the project context to tell what each repository holds. Empty when no such section is given, or when nothing tells you where the work belongs.
         TEXT;
 
@@ -132,9 +133,15 @@ final class ClaudeReadinessChecker implements ReadinessChecker
                 'missing' => $list,
                 'questions' => $list,
                 'suggestions' => $list,
+                'advice' => [
+                    'type' => 'object',
+                    'properties' => array_fill_keys(ReadinessCriteria::KEYS, ['type' => 'string']),
+                    'required' => ReadinessCriteria::KEYS,
+                    'additionalProperties' => false,
+                ],
                 'repositories' => $list,
             ],
-            'required' => ['criteria', 'summary', 'missing', 'questions', 'suggestions', 'repositories'],
+            'required' => ['criteria', 'summary', 'missing', 'questions', 'suggestions', 'advice', 'repositories'],
             'additionalProperties' => false,
         ];
     }

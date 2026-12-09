@@ -436,6 +436,9 @@
         "failed": "Claude could not be reached. Try again in a moment."
     },
     "readiness": {
+        "adviceLabel": "Suggestion:",
+        "addAdvice": "Add to ticket",
+        "adviceAdded": "Added to the ticket.",
         "canStart": "Can start",
         "canStartHelp": "The goal is clear and nothing the writer must decide is missing. The dev agent can begin, building with the suggested answers below and listing them, and its own choices for error cases, in its pull request.",
         "repositories": "Built in {repositories}, in this order: each next one starts when the pull request before it is merged.",
