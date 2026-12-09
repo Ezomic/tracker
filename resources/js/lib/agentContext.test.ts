@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { AgentContextResult } from './agentContext';
 import {
     createContextDraft,
+    gainMessage,
     openBlockers,
     requestAgentContext,
 } from './agentContext';
@@ -287,5 +288,21 @@ describe('openBlockers', () => {
 
     it('is empty without links', () => {
         expect(openBlockers([])).toEqual([]);
+    });
+});
+
+describe('gainMessage', () => {
+    it('names both scores and the rise when the draft raises readiness', () => {
+        expect(gainMessage({ before: 64, after: 86 })).toEqual({
+            key: 'agent.readinessGain',
+            params: { before: 64, after: 86, added: 22 },
+        });
+    });
+
+    it('says the score stays when the draft adds nothing', () => {
+        expect(gainMessage({ before: 75, after: 75 })).toEqual({
+            key: 'agent.readinessSame',
+            params: { score: 75 },
+        });
     });
 });

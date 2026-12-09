@@ -75,6 +75,26 @@ export function openBlockers(
 }
 
 /**
+ * How the dialog words a readiness gain: a rise names both scores, no rise
+ * says the score stays.
+ */
+export function gainMessage(gain: ReadinessGain): {
+    key: 'agent.readinessGain' | 'agent.readinessSame';
+    params: Record<string, number>;
+} {
+    return gain.after > gain.before
+        ? {
+              key: 'agent.readinessGain',
+              params: {
+                  before: gain.before,
+                  after: gain.after,
+                  added: gain.after - gain.before,
+              },
+          }
+        : { key: 'agent.readinessSame', params: { score: gain.before } };
+}
+
+/**
  * The start dialog's context box and its AI draft. A draft only ever fills a
  * box the person has not edited, a newer request or a start makes an older
  * answer count for nothing, and a box that already holds this repository's

@@ -410,6 +410,7 @@
         "drafting": "AI stelt context voor deze run op…",
         "draftFailed": "AI kon geen context opstellen. Schrijf zelf iets, of laat het leeg.",
         "readinessGain": "Gereedheid {before}% → {after}% (+{added}%) met het AI-concept",
+        "readinessSame": "Gereedheid blijft {score}% met het AI-concept",
         "readinessEdited": "(beoordeeld vóór jouw wijzigingen)",
         "startAll": "Laat Claude startklare bouwen ({n})",
         "startAllTitle": "Claude {n} ticket laten bouwen? | Claude {n} tickets laten bouwen?",
@@ -438,6 +439,9 @@
         "failed": "Claude is niet bereikbaar. Probeer het zo opnieuw."
     },
     "readiness": {
+        "adviceLabel": "Suggestie:",
+        "addAdvice": "Toevoegen aan ticket",
+        "adviceAdded": "Toegevoegd aan het ticket.",
         "canStart": "Kan starten",
         "canStartHelp": "Het doel is duidelijk en er ontbreekt niets wat de schrijver moet beslissen. De dev agent kan beginnen: hij bouwt met de voorgestelde antwoorden hieronder en noemt die, en zijn eigen keuzes voor foutgevallen, in zijn pull request.",
         "repositories": "Gebouwd in {repositories}, in deze volgorde: de volgende begint als de pull request ervoor is samengevoegd.",

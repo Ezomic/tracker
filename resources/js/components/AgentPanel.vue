@@ -23,7 +23,11 @@ import {
 } from '@/components/ui/select';
 import { Spinner } from '@/components/ui/spinner';
 import type { Blocker } from '@/lib/agentContext';
-import { createContextDraft, requestAgentContext } from '@/lib/agentContext';
+import {
+    createContextDraft,
+    gainMessage,
+    requestAgentContext,
+} from '@/lib/agentContext';
 import { show } from '@/routes/issues';
 import { context as contextRoute, store } from '@/routes/issues/agent';
 import type { IssueReadiness } from '@/types';
@@ -170,16 +174,12 @@ function start(): void {
                         {{ $t('agent.drafting') }}
                     </p>
                     <p
-                        v-else-if="gain && gain.after > gain.before"
+                        v-else-if="gain"
                         class="text-xs text-muted-foreground"
                         data-test="readiness-gain"
                     >
                         <span class="font-medium text-foreground">{{
-                            $t('agent.readinessGain', {
-                                before: gain.before,
-                                after: gain.after,
-                                added: gain.after - gain.before,
-                            })
+                            $t(gainMessage(gain).key, gainMessage(gain).params)
                         }}</span>
                         <template v-if="edited">
                             {{ $t('agent.readinessEdited') }}</template
