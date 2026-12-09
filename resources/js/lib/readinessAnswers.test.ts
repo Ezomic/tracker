@@ -32,6 +32,21 @@ describe('withDecisions', () => {
         );
     });
 
+    it('never writes an answer that is already there twice', () => {
+        const once = withDecisions('Export.', 'Decisions', [answer, answer]);
+
+        expect(once).toBe(
+            'Export.\n\n## Decisions\n\n- **Who may export?** Admins only.',
+        );
+        expect(withDecisions(once, 'Decisions', [answer])).toBe(once);
+        expect(
+            withDecisions(once, 'Decisions', [
+                answer,
+                { question: 'Which format?', answer: 'PDF.' },
+            ]),
+        ).toBe(`${once}\n- **Which format?** PDF.`);
+    });
+
     it('works on an empty description', () => {
         expect(withDecisions('', 'Beslissingen', [answer])).toBe(
             '## Beslissingen\n\n- **Who may export?** Admins only.',

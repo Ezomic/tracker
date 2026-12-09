@@ -14,6 +14,9 @@ const emit = defineEmits<{ answer: [answers: ReadinessAnswer[]] }>();
 
 const answers = ref<string[]>([]);
 const accepted = ref<boolean[]>([]);
+// Once added, these answers are in the ticket: adding them again would
+// duplicate them, so wait for the check that follows.
+const sent = ref(false);
 
 // A new check brings new questions: start over from its suggestions.
 watch(
@@ -23,9 +26,19 @@ watch(
             (_, index) => props.suggestions[index] ?? '',
         );
         accepted.value = props.questions.map(() => false);
+        sent.value = false;
     },
     { immediate: true },
 );
+
+function add(): void {
+    if (sent.value || chosen.value.length === 0) {
+        return;
+    }
+
+    sent.value = true;
+    emit('answer', chosen.value);
+}
 
 const chosen = computed<ReadinessAnswer[]>(() =>
     props.questions
@@ -83,11 +96,14 @@ function toggle(index: number): void {
             </p>
         </li>
     </ol>
+    <p v-if="canAnswer && sent" class="text-xs text-muted-foreground">
+        {{ $t('readiness.answersAdded') }}
+    </p>
     <Button
-        v-if="canAnswer && chosen.length > 0"
+        v-else-if="canAnswer && chosen.length > 0"
         size="sm"
         class="justify-self-start"
-        @click="emit('answer', chosen)"
+        @click="add"
     >
         {{ $t('readiness.addAnswers', chosen.length) }}
     </Button>

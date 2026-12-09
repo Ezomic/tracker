@@ -434,6 +434,7 @@
         "accept": "Accept",
         "accepted": "Accepted",
         "addAnswers": "Add {n} answer to the ticket | Add {n} answers to the ticket",
+        "answersAdded": "Added to the description. The ticket is being checked again.",
         "decisionsHeading": "Decisions"
     },
     "activity": {
