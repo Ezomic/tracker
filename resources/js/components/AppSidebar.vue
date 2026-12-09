@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Link, usePage } from '@inertiajs/vue3';
+import { Link, router, usePage } from '@inertiajs/vue3';
 import {
     FolderKanban,
     Kanban,
@@ -9,7 +9,7 @@ import {
     Search,
     Ticket,
 } from '@lucide/vue';
-import { computed, ref } from 'vue';
+import { computed, onUnmounted, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 import AppLogo from '@/components/AppLogo.vue';
 import NavCategories from '@/components/NavCategories.vue';
@@ -25,6 +25,7 @@ import {
     SidebarMenu,
     SidebarMenuButton,
     SidebarMenuItem,
+    useSidebar,
 } from '@/components/ui/sidebar';
 import { useCommandPalette } from '@/composables/useCommandPalette';
 import { useSnag } from '@/composables/useSnag';
@@ -37,6 +38,16 @@ const { show: showCommandPalette } = useCommandPalette();
 const { ready: snagReady, open: openSnag } = useSnag();
 const { t } = useI18n();
 const page = usePage();
+const { setOpenMobile } = useSidebar();
+
+// On phones the sidebar is a sheet over the page, so leaving it open after a
+// tap hides the page that just loaded, or the dialog that just opened.
+onUnmounted(router.on('navigate', () => setOpenMobile(false)));
+
+function closeMobileThen(action: () => void): void {
+    setOpenMobile(false);
+    action();
+}
 const categories = computed<SidebarCategories>(
     () =>
         page.props.sidebarCategories ?? {
@@ -95,7 +106,7 @@ const mainNavItems = computed<NavItem[]>(() => [
                 <SidebarMenuItem>
                     <SidebarMenuButton
                         class="bg-primary font-medium text-primary-foreground hover:bg-primary/90 hover:text-primary-foreground active:bg-primary/90 active:text-primary-foreground"
-                        @click="newIssueOpen = true"
+                        @click="closeMobileThen(() => (newIssueOpen = true))"
                     >
                         <Plus />
                         <span>{{ $t('nav.newIssue') }}</span>
@@ -104,7 +115,7 @@ const mainNavItems = computed<NavItem[]>(() => [
                 <SidebarMenuItem>
                     <SidebarMenuButton
                         class="text-muted-foreground"
-                        @click="showCommandPalette()"
+                        @click="closeMobileThen(showCommandPalette)"
                     >
                         <Search />
                         <span>{{ $t('nav.search') }}</span>
@@ -128,7 +139,7 @@ const mainNavItems = computed<NavItem[]>(() => [
                 <SidebarMenuItem>
                     <SidebarMenuButton
                         class="text-neutral-600 hover:text-neutral-800 dark:text-neutral-300 dark:hover:text-neutral-100"
-                        @click="openSnag()"
+                        @click="closeMobileThen(openSnag)"
                     >
                         <MessageSquareWarning />
                         <span>{{ $t('nav.reportProblem') }}</span>
