@@ -5,19 +5,17 @@ declare(strict_types=1);
 namespace App\Http\Controllers;
 
 use App\Actions\StartAgentRunAction;
+use App\Http\Requests\StartAgentRunRequest;
 use App\Models\Issue;
 use App\Services\GitHub\AgentRunFailed;
 use App\Services\Integrations;
 use Illuminate\Http\RedirectResponse;
-use Illuminate\Http\Request;
 use Inertia\Inertia;
 
 class IssueAgentController extends Controller
 {
-    public function store(Request $request, Issue $issue, StartAgentRunAction $action, Integrations $integrations): RedirectResponse
+    public function store(StartAgentRunRequest $request, Issue $issue, StartAgentRunAction $action, Integrations $integrations): RedirectResponse
     {
-        $this->authorize('update', $issue->project);
-
         abort_unless($integrations->agent($issue->project), 403);
 
         // Any linked repository may be picked for this run; the project's choice is the default.
@@ -28,7 +26,7 @@ class IssueAgentController extends Controller
         }
 
         try {
-            $action->handle($issue, $this->currentUser($request), $repository);
+            $action->handle($issue, $this->currentUser($request), $repository, context: $request->context());
         } catch (AgentRunFailed $failed) {
             return back()->withErrors(['agent' => $this->message($failed->getMessage(), $repository)]);
         }

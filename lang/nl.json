@@ -47,6 +47,7 @@
     "The GitHub token may not start workflows in :repository.": "Het GitHub-token mag geen workflows starten in :repository.",
     "GitHub did not start the workflow. Try again in a moment.": "GitHub heeft de workflow niet gestart. Probeer het zo opnieuw.",
     "Questions before this ticket can be built:":"Vragen voordat dit ticket gebouwd kan worden:",
+    "Context given to Claude's run:": "Context meegegeven aan de run van Claude:",
     "Organization settings saved.":"Organisatie-instellingen opgeslagen.",
     "Issue updated.": "Ticket bijgewerkt.",
     "Issue archived.": "Ticket gearchiveerd.",

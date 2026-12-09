@@ -26,6 +26,7 @@ class StartAgentRunAction
         private readonly GitHubActionsClient $github,
         private readonly MoveIssueToStateAction $move = new MoveIssueToStateAction,
         private readonly ResolveWorkflowStateAction $resolve = new ResolveWorkflowStateAction,
+        private readonly AddCommentAction $comment = new AddCommentAction(new WatchIssueAction),
     ) {}
 
     /**
@@ -37,9 +38,13 @@ class StartAgentRunAction
      * which moves it to in progress from wherever it is, as a start from the
      * backlog does, so a run that ends without a pull request moves it back.
      *
+     * $context is what the person starting the run adds. It closes the ticket
+     * text, so it is never cut off, and once the run has started it is kept
+     * as their comment, so the ticket's later runs see it too.
+     *
      * @throws AgentRunFailed
      */
-    public function handle(Issue $issue, User $user, string $repository, bool $startWork = false): string
+    public function handle(Issue $issue, User $user, string $repository, bool $startWork = false, ?string $context = null): string
     {
         if (! Cache::add(self::lockKey($issue), true, self::LOCK_SECONDS)) {
             throw new AgentRunFailed('busy');
@@ -50,7 +55,7 @@ class StartAgentRunAction
             $run = $this->github->dispatch($repository, [
                 'identifier' => $identifier,
                 'branch' => $branch,
-                'ticket' => mb_substr($this->ticket($issue), 0, self::TICKET_MAX),
+                'ticket' => $this->input($issue, $user, $context),
             ]);
         } catch (AgentRunFailed $failed) {
             self::release($issue);
@@ -72,6 +77,10 @@ class StartAgentRunAction
             'repository' => $run->id === null ? null : strtolower($repository),
             'moved' => $run->id === null ? null : $moved,
         ], fn (mixed $value): bool => $value !== null), $user->id);
+
+        if ($context !== null) {
+            $this->keep($issue, $user, $context);
+        }
 
         return $run->url;
     }
@@ -98,6 +107,27 @@ class StartAgentRunAction
         $branch = preg_replace('#^(feature|fix)/'.preg_quote($issue->identifier, '#').'-#', '$1/AB'.$issue->external_ref.'-', $issue->branch_name);
 
         return ["AB#{$issue->external_ref}", $branch ?? $issue->branch_name];
+    }
+
+    /**
+     * Last, as the least needed step once the run is going. The stored check
+     * follows the comment, so the ticket does not read as changed since its
+     * check and no new check is spent on it.
+     */
+    private function keep(Issue $issue, User $user, string $context): void
+    {
+        $this->comment->handle($issue, $user, '**'.__('Context given to Claude\'s run:')."**\n\n{$context}");
+
+        if ($issue->readiness !== null) {
+            $issue->forceFill(['readiness' => [...$issue->readiness, 'fingerprint' => $issue->readinessFingerprint()]])->save();
+        }
+    }
+
+    private function input(Issue $issue, User $user, ?string $context): string
+    {
+        $closing = $context === null ? '' : "\n\n## Extra context from {$user->name} for this run\n\nWhere it disagrees with the ticket or the assumed answers above, follow this.\n\n{$context}";
+
+        return mb_substr($this->ticket($issue), 0, self::TICKET_MAX - mb_strlen($closing)).$closing;
     }
 
     /**
