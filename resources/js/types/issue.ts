@@ -1,3 +1,4 @@
+import type { AgentRunSummary } from '@/lib/agentRuns';
 import type { PullRequestSummary } from '@/lib/pullRequests';
 
 export interface IssueUser {
@@ -114,6 +115,8 @@ export interface Issue {
     githubPrUrl: string | null;
     /** Every pull request for the ticket with its state; only on the issue page. */
     pullRequests?: PullRequestSummary[] | null;
+    /** The dev agent runs, oldest first; only on the issue page. */
+    agentRuns?: AgentRunSummary[] | null;
     project: {
         key: string;
         name: string;

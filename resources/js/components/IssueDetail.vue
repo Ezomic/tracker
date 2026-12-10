@@ -20,6 +20,7 @@ import { useDebounceFn } from '@vueuse/core';
 import { computed, reactive, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import AgentPanel from '@/components/AgentPanel.vue';
+import AgentRunList from '@/components/AgentRunList.vue';
 import AutoTextarea from '@/components/AutoTextarea.vue';
 import DescriptionHistory from '@/components/DescriptionHistory.vue';
 import InputError from '@/components/InputError.vue';
@@ -1376,6 +1377,8 @@ const statusDot: Record<Issue['status'], string> = {
                             :pull-requests="issue.pullRequests"
                             :legacy-url="issue.githubPrUrl"
                         />
+
+                        <AgentRunList :runs="issue.agentRuns" />
                     </div>
                 </aside>
             </div>

@@ -353,6 +353,15 @@
         "development": "Development",
         "commits": "Commits",
         "pullRequest": "Pull request",
+        "agentRun": "Dev agent run",
+        "agentRunFinishedAt": "Ended {time}",
+        "agentRunState": {
+            "running": "Running",
+            "success": "Done",
+            "failure": "Failed",
+            "stopped": "Stopped",
+            "ended": "Ended"
+        },
         "pullRequestState": {
             "open": "Open",
             "draft": "Draft",

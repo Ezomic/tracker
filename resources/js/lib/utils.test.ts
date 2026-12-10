@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { cn, toUrl } from './utils';
+import { cn, formatDateTime, toUrl } from './utils';
 
 describe('cn', () => {
     it('merges conditional classes', () => {
@@ -18,5 +18,18 @@ describe('toUrl', () => {
 
     it('extracts the url from an object href', () => {
         expect(toUrl({ url: '/projects', method: 'get' })).toBe('/projects');
+    });
+});
+
+describe('formatDateTime', () => {
+    it('writes the date in the given language, with the year', () => {
+        const text = formatDateTime('2026-12-10T11:47:00Z', 'nl');
+
+        expect(text).toContain('2026');
+        expect(text).toContain('dec');
+    });
+
+    it('writes English months for English', () => {
+        expect(formatDateTime('2026-12-10T11:47:00Z', 'en')).toContain('Dec');
     });
 });

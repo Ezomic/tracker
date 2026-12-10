@@ -35,9 +35,11 @@ use App\Models\Project;
 use App\Models\PullRequest;
 use App\Models\User;
 use App\Models\WorkflowState;
+use App\Support\AgentRuns;
 use App\Support\IssueSearch;
 use App\Support\Staleness;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
@@ -107,7 +109,9 @@ class IssueController extends Controller
     {
         $this->authorize('view', $issue);
 
-        return response()->json($this->detail($issue->load(['project', 'parent', 'owner', 'assignee', 'labels', 'workflowState', 'links.relatedIssue', 'pullRequests'])));
+        return response()->json($this->detail($issue->load(['project', 'parent', 'owner', 'assignee', 'labels', 'workflowState', 'links.relatedIssue', 'pullRequests',
+            'activities' => fn (Relation $query) => $query->whereIn('type', AgentRuns::TYPES)->orderBy('created_at')->orderBy('id'),
+        ])));
     }
 
     public function store(StoreIssueRequest $request, CreateIssueAction $action): JsonResponse
@@ -558,6 +562,15 @@ class IssueController extends Controller
             'labels' => $issue->labels->pluck('name')->all(),
             'branch_name' => $issue->branch_name,
             'github_pr_url' => $issue->github_pr_url,
+            'agent_runs' => $issue->relationLoaded('activities')
+                ? array_map(fn (array $run): array => [
+                    'url' => $run['url'],
+                    'repository' => $run['repository'],
+                    'started_at' => $run['started_at']->toIso8601String(),
+                    'state' => $run['state'],
+                    'finished_at' => $run['finished_at']?->toIso8601String(),
+                ], AgentRuns::from($issue->activities))
+                : null,
             'pull_requests' => $issue->relationLoaded('pullRequests')
                 ? $issue->pullRequests->map(fn (PullRequest $pullRequest): array => $pullRequest->toPayload())->values()->all()
                 : null,
