@@ -97,7 +97,7 @@ it('shows the repository plan when starting Claude, with another repository behi
         ->click('Let AI build this ticket')
         ->assertSee('Build plan')
         ->assertSee('Claude starts here now')
-        ->assertSee('Starts by itself once the app pull request is merged')
+        ->assertSee('Starts by itself once app is built')
         ->assertMissing("#agent-repository-{$issue->identifier}")
         ->click('@agent-plan-override')
         ->assertVisible("#agent-repository-{$issue->identifier}")
