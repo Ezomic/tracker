@@ -40,7 +40,9 @@ final class ClaudeReadinessChecker implements ReadinessChecker
 
         Rate the ticket on a fixed checklist.
         TEXT.' '.ReadinessCriteria::CHECKLIST."\n\n".<<<'TEXT'
-        The message may end with the previous check of this ticket. Start from its ratings and change one only when the ticket changed in a way that affects it: an answer or new fact raises a point; a point goes down only for a new conflict or a removed fact, and then name that under missing.
+        A section headed Related tickets lists the tickets this one links to or names, with their status now. Trust it over what the ticket says about them: a ticket this one builds on that is done exists now, so it no longer keeps this one from being built.
+
+        The message may end with the previous check of this ticket. Start from its ratings and change one only when the ticket or the status of a related ticket changed in a way that affects it: an answer or new fact raises a point; a point goes down only for a new conflict or a removed fact, and then name that under missing.
 
         Write in the language of the ticket's title and description, also when these instructions or the project context are in another language.
         - criteria: the rating of each checklist point.

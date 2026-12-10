@@ -264,7 +264,7 @@ class IssueController extends Controller
             'checkedAt' => $readiness['checked_at'],
             'checkedBy' => User::query()->whereKey($readiness['checked_by'])->value('name'),
             'posted' => $readiness['posted'],
-            'stale' => $readiness['fingerprint'] !== $issue->readinessFingerprint(),
+            'stale' => $issue->readinessOutdated(),
         ];
     }
 

@@ -20,6 +20,7 @@ use App\Models\Issue;
 use App\Models\User;
 use App\Notifications\IssueNotification;
 use App\Support\IssueSearch;
+use App\Support\RelatedTickets;
 use Illuminate\Support\Facades\Notification;
 
 class IssueObserver
@@ -75,6 +76,11 @@ class IssueObserver
 
             app(NotifyIssueWebhooksAction::class)->handle($issue, WebhookEvent::StatusChanged->value);
             $this->notifyWatchers($issue, 'issue_status_changed');
+
+            // A ticket that waited on this one may be able to start now, or no longer.
+            foreach (RelatedTickets::waitingOn($issue) as $waiting) {
+                app(QueueReadinessCheckAction::class)->handle($waiting);
+            }
         }
 
         if ($issue->wasChanged(['assignee_id', 'assignee_name'])) {
