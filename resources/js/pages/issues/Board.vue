@@ -51,7 +51,7 @@ import {
     summarizeEpics,
 } from '@/lib/epics';
 import { assigneePerson } from '@/lib/issuePeople';
-import { cannotStart, startStatus, startableFirst } from '@/lib/startStatus';
+import { byStartStatus, cannotStart, startStatus } from '@/lib/startStatus';
 import {
     board,
     reorder,
@@ -261,7 +261,7 @@ const issuesByColumn = computed(() => {
         // Startable backlog cards lead; the rest keep their order below them.
         grouped.set(
             column.key,
-            startableFirst(cards.value.filter(column.match)),
+            byStartStatus(cards.value.filter(column.match)),
         );
     }
 

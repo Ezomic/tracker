@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { cannotStart, startStatus, startableFirst } from './startStatus';
+import { byStartStatus, cannotStart, startStatus } from './startStatus';
 
 const card = (fields: Record<string, unknown> = {}) => ({
     id: '',
@@ -43,23 +43,46 @@ describe('startStatus', () => {
     });
 });
 
-describe('startableFirst', () => {
-    it('moves startable cards up and keeps the order within each group', () => {
+describe('byStartStatus', () => {
+    it('puts startable cards first, needs-info above unchecked, blocked last', () => {
         const cards = [
             card({ id: 'a', readinessCanStart: false }),
             card({ id: 'b' }),
             card({ id: 'c', blockedBy: ['PB-1'] }),
             card({ id: 'd', ready: null }),
             card({ id: 'e', ready: true }),
+            card({ id: 'f', readinessCanStart: false }),
+            card({ id: 'g', blockedBy: ['PB-2'], readinessCanStart: false }),
         ];
 
-        expect(startableFirst(cards).map((c) => c.id)).toEqual([
+        expect(byStartStatus(cards).map((c) => c.id)).toEqual([
             'b',
             'e',
             'a',
-            'c',
+            'f',
             'd',
+            'c',
+            'g',
         ]);
+    });
+
+    it('leaves a lane the question does not apply to as it is', () => {
+        const cards = ['x', 'y', 'z'].map((id) =>
+            card({ id, status: 'in_progress' }),
+        );
+
+        expect(byStartStatus(cards).map((c) => c.id)).toEqual(['x', 'y', 'z']);
+    });
+
+    it('does not change the list it is given', () => {
+        const cards = [
+            card({ id: 'a', blockedBy: ['PB-1'] }),
+            card({ id: 'b' }),
+        ];
+
+        byStartStatus(cards);
+
+        expect(cards.map((c) => c.id)).toEqual(['a', 'b']);
     });
 });
 
