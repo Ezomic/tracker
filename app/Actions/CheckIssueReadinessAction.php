@@ -6,6 +6,7 @@ namespace App\Actions;
 
 use App\Models\Issue;
 use App\Models\User;
+use App\Services\Readiness\ClaudeReadinessChecker;
 use App\Services\Readiness\ReadinessChecker;
 use App\Services\Readiness\ReadinessCheckFailed;
 use App\Support\ClaudeUsageTag;
@@ -38,7 +39,7 @@ class CheckIssueReadinessAction
 
         $criteria = ReadinessCriteria::from($verdict['criteria']);
         $ready = ReadinessCriteria::ready($criteria);
-        [$questions, $suggestions] = $this->questions($verdict['questions'] ?? null, $verdict['suggestions'] ?? null);
+        [$questions, $suggestions, $kinds, $repositories] = $this->questions($verdict, $issue);
 
         $issue->forceFill(['readiness' => [
             'ready' => $ready,
@@ -49,6 +50,8 @@ class CheckIssueReadinessAction
             'missing' => $this->strings($verdict['missing'] ?? null),
             'questions' => $questions,
             'suggestions' => $suggestions,
+            'question_kinds' => $kinds,
+            'question_repositories' => $repositories,
             'advice' => ReadinessCriteria::advice($verdict['advice'] ?? null, $criteria),
             'repositories' => $this->repositories($verdict['repositories'] ?? null, $issue),
             'fingerprint' => $issue->readinessFingerprint(),
@@ -112,12 +115,7 @@ class CheckIssueReadinessAction
      */
     private function repositories(mixed $named, Issue $issue): array
     {
-        $known = [];
-
-        foreach ($issue->project->agentRepositories() as $repository) {
-            $known[strtolower($repository)] = $repository;
-        }
-
+        $known = $this->knownRepositories($issue);
         $kept = [];
 
         foreach (is_array($named) ? $named : [] as $repository) {
@@ -132,27 +130,53 @@ class CheckIssueReadinessAction
     }
 
     /**
-     * The questions with the suggested answer at the same position: dropping an
-     * empty question drops its suggestion with it, so the two stay paired.
+     * The repositories Claude can be started in, by their lowercased name.
      *
-     * @return array{0: list<string>, 1: list<string>}
+     * @return array<string, string>
      */
-    private function questions(mixed $questions, mixed $suggestions): array
+    private function knownRepositories(Issue $issue): array
     {
-        $questions = is_array($questions) ? array_values($questions) : [];
-        $suggestions = is_array($suggestions) ? array_values($suggestions) : [];
-        $kept = [[], []];
+        $known = [];
 
-        foreach ($questions as $index => $question) {
+        foreach ($issue->project->agentRepositories() as $repository) {
+            $known[strtolower($repository)] = $repository;
+        }
+
+        return $known;
+    }
+
+    /**
+     * The questions with the suggested answer, the kind (technical or domain)
+     * and the repository at the same position: dropping an empty question
+     * drops the rest with it, so they stay paired. A kind or repository the
+     * check made up is kept as "".
+     *
+     * @param  array<mixed>  $verdict
+     * @return array{0: list<string>, 1: list<string>, 2: list<string>, 3: list<string>}
+     */
+    private function questions(array $verdict, Issue $issue): array
+    {
+        $lists = array_map(
+            fn (string $key): array => is_array($verdict[$key] ?? null) ? array_values($verdict[$key]) : [],
+            ['questions', 'suggestions', 'question_kinds', 'question_repositories'],
+        );
+        $known = $this->knownRepositories($issue);
+        $kept = [[], [], [], []];
+
+        foreach ($lists[0] as $index => $question) {
             $question = is_string($question) ? trim($question) : '';
 
             if ($question === '' || count($kept[0]) === self::MAX_ITEMS) {
                 continue;
             }
 
-            $suggestion = $suggestions[$index] ?? '';
+            $suggestion = $lists[1][$index] ?? '';
+            $kind = $lists[2][$index] ?? '';
+            $repository = $lists[3][$index] ?? '';
             $kept[0][] = $question;
             $kept[1][] = is_string($suggestion) ? trim($suggestion) : '';
+            $kept[2][] = in_array($kind, ClaudeReadinessChecker::QUESTION_KINDS, true) ? $kind : '';
+            $kept[3][] = is_string($repository) ? ($known[strtolower(trim($repository))] ?? '') : '';
         }
 
         return $kept;

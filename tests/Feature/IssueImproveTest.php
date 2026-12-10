@@ -65,6 +65,19 @@ it('sends what the last check found missing along', function () {
     expect($improver->tickets[0])->toContain('- Missing: The columns')->toContain('- Question: Who may export?');
 });
 
+it('sends what the last check found missing along, also when the ticket can start', function () {
+    [$user, $issue] = improvableTicket();
+    $issue->forceFill(['readiness' => [
+        'ready' => true, 'summary' => 'Can start.', 'missing' => ['The admin sections are out of date'], 'questions' => ['May the admin sections go?'],
+        'fingerprint' => 'x', 'checked_at' => now()->toIso8601String(), 'checked_by' => null, 'posted' => false,
+    ]])->saveQuietly();
+    $improver = fakeImprover('Better.');
+
+    $this->actingAs($user)->postJson("/issues/{$issue->identifier}/improve")->assertOk();
+
+    expect($improver->tickets[0])->toContain('- Missing: The admin sections are out of date')->toContain('- Question: May the admin sections go?');
+});
+
 it('answers 502 with a message when Claude fails', function () {
     [$user, $issue] = improvableTicket();
     fakeImprover(new TicketImproveFailed('api_error'));

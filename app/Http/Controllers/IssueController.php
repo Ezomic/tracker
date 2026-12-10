@@ -259,6 +259,9 @@ class IssueController extends Controller
             'questions' => $readiness['questions'],
             // Checks from before suggestions existed have none.
             'suggestions' => $readiness['suggestions'] ?? array_fill(0, count($readiness['questions']), ''),
+            // Who answers each question, and which repository it is about; '' for checks from before these.
+            'questionKinds' => $readiness['question_kinds'] ?? array_fill(0, count($readiness['questions']), ''),
+            'questionRepositories' => $readiness['question_repositories'] ?? array_fill(0, count($readiness['questions']), ''),
             // What to add per point that is not met yet; checks from before advice have none.
             'advice' => (object) ($readiness['advice'] ?? []),
             // The repositories it is built in, in order; empty when the check named none.

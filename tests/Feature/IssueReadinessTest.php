@@ -127,6 +127,41 @@ it('keeps each suggested answer with its question, also when a question is dropp
         ->where('readiness.suggestions', ['Title and status.', 'Admins only.', '']));
 });
 
+it('keeps the kind and repository of each question with it, and shows them', function () {
+    [$user, $issue] = readinessTicket();
+    $issue->project->forceFill(['github_repos' => ['https://github.com/Acme/App', 'https://github.com/Acme/Admin']])->save();
+    fakeReadiness([
+        ...notReady(),
+        'questions' => ['Which fields does the list send?', ' ', 'Who may export?', 'Which format?'],
+        'suggestions' => ['Id and name.', 'Ignored.', 'Admins only.', ''],
+        'question_kinds' => ['technical', 'domain', 'domain', 'unsure'],
+        'question_repositories' => [' acme/app ', 'acme/admin', 'Acme/Elsewhere', 123],
+    ]);
+
+    $this->actingAs($user)->post("/issues/{$issue->identifier}/readiness")->assertRedirect();
+
+    expect($issue->refresh()->readiness)->toMatchArray([
+        'questions' => ['Which fields does the list send?', 'Who may export?', 'Which format?'],
+        'question_kinds' => ['technical', 'domain', ''],
+        'question_repositories' => ['Acme/App', '', ''],
+    ]);
+    $this->actingAs($user)->get("/issues/{$issue->identifier}")->assertInertia(fn ($page) => $page
+        ->where('readiness.questionKinds', ['technical', 'domain', ''])
+        ->where('readiness.questionRepositories', ['Acme/App', '', '']));
+});
+
+it('shows a check from before question kinds with empty ones', function () {
+    [$user, $issue] = readinessTicket();
+    $issue->forceFill(['readiness' => [
+        'ready' => false, 'summary' => 'Unclear.', 'missing' => [], 'questions' => ['Who may export?', 'Which format?'],
+        'fingerprint' => 'x', 'checked_at' => now()->toIso8601String(), 'checked_by' => null, 'posted' => false,
+    ]])->saveQuietly();
+
+    $this->actingAs($user)->get("/issues/{$issue->identifier}")->assertInertia(fn ($page) => $page
+        ->where('readiness.questionKinds', ['', ''])
+        ->where('readiness.questionRepositories', ['', '']));
+});
+
 it('keeps advice only for points that are not met, trimmed and non-empty', function () {
     [$user, $issue] = readinessTicket();
     fakeReadiness([...notReady(), 'advice' => [

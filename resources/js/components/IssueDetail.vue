@@ -59,7 +59,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { getInitials } from '@/composables/useInitials';
 import { openBlockers } from '@/lib/agentContext';
 import { azureAttachmentId } from '@/lib/azureImages';
-import { keepDescription } from '@/lib/issueImprove';
+import { keepDescription, requestImprovement } from '@/lib/issueImprove';
 import {
     assigneeChoice,
     assigneeFields,
@@ -87,7 +87,10 @@ import {
 } from '@/routes/issues/comments';
 import { store as storeRevision } from '@/routes/issues/description-revisions';
 import { destroy as destroyLink } from '@/routes/issues/links';
-import { store as checkReadiness } from '@/routes/issues/readiness';
+import {
+    answers as foldAnswers,
+    store as checkReadiness,
+} from '@/routes/issues/readiness';
 import type {
     DescriptionRevision,
     EpicOption,
@@ -231,16 +234,54 @@ function descriptionImage(src: string): string {
         : showAzureImage({ issue: props.issue.identifier, attachment }).url;
 }
 
-function addAnswers(answers: ReadinessAnswer[]): void {
-    const description = withDecisions(
-        form.description,
-        t('readiness.decisionsHeading'),
-        answers,
+// Claude works the answers into the text in the editor, so the ticket says one
+// thing and the next check finds no conflict. When that fails, or the text
+// changed while Claude worked, they are listed under the decisions heading as
+// before. Either way a new check follows, which also clears the waiting state.
+const answering = ref(false);
+const answerError = ref<string | null>(null);
+
+async function addAnswers(answers: ReadinessAnswer[]): Promise<void> {
+    if (answering.value) {
+        return;
+    }
+
+    answering.value = true;
+    answerError.value = null;
+    const sent = form.description;
+    const result = await requestImprovement(
+        foldAnswers({ issue: props.issue.identifier }).url,
+        { description: sent, answers },
     );
+    answering.value = false;
+
+    if ('error' in result) {
+        answerError.value = result.error ?? t('readiness.foldFailed');
+    }
+
+    const folded =
+        'description' in result && form.description === sent
+            ? result.description
+            : null;
+    const description =
+        folded ??
+        withDecisions(
+            form.description,
+            t('readiness.decisionsHeading'),
+            answers,
+        );
 
     if (description !== form.description) {
         void replaceDescription(description, 'before_answers', true);
+
+        return;
     }
+
+    router.post(
+        checkReadiness({ issue: props.issue.identifier }).url,
+        {},
+        { preserveScroll: true, preserveState: true },
+    );
 }
 
 async function replaceDescription(
@@ -1350,6 +1391,8 @@ const statusDot: Record<Issue['status'], string> = {
                     :readiness="readiness ?? null"
                     :can-check="canCheckReadiness ?? false"
                     :description="form.description"
+                    :answering="answering"
+                    :answer-error="answerError"
                     @improved="
                         (text) =>
                             replaceDescription(text, 'before_improve', true)

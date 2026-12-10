@@ -35,7 +35,8 @@ class ImproveIssueAction
         $parts = [TicketText::for($issue)];
         $readiness = $issue->readiness;
 
-        if ($readiness !== null && ! $readiness['ready']) {
+        // Also when the ticket can start: what is still missing is what the rewrite should fix.
+        if ($readiness !== null) {
             $found = array_merge(
                 array_map(fn (string $item): string => "- Missing: {$item}", $readiness['missing']),
                 array_map(fn (string $item): string => "- Question: {$item}", $readiness['questions']),

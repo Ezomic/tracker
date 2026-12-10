@@ -461,6 +461,10 @@
     },
     "readiness": {
         "adviceLabel": "Suggestie:",
+        "kindTechnical": "Technische keuzes (jij beslist)",
+        "kindDomain": "Voor de product owner",
+        "wholeTicket": "Hele ticket",
+        "foldFailed": "Claude kon de antwoorden niet in het ticket verwerken. Ze staan nu onder Beslissingen.",
         "addAdvice": "Toevoegen aan ticket",
         "adviceAdded": "Toegevoegd aan het ticket.",
         "canStart": "Kan starten",
@@ -500,7 +504,7 @@
         "accept": "Accepteren",
         "accepted": "Geaccepteerd",
         "addAnswers": "{n} antwoord aan het ticket toevoegen | {n} antwoorden aan het ticket toevoegen",
-        "answersAdded": "Toegevoegd aan de beschrijving. Het ticket wordt opnieuw gecontroleerd.",
+        "answersAdded": "De antwoorden worden in het ticket verwerkt. Daarna volgt een nieuwe check.",
         "decisionsHeading": "Beslissingen"
     },
     "activity": {
