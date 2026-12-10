@@ -30,4 +30,18 @@ final class FakeTicketImprover implements TicketImprover
 
         return $this->result;
     }
+
+    /** @var list<array{ticket: string, answers: list<array{question: string, answer: string}>}> */
+    public array $folded = [];
+
+    public function fold(string $ticket, array $answers, ClaudeUsageTag $tag): string
+    {
+        $this->folded[] = ['ticket' => $ticket, 'answers' => $answers];
+
+        if ($this->result instanceof TicketImproveFailed) {
+            throw $this->result;
+        }
+
+        return $this->result;
+    }
 }

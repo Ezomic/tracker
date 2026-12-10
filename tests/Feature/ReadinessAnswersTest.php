@@ -1,0 +1,121 @@
+<?php
+
+declare(strict_types=1);
+
+use App\Enums\OrganizationRole;
+use App\Enums\ProjectLevel;
+use App\Models\Issue;
+use App\Models\Project;
+use App\Models\User;
+use App\Services\Improving\ClaudeTicketImprover;
+use App\Services\Improving\TicketImproveFailed;
+use App\Services\Improving\TicketImprover;
+use App\Support\ClaudeUsageTag;
+use GuzzleHttp\Client as Guzzle;
+use GuzzleHttp\Handler\MockHandler;
+use GuzzleHttp\HandlerStack;
+use GuzzleHttp\Middleware;
+use GuzzleHttp\Psr7\Response;
+use Tests\Fakes\FakeTicketImprover;
+
+/**
+ * @return array{0: User, 1: Issue, 2: Project}
+ */
+function answerableTicket(): array
+{
+    config()->set('services.anthropic.key', 'test-key');
+    [$organization, $user] = organizationWith(OrganizationRole::Owner);
+    $organization->forceFill(['ai_drafting_enabled' => true])->save();
+    $project = projectInOrganization($organization, $user, ['claude_enabled' => true]);
+    $issue = Issue::factory()->create([
+        'project_id' => $project->id,
+        'title' => 'Export to PDF',
+        'description' => "## Goal\n\nExport the board.\n\n## Open questions\n\n- Who may export?",
+    ]);
+
+    return [$user, $issue, $project];
+}
+
+function fakeFolder(string|TicketImproveFailed $result): FakeTicketImprover
+{
+    $improver = new FakeTicketImprover($result);
+    app()->instance(TicketImprover::class, $improver);
+
+    return $improver;
+}
+
+it('works the accepted answers into the ticket text and leaves saving to the person', function () {
+    [$user, $issue] = answerableTicket();
+    $improver = fakeFolder("## Goal\n\nExport the board. Only admins export.\n\n## Decisions\n\n- **Who may export?** Admins only.");
+
+    $this->actingAs($user)->postJson("/issues/{$issue->identifier}/readiness/answers", [
+        'answers' => [['question' => 'Who may export?', 'answer' => 'Admins only.']],
+    ])->assertOk()->assertExactJson(['description' => "## Goal\n\nExport the board. Only admins export.\n\n## Decisions\n\n- **Who may export?** Admins only."]);
+
+    expect($issue->refresh()->description)->toContain('## Open questions')
+        ->and($improver->folded)->toHaveCount(1)
+        ->and($improver->folded[0]['ticket'])->toContain('Export to PDF')->toContain('- Who may export?')
+        ->and($improver->folded[0]['answers'])->toBe([['question' => 'Who may export?', 'answer' => 'Admins only.']]);
+});
+
+it('answers 502 when Claude fails, so the page can add the answers itself', function () {
+    [$user, $issue] = answerableTicket();
+    fakeFolder(new TicketImproveFailed('api_error'));
+
+    $this->actingAs($user)->postJson("/issues/{$issue->identifier}/readiness/answers", [
+        'answers' => [['question' => 'Who may export?', 'answer' => 'Admins only.']],
+    ])->assertStatus(502);
+});
+
+it('needs at least one answer with a question and an answer', function (array $answers) {
+    [$user, $issue] = answerableTicket();
+    $improver = fakeFolder('Unused.');
+
+    $this->actingAs($user)->postJson("/issues/{$issue->identifier}/readiness/answers", ['answers' => $answers])
+        ->assertUnprocessable();
+
+    expect($improver->folded)->toBe([]);
+})->with([
+    'none' => [[]],
+    'no answer' => [[['question' => 'Who may export?', 'answer' => ' ']]],
+    'no question' => [[['question' => '', 'answer' => 'Admins only.']]],
+]);
+
+it('refuses readers and organizations without Claude', function () {
+    [$user, $issue, $project] = answerableTicket();
+    $improver = fakeFolder('Unused.');
+    $answers = ['answers' => [['question' => 'Who may export?', 'answer' => 'Admins only.']]];
+
+    $this->actingAs(member($project, ProjectLevel::Read))->postJson("/issues/{$issue->identifier}/readiness/answers", $answers)->assertForbidden();
+
+    $project->organization->forceFill(['ai_drafting_enabled' => false])->save();
+    $this->actingAs($user)->postJson("/issues/{$issue->identifier}/readiness/answers", $answers)->assertForbidden();
+
+    expect($improver->folded)->toBe([]);
+});
+
+it('asks Claude to change only what the answers settle and to keep them as decisions', function () {
+    config()->set('services.anthropic.key', 'sk-test');
+    config()->set('services.anthropic.model', 'claude-opus-5-5');
+    $history = [];
+    $stack = HandlerStack::create(new MockHandler([new Response(200, ['Content-Type' => 'application/json'], (string) json_encode([
+        'id' => 'msg_test', 'type' => 'message', 'role' => 'assistant', 'model' => 'claude-opus-5-5',
+        'content' => [['type' => 'text', 'text' => '{"description":"  ## Doel\nExport.  "}']],
+        'stop_reason' => 'end_turn', 'stop_sequence' => null, 'usage' => ['input_tokens' => 10, 'output_tokens' => 10],
+    ]))]));
+    $stack->push(Middleware::history($history));
+
+    $text = (new ClaudeTicketImprover(new Guzzle(['handler' => $stack])))->fold(
+        "# TRACK-1 Export\n\n## Open questions\n\n- Who may export?",
+        [['question' => 'Who may export?', 'answer' => 'Admins only.']],
+        new ClaudeUsageTag('improve', null, null),
+    );
+
+    $body = json_decode((string) $history[0]['request']->getBody(), true);
+    $sent = $body['messages'][0]['content'];
+    expect($text)->toBe("## Doel\nExport.")
+        ->and($body['model'])->toBe('claude-opus-5-5')
+        ->and($body['system'])->toContain('Decisions')->toContain('Keep everything else')
+        ->and(is_string($sent) ? $sent : json_encode($sent))->toContain('- **Who may export?** Admins only.')
+        ->and($body['output_config']['format']['schema']['required'])->toBe(['description']);
+});
