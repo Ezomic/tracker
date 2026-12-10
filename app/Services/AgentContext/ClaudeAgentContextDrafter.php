@@ -27,7 +27,7 @@ final class ClaudeAgentContextDrafter implements AgentContextDrafter
     private const int MAX_TOKENS = 2048;
 
     /** Part of the cache key: bump it when the instructions change, so old drafts are not served. */
-    public const int VERSION = 3;
+    public const int VERSION = 4;
 
     private const string INSTRUCTIONS = <<<'TEXT'
         A coding agent is about to build a ticket from an issue tracker in one repository, and opens a draft pull request. It receives the ticket, the open questions from an earlier check together with their suggested answers, and after that a short "extra context" from the person starting the run, which it follows where it disagrees with the rest. You draft that extra context. The person reads and edits it before the run starts.
@@ -36,8 +36,8 @@ final class ClaudeAgentContextDrafter implements AgentContextDrafter
 
         The agent already gets the suggested answers, so do not restate them. Write only what it needs on top of them to start without stopping:
         - A decision for each open question or missing piece that would stop the build and has no suggested answer, or whose suggested answer the ticket or its comments contradict.
-        - Where data the ticket needs is not available yet (an export, a list from the client), to use a small, clearly invented placeholder in a form that the real data can later replace without code changes.
-        - What belongs in this repository's part and what is left for another repository or a later ticket, when the ticket spans several.
+        - Where list data the ticket needs is not available yet (an export, a list from the client), to use a small, clearly invented placeholder in a form that the real data can later replace without code changes. Never for data that comes from a record or an account (a name, a role, a function title, which organisation someone belongs to): when what it comes from does not exist yet, say so instead.
+        - What belongs in this repository's part and what is left for another repository, when the ticket spans several. Never move a criterion or decision of the ticket to a later ticket: everything the ticket asks for is built in this ticket's pull requests.
 
         Write a short Markdown list, at most about 8 lines, in the language of the ticket's own title and description. The section headings around them are added by the tracker in English and do not decide the language. Decisions you make yourself start with "Assumption:" in that language ("Aanname:" in Dutch). Do not repeat the ticket, do not invent requirements, names or numbers nothing points to, and do not add general advice about code quality, tests or pull requests. When there is nothing to add, the context is an empty string.
 
