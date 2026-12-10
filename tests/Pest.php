@@ -213,3 +213,22 @@ function fakeGitHubActions(int $dispatchStatus = 200, array $dispatchBody = ['wo
         'api.github.com/repos/Ezomic/tracker' => Http::response(['default_branch' => 'main']),
     ]);
 }
+
+/** The handover artifact of a dev agent run: a commit bundle and, when given, its pull request text. */
+function handoverZip(?string $text): string
+{
+    $path = tempnam(sys_get_temp_dir(), 'zip');
+    $zip = new ZipArchive;
+    $zip->open($path, ZipArchive::OVERWRITE);
+    $zip->addFromString('work.bundle', 'bundle');
+
+    if ($text !== null) {
+        $zip->addFromString('pr.md', $text);
+    }
+
+    $zip->close();
+    $bytes = (string) file_get_contents($path);
+    unlink($path);
+
+    return $bytes;
+}

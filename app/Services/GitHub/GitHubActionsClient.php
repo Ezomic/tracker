@@ -159,6 +159,36 @@ class GitHubActionsClient
         }
     }
 
+    /**
+     * The change on a branch against the repository's default branch, as a
+     * unified diff cut to $maxBytes, or null when GitHub cannot give it.
+     */
+    public function diff(string $repository, string $branch, int $maxBytes): ?string
+    {
+        try {
+            $default = $this->defaultBranch($repository);
+            $response = $this->send(fn (PendingRequest $http): Response => $http
+                ->accept('application/vnd.github.diff')
+                ->get($this->url($repository, '/compare/'.self::ref($default).'...'.self::ref($branch))));
+        } catch (AgentRunFailed) {
+            return null;
+        }
+
+        if (! $response->successful()) {
+            return null;
+        }
+
+        $diff = mb_scrub(mb_strcut($response->body(), 0, $maxBytes), 'UTF-8');
+
+        return trim($diff) === '' ? null : $diff;
+    }
+
+    /** A branch name in a path: each part encoded, its slashes kept. */
+    private static function ref(string $branch): string
+    {
+        return implode('/', array_map(rawurlencode(...), explode('/', $branch)));
+    }
+
     private function defaultBranch(string $repository): string
     {
         $response = $this->send(fn (PendingRequest $http): Response => $http->get($this->url($repository, '')));

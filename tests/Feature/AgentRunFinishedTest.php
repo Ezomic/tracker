@@ -39,24 +39,6 @@ function startedTicket(bool $moved = true, int $runId = 7): array
     return [$user, $issue];
 }
 
-function handoverZip(?string $text): string
-{
-    $path = tempnam(sys_get_temp_dir(), 'zip');
-    $zip = new ZipArchive;
-    $zip->open($path, ZipArchive::OVERWRITE);
-    $zip->addFromString('work.bundle', 'bundle');
-
-    if ($text !== null) {
-        $zip->addFromString('pr.md', $text);
-    }
-
-    $zip->close();
-    $bytes = (string) file_get_contents($path);
-    unlink($path);
-
-    return $bytes;
-}
-
 function fakeHandover(?string $text, int $runId = 7): void
 {
     Http::fake([
@@ -185,12 +167,12 @@ it('handles a run once when GitHub delivers it again', function () {
 
 it('lets Claude be started again right after the run ends', function () {
     [, $issue] = startedTicket();
-    Cache::put("agent-run:{$issue->id}", true, StartAgentRunAction::LOCK_SECONDS);
+    Cache::put("agent-run:{$issue->id}:ezomic/tracker", true, StartAgentRunAction::LOCK_SECONDS);
     fakeHandover('Questions');
 
     sendWorkflowRun();
 
-    expect(Cache::has("agent-run:{$issue->id}"))->toBeFalse();
+    expect(Cache::has("agent-run:{$issue->id}:ezomic/tracker"))->toBeFalse();
 });
 
 it('ignores runs it did not start, other workflows and unfinished runs', function (array $overrides) {

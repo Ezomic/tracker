@@ -1,28 +1,31 @@
-export type PlanStepState = 'done' | 'now' | 'later';
+export type PlanStepState = 'merged' | 'built' | 'building' | 'now' | 'waiting';
 
 export interface PlanStep {
     repository: string;
     state: PlanStepState;
+    /** The repositories it waits on until they are built. */
+    needs: string[];
 }
 
 /**
- * The readiness check's repository plan as steps around where Claude starts
- * next: the ones before it are merged, the ones after it start by themselves
- * once the pull request before them is merged. Null when there is no plan
- * worth showing (one repository or none), or when the next repository is not
- * part of it (the plan is finished, or the project's repositories changed).
+ * The plan's steps worth showing: a plan of two repositories or more, and not
+ * once every one of them is merged (the ticket is built).
  */
-export function planSteps(plan: string[], next: string): PlanStep[] | null {
-    const at = plan.indexOf(next);
-
-    if (plan.length < 2 || at === -1) {
+export function planSteps(steps: PlanStep[]): PlanStep[] | null {
+    if (steps.length < 2 || steps.every((step) => step.state === 'merged')) {
         return null;
     }
 
-    return plan.map((repository, index) => ({
-        repository,
-        state: index < at ? 'done' : index === at ? 'now' : 'later',
-    }));
+    return steps;
+}
+
+/** The repositories a step waits on, by name, for one sentence: "app and api". */
+export function waitsOn(step: PlanStep, and: string): string {
+    const names = step.needs.map(repositoryName);
+
+    return names.length < 2
+        ? (names[0] ?? '')
+        : `${names.slice(0, -1).join(', ')} ${and} ${names[names.length - 1]}`;
 }
 
 /** The repository's name without its owner: personable/app reads as app. */

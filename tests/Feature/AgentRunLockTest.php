@@ -225,6 +225,7 @@ it('counts a run as building for exactly three hours after its start, and not a 
 
 it('has no building run for a start without a repository', function () {
     [$user, $issue] = buildingTicket();
+    $issue->recordActivity('agent_finished', ['url' => 'https://github.com/Acme/admin/actions/runs/7', 'run_id' => 7, 'conclusion' => 'success']);
     $issue->recordActivity('agent_started', ['url' => 'https://github.com/x/runs/9', 'run_id' => 9], $user->id);
 
     expect(AgentRuns::active($issue))->toBeNull();

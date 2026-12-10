@@ -59,22 +59,39 @@ final class AgentRuns
     }
 
     /**
-     * The run building the ticket now: the newest that has not ended, unless it
-     * started longer ago than any run can last (its end was missed).
+     * The runs building the ticket now, oldest first: those that have not
+     * ended, unless they started longer ago than any run can last (their end
+     * was missed). A ticket built in several repositories can have one in each.
+     *
+     * @return list<array{url: string, run_id: int, repository: string, started_at: Carbon}>
+     */
+    public static function running(Issue $issue): array
+    {
+        $runs = self::from($issue->activities()->whereIn('type', self::TYPES)->orderBy('created_at')->orderBy('id')->get());
+        $running = [];
+
+        foreach ($runs as $run) {
+            if ($run['state'] !== 'running' || $run['run_id'] === null || $run['repository'] === null
+                || $run['started_at']->lt(now()->subHours(self::ACTIVE_HOURS))) {
+                continue;
+            }
+
+            $running[] = ['url' => $run['url'], 'run_id' => $run['run_id'], 'repository' => $run['repository'], 'started_at' => $run['started_at']];
+        }
+
+        return $running;
+    }
+
+    /**
+     * The newest run building the ticket now, or null when none does.
      *
      * @return array{url: string, run_id: int, repository: string, started_at: Carbon}|null
      */
     public static function active(Issue $issue): ?array
     {
-        $runs = self::from($issue->activities()->whereIn('type', self::TYPES)->orderBy('created_at')->orderBy('id')->get());
-        $last = end($runs);
+        $running = self::running($issue);
 
-        if ($last === false || $last['state'] !== 'running' || $last['run_id'] === null || $last['repository'] === null
-            || $last['started_at']->lt(now()->subHours(self::ACTIVE_HOURS))) {
-            return null;
-        }
-
-        return ['url' => $last['url'], 'run_id' => $last['run_id'], 'repository' => $last['repository'], 'started_at' => $last['started_at']];
+        return $running === [] ? null : $running[array_key_last($running)];
     }
 
     /** No run lasts longer: the workflow's jobs time out well within this. */

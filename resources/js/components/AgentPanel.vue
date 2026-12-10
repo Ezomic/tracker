@@ -1,6 +1,13 @@
 <script setup lang="ts">
 import { Link, router, usePage } from '@inertiajs/vue3';
-import { Bot, Circle, CircleCheck, CirclePlay } from '@lucide/vue';
+import {
+    Bot,
+    Circle,
+    CircleCheck,
+    CircleDot,
+    CirclePlay,
+    GitPullRequest,
+} from '@lucide/vue';
 import { computed, ref, watch } from 'vue';
 import { Button } from '@/components/ui/button';
 import {
@@ -28,7 +35,7 @@ import {
     gainMessage,
     requestAgentContext,
 } from '@/lib/agentContext';
-import { planSteps, repositoryName } from '@/lib/agentPlan';
+import { planSteps, waitsOn } from '@/lib/agentPlan';
 import { show } from '@/routes/issues';
 import { context as contextRoute, store } from '@/routes/issues/agent';
 import type { IssueReadiness } from '@/types';
@@ -50,10 +57,9 @@ const contextError = computed(() => page.props.errors?.context);
 const open = ref(false);
 const starting = ref(false);
 const chosen = ref(props.repository);
-// The readiness check's order of repositories, around where Claude starts.
-const steps = computed(() =>
-    planSteps(props.readiness?.repositories ?? [], props.repository),
-);
+// The readiness check's repositories and where each is: the ones that wait
+// on nothing start side by side, the rest once those they need are built.
+const steps = computed(() => planSteps(props.readiness?.repositorySteps ?? []));
 // Picking another repository is an override of the plan, so it stays out of
 // sight unless asked for; without a plan the picker shows as before.
 const overriding = ref(false);
@@ -128,7 +134,11 @@ function start(): void {
     stopDrafting();
     router.post(
         store({ issue: props.identifier }).url,
-        { repository: chosen.value, context: context.value },
+        {
+            // No repository follows the plan: every one that can start now.
+            repository: steps.value && !overriding.value ? '' : chosen.value,
+            context: context.value,
+        },
         {
             preserveScroll: true,
             onSuccess: clearContext,
@@ -176,14 +186,22 @@ function start(): void {
                     <Label>{{ $t('agent.plan') }}</Label>
                     <ol class="grid gap-1.5 text-sm">
                         <li
-                            v-for="(step, index) in steps"
+                            v-for="step in steps"
                             :key="step.repository"
                             class="flex items-start gap-2"
                             :data-plan-state="step.state"
                         >
                             <CircleCheck
-                                v-if="step.state === 'done'"
+                                v-if="step.state === 'merged'"
                                 class="mt-0.5 size-4 shrink-0 text-emerald-600 dark:text-emerald-400"
+                            />
+                            <GitPullRequest
+                                v-else-if="step.state === 'built'"
+                                class="mt-0.5 size-4 shrink-0 text-emerald-600 dark:text-emerald-400"
+                            />
+                            <CircleDot
+                                v-else-if="step.state === 'building'"
+                                class="mt-0.5 size-4 shrink-0 text-primary"
                             />
                             <CirclePlay
                                 v-else-if="step.state === 'now'"
@@ -204,19 +222,16 @@ function start(): void {
                                     {{ step.repository }}
                                 </span>
                                 <span class="text-xs text-muted-foreground">
-                                    <template v-if="step.state === 'done'">{{
-                                        $t('agent.planDone')
-                                    }}</template>
-                                    <template
-                                        v-else-if="step.state === 'now'"
-                                        >{{ $t('agent.planNow') }}</template
-                                    >
-                                    <template v-else>{{
-                                        $t('agent.planLater', {
-                                            previous: repositoryName(
-                                                steps[index - 1].repository,
+                                    <template v-if="step.state === 'waiting'">{{
+                                        $t('agent.planWaiting', {
+                                            needs: waitsOn(
+                                                step,
+                                                $t('agent.and'),
                                             ),
                                         })
+                                    }}</template>
+                                    <template v-else>{{
+                                        $t(`agent.planState.${step.state}`)
                                     }}</template>
                                 </span>
                             </span>

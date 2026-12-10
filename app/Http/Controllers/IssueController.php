@@ -47,6 +47,7 @@ use App\Models\User;
 use App\Models\WorkflowState;
 use App\Services\CurrentOrganization;
 use App\Services\Integrations;
+use App\Support\AgentPlan;
 use App\Support\AgentRuns;
 use App\Support\Cast;
 use App\Support\DevProgress;
@@ -267,6 +268,8 @@ class IssueController extends Controller
             'advice' => (object) ($readiness['advice'] ?? []),
             // The repositories it is built in, in order; empty when the check named none.
             'repositories' => ($readiness['repositories'] ?? []) === [] ? [] : $issue->agentRepositoryPlan(),
+            // Where each of those is, and what it waits on; empty for a plan of one.
+            'repositorySteps' => ($readiness['repositories'] ?? []) === [] ? [] : AgentPlan::steps($issue),
             'blockerSuggestions' => $this->blockerSuggestions($issue, $readiness['depends_on'] ?? []),
             'checkedAt' => $readiness['checked_at'],
             'checkedBy' => User::query()->whereKey($readiness['checked_by'])->value('name'),

@@ -353,7 +353,7 @@ it('keeps starting the rest when one ticket cannot start, and names it', functio
     [$user, $project] = agentProject();
     $busy = Issue::factory()->create(['project_id' => $project->id, 'status' => IssueStatus::Backlog, 'readiness' => readinessWith(['can_start' => true]), 'board_position' => 1]);
     $free = Issue::factory()->create(['project_id' => $project->id, 'status' => IssueStatus::Backlog, 'readiness' => readinessWith(['can_start' => true]), 'board_position' => 2]);
-    Cache::add("agent-run:{$busy->id}", true, 600);
+    Cache::add("agent-run:{$busy->id}:ezomic/tracker", true, 600);
     fakeGitHubActions();
 
     $this->actingAs($user)->post('/projects/AGT/agent-runs')
