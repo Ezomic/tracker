@@ -38,12 +38,25 @@ export function startStatus(issue: StartFields): StartStatus {
     return issue.ready || issue.readinessCanStart ? 'start' : 'info';
 }
 
-/** Startable cards first; the lane's own order holds within each group. */
-export function startableFirst<T extends StartFields>(issues: T[]): T[] {
-    return [
-        ...issues.filter((issue) => startStatus(issue) === 'start'),
-        ...issues.filter((issue) => startStatus(issue) !== 'start'),
-    ];
+// Startable cards first, then the ones waiting on an answer from the writer,
+// then the ones the question does not apply to, and blocked ones last: those
+// can only move once another ticket does.
+const START_ORDER: Record<string, number> = {
+    start: 0,
+    info: 1,
+    none: 2,
+    blocked: 3,
+};
+
+/** Cards in start order; the lane's own order holds within each group. */
+export function byStartStatus<T extends StartFields>(issues: T[]): T[] {
+    const rank = (issue: T): number =>
+        START_ORDER[startStatus(issue) ?? 'none'];
+
+    return issues
+        .map((issue, index) => ({ issue, index }))
+        .sort((a, b) => rank(a.issue) - rank(b.issue) || a.index - b.index)
+        .map(({ issue }) => issue);
 }
 
 /** Dimmed on the board: nothing to start there yet. */
