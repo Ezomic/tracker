@@ -49,12 +49,13 @@ it('works the accepted answers into the ticket text and leaves saving to the per
     $improver = fakeFolder("## Goal\n\nExport the board. Only admins export.\n\n## Decisions\n\n- **Who may export?** Admins only.");
 
     $this->actingAs($user)->postJson("/issues/{$issue->identifier}/readiness/answers", [
+        'description' => "## Goal\n\nExport the board, typed just now.\n\n## Open questions\n\n- Who may export?",
         'answers' => [['question' => 'Who may export?', 'answer' => 'Admins only.']],
     ])->assertOk()->assertExactJson(['description' => "## Goal\n\nExport the board. Only admins export.\n\n## Decisions\n\n- **Who may export?** Admins only."]);
 
     expect($issue->refresh()->description)->toContain('## Open questions')
         ->and($improver->folded)->toHaveCount(1)
-        ->and($improver->folded[0]['ticket'])->toContain('Export to PDF')->toContain('- Who may export?')
+        ->and($improver->folded[0]['ticket'])->toContain('Export to PDF')->toContain('typed just now')->not->toContain('Export the board.')
         ->and($improver->folded[0]['answers'])->toBe([['question' => 'Who may export?', 'answer' => 'Admins only.']]);
 });
 
@@ -63,15 +64,16 @@ it('answers 502 when Claude fails, so the page can add the answers itself', func
     fakeFolder(new TicketImproveFailed('api_error'));
 
     $this->actingAs($user)->postJson("/issues/{$issue->identifier}/readiness/answers", [
+        'description' => 'Export the board.',
         'answers' => [['question' => 'Who may export?', 'answer' => 'Admins only.']],
-    ])->assertStatus(502);
+    ])->assertStatus(502)->assertJsonPath('message', __('Claude could not work the answers into the ticket. They were added under Decisions instead.'));
 });
 
 it('needs at least one answer with a question and an answer', function (array $answers) {
     [$user, $issue] = answerableTicket();
     $improver = fakeFolder('Unused.');
 
-    $this->actingAs($user)->postJson("/issues/{$issue->identifier}/readiness/answers", ['answers' => $answers])
+    $this->actingAs($user)->postJson("/issues/{$issue->identifier}/readiness/answers", ['description' => 'Export the board.', 'answers' => $answers])
         ->assertUnprocessable();
 
     expect($improver->folded)->toBe([]);
@@ -81,10 +83,22 @@ it('needs at least one answer with a question and an answer', function (array $a
     'no question' => [[['question' => '', 'answer' => 'Admins only.']]],
 ]);
 
+it('needs the text from the editor, which may be empty', function () {
+    [$user, $issue] = answerableTicket();
+    $improver = fakeFolder('Folded.');
+    $answers = [['question' => 'Who may export?', 'answer' => 'Admins only.']];
+
+    $this->actingAs($user)->postJson("/issues/{$issue->identifier}/readiness/answers", ['answers' => $answers])->assertUnprocessable();
+    $this->actingAs($user)->postJson("/issues/{$issue->identifier}/readiness/answers", ['description' => null, 'answers' => $answers])->assertOk();
+
+    expect($improver->folded)->toHaveCount(1)
+        ->and($improver->folded[0]['ticket'])->toBe("# {$issue->identifier} Export to PDF\n\n");
+});
+
 it('refuses readers and organizations without Claude', function () {
     [$user, $issue, $project] = answerableTicket();
     $improver = fakeFolder('Unused.');
-    $answers = ['answers' => [['question' => 'Who may export?', 'answer' => 'Admins only.']]];
+    $answers = ['description' => 'Export the board.', 'answers' => [['question' => 'Who may export?', 'answer' => 'Admins only.']]];
 
     $this->actingAs(member($project, ProjectLevel::Read))->postJson("/issues/{$issue->identifier}/readiness/answers", $answers)->assertForbidden();
 
@@ -116,6 +130,6 @@ it('asks Claude to change only what the answers settle and to keep them as decis
     expect($text)->toBe("## Doel\nExport.")
         ->and($body['model'])->toBe('claude-opus-5-5')
         ->and($body['system'])->toContain('Decisions')->toContain('Keep everything else')
-        ->and(is_string($sent) ? $sent : json_encode($sent))->toContain('- **Who may export?** Admins only.')
+        ->and(is_string($sent) ? $sent : json_encode($sent))->toContain("<ticket>\n# TRACK-1 Export")->toContain("<accepted_answers>\n- **Who may export?** Admins only.\n</accepted_answers>")
         ->and($body['output_config']['format']['schema']['required'])->toBe(['description']);
 });

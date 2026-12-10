@@ -8,7 +8,7 @@ import {
     Plus,
     Sparkles,
 } from '@lucide/vue';
-import { computed, ref } from 'vue';
+import { computed, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import ImproveTicketDialog from '@/components/ImproveTicketDialog.vue';
 import ReadinessBadge from '@/components/ReadinessBadge.vue';
@@ -24,6 +24,10 @@ const props = defineProps<{
     readiness: IssueReadiness | null;
     canCheck: boolean;
     description: string;
+    /** Claude is working accepted answers into the ticket. */
+    answering?: boolean;
+    /** Why the answers were listed under Decisions instead. */
+    answerError?: string | null;
 }>();
 
 const page = usePage();
@@ -57,17 +61,31 @@ function advice(key: string): string | null {
     return props.readiness?.advice?.[key] || null;
 }
 
-// Added advice lands under Decisions word for word, so finding it there means it was taken.
+// Claude may reword advice while working it in, so remember what was taken
+// until the next check, besides finding it word for word in the text.
+const taken = ref<string[]>([]);
+
+watch(
+    () => props.readiness,
+    () => {
+        taken.value = [];
+    },
+);
+
 function added(key: string): boolean {
     const text = advice(key);
 
-    return text !== null && props.description.includes(text);
+    return (
+        text !== null &&
+        (taken.value.includes(key) || props.description.includes(text))
+    );
 }
 
 function addAdvice(key: string): void {
     const text = advice(key);
 
-    if (text !== null) {
+    if (text !== null && !props.answering) {
+        taken.value = [...taken.value, key];
         emit('answered', [
             { question: t(`readiness.criteria.${key}`), answer: text },
         ]);
@@ -218,6 +236,7 @@ const checkedAt = computed(() =>
                             size="sm"
                             variant="ghost"
                             class="h-6 justify-self-start px-1.5 text-xs"
+                            :disabled="answering"
                             @click="addAdvice(key)"
                         >
                             <Plus class="size-3" />
@@ -238,6 +257,10 @@ const checkedAt = computed(() =>
                 </ul>
             </div>
 
+            <p v-if="answerError" class="text-xs text-destructive" role="alert">
+                {{ answerError }}
+            </p>
+
             <div v-if="readiness.questions.length > 0" class="grid gap-1">
                 <p class="text-xs font-medium text-muted-foreground">
                     {{ $t('readiness.questions') }}
@@ -248,6 +271,7 @@ const checkedAt = computed(() =>
                     :kinds="readiness.questionKinds"
                     :repositories="readiness.questionRepositories"
                     :can-answer="canCheck"
+                    :answering="answering"
                     @answer="(answers) => $emit('answered', answers)"
                 />
                 <Button

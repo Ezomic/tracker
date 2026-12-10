@@ -464,6 +464,7 @@
         "kindTechnical": "Technical choices (you decide)",
         "kindDomain": "For the product owner",
         "wholeTicket": "Whole ticket",
+        "foldFailed": "Claude could not work the answers into the ticket. They were added under Decisions instead.",
         "addAdvice": "Add to ticket",
         "adviceAdded": "Added to the ticket.",
         "canStart": "Can start",

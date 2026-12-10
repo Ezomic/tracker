@@ -20,7 +20,7 @@ class IssueReadinessAnswersController extends Controller
         abort_unless($integrations->claude($issue->project), 403);
 
         try {
-            return response()->json(['description' => $action->handle($issue, $request->answers())]);
+            return response()->json(['description' => $action->handle($issue, $request->description(), $request->answers())]);
         } catch (TicketImproveFailed) {
             return response()->json(['message' => __('Claude could not work the answers into the ticket. They were added under Decisions instead.')], 502);
         }

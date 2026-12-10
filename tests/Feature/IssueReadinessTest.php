@@ -135,7 +135,7 @@ it('keeps the kind and repository of each question with it, and shows them', fun
         'questions' => ['Which fields does the list send?', ' ', 'Who may export?', 'Which format?'],
         'suggestions' => ['Id and name.', 'Ignored.', 'Admins only.', ''],
         'question_kinds' => ['technical', 'domain', 'domain', 'unsure'],
-        'question_repositories' => [' acme/app ', 'acme/admin', 'Acme/Elsewhere', ''],
+        'question_repositories' => [' acme/app ', 'acme/admin', 'Acme/Elsewhere', 123],
     ]);
 
     $this->actingAs($user)->post("/issues/{$issue->identifier}/readiness")->assertRedirect();

@@ -464,6 +464,7 @@
         "kindTechnical": "Technische keuzes (jij beslist)",
         "kindDomain": "Voor de product owner",
         "wholeTicket": "Hele ticket",
+        "foldFailed": "Claude kon de antwoorden niet in het ticket verwerken. Ze staan nu onder Beslissingen.",
         "addAdvice": "Toevoegen aan ticket",
         "adviceAdded": "Toegevoegd aan het ticket.",
         "canStart": "Kan starten",

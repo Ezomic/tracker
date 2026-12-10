@@ -14,7 +14,8 @@ class FoldReadinessAnswersAction
     public function __construct(private readonly TicketImprover $improver) {}
 
     /**
-     * A proposed description with the accepted answers worked in. Nothing is
+     * A proposed description with the accepted answers worked into the text
+     * the person has in the editor, which can be ahead of the saved one. Nothing is
      * saved here: the page keeps the current text as a version and saves this
      * one, as it does for a rewrite.
      *
@@ -22,9 +23,9 @@ class FoldReadinessAnswersAction
      *
      * @throws TicketImproveFailed
      */
-    public function handle(Issue $issue, array $answers): string
+    public function handle(Issue $issue, string $description, array $answers): string
     {
-        $ticket = "# {$issue->identifier} {$issue->title}\n\n".($issue->description ?? '');
+        $ticket = "# {$issue->identifier} {$issue->title}\n\n{$description}";
 
         return $this->improver->fold($ticket, $answers, ClaudeUsageTag::for(ClaudeUsageTag::IMPROVE, $issue->project));
     }

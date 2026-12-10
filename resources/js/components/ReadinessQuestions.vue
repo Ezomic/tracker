@@ -11,6 +11,7 @@ const props = defineProps<{
     kinds?: string[];
     repositories?: string[];
     canAnswer: boolean;
+    answering?: boolean;
 }>();
 
 const groups = computed(() =>
@@ -43,7 +44,7 @@ watch(
 );
 
 function add(): void {
-    if (sent.value || chosen.value.length === 0) {
+    if (sent.value || props.answering || chosen.value.length === 0) {
         return;
     }
 
@@ -139,6 +140,7 @@ function toggle(index: number): void {
         v-else-if="canAnswer && chosen.length > 0"
         size="sm"
         class="justify-self-start"
+        :disabled="answering"
         @click="add"
     >
         {{ $t('readiness.addAnswers', chosen.length) }}

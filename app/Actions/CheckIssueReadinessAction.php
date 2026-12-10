@@ -115,12 +115,7 @@ class CheckIssueReadinessAction
      */
     private function repositories(mixed $named, Issue $issue): array
     {
-        $known = [];
-
-        foreach ($issue->project->agentRepositories() as $repository) {
-            $known[strtolower($repository)] = $repository;
-        }
-
+        $known = $this->knownRepositories($issue);
         $kept = [];
 
         foreach (is_array($named) ? $named : [] as $repository) {
@@ -132,6 +127,22 @@ class CheckIssueReadinessAction
         }
 
         return $kept;
+    }
+
+    /**
+     * The repositories Claude can be started in, by their lowercased name.
+     *
+     * @return array<string, string>
+     */
+    private function knownRepositories(Issue $issue): array
+    {
+        $known = [];
+
+        foreach ($issue->project->agentRepositories() as $repository) {
+            $known[strtolower($repository)] = $repository;
+        }
+
+        return $known;
     }
 
     /**
@@ -149,12 +160,7 @@ class CheckIssueReadinessAction
             fn (string $key): array => is_array($verdict[$key] ?? null) ? array_values($verdict[$key]) : [],
             ['questions', 'suggestions', 'question_kinds', 'question_repositories'],
         );
-        $known = [];
-
-        foreach ($issue->project->agentRepositories() as $repository) {
-            $known[strtolower($repository)] = $repository;
-        }
-
+        $known = $this->knownRepositories($issue);
         $kept = [[], [], [], []];
 
         foreach ($lists[0] as $index => $question) {

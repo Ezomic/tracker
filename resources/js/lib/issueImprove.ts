@@ -3,11 +3,13 @@ import { xsrfToken } from '@/lib/issueDraft';
 export type ImproveResult = { description: string } | { error: string | null };
 
 /**
- * Ask Claude for a better description. Nothing is saved; the caller shows the
- * proposal and decides. An error without a message means a network failure.
+ * Ask Claude for a better description, or for one with accepted answers worked
+ * in (with a body). Nothing is saved; the caller decides. An error without a
+ * message means a network failure.
  */
 export async function requestImprovement(
     url: string,
+    body: Record<string, unknown> | null = null,
     cookie: string = document.cookie,
 ): Promise<ImproveResult> {
     try {
@@ -16,18 +18,22 @@ export async function requestImprovement(
             credentials: 'same-origin',
             headers: {
                 Accept: 'application/json',
+                ...(body === null
+                    ? {}
+                    : { 'Content-Type': 'application/json' }),
                 'X-Requested-With': 'XMLHttpRequest',
                 'X-XSRF-TOKEN': xsrfToken(cookie),
             },
+            ...(body === null ? {} : { body: JSON.stringify(body) }),
         });
-        const body = await response.json().catch(() => null);
+        const answer = await response.json().catch(() => null);
 
-        if (response.ok && typeof body?.description === 'string') {
-            return { description: body.description };
+        if (response.ok && typeof answer?.description === 'string') {
+            return { description: answer.description };
         }
 
         return {
-            error: typeof body?.message === 'string' ? body.message : null,
+            error: typeof answer?.message === 'string' ? answer.message : null,
         };
     } catch {
         return { error: null };

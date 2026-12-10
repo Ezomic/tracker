@@ -1,5 +1,3 @@
-import { xsrfToken } from '@/lib/issueDraft';
-
 export interface ReadinessAnswer {
     question: string;
     answer: string;
@@ -41,37 +39,4 @@ export function withDecisions(
     return text === ''
         ? `## ${heading}\n\n${bullets}`
         : `${text}\n\n## ${heading}\n\n${bullets}`;
-}
-
-/**
- * Ask Claude to work the accepted answers into the ticket's text. Nothing is
- * saved; the caller keeps the current text as a version and saves this one.
- * Null when Claude or the network failed: the caller then lists the answers
- * under the decisions heading itself.
- */
-export async function requestFoldedAnswers(
-    url: string,
-    answers: ReadinessAnswer[],
-    cookie: string = document.cookie,
-): Promise<string | null> {
-    try {
-        const response = await fetch(url, {
-            method: 'POST',
-            credentials: 'same-origin',
-            headers: {
-                Accept: 'application/json',
-                'Content-Type': 'application/json',
-                'X-Requested-With': 'XMLHttpRequest',
-                'X-XSRF-TOKEN': xsrfToken(cookie),
-            },
-            body: JSON.stringify({ answers }),
-        });
-        const body = await response.json().catch(() => null);
-
-        return response.ok && typeof body?.description === 'string'
-            ? body.description
-            : null;
-    } catch {
-        return null;
-    }
 }
