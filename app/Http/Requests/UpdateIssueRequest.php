@@ -10,6 +10,7 @@ use App\Http\Requests\Concerns\ResolvesCurrentUser;
 use App\Models\Issue;
 use App\Models\User;
 use App\Rules\AssignableEpic;
+use App\Rules\UnchangedWhileAgentBuilds;
 use App\Support\Cast;
 use Closure;
 use Illuminate\Contracts\Validation\ValidationRule;
@@ -49,11 +50,13 @@ class UpdateIssueRequest extends FormRequest
         /** @var Issue $issue */
         $issue = $this->route('issue');
 
+        $unchanged = new UnchangedWhileAgentBuilds($issue);
+
         return [
-            'title' => ['required', 'string', 'max:255'],
+            'title' => ['required', 'string', 'max:255', $unchanged],
             'type' => ['required', Rule::enum(IssueType::class)],
             'priority' => ['required', Rule::enum(IssuePriority::class)],
-            'description' => ['nullable', 'string'],
+            'description' => ['nullable', 'string', $unchanged],
             'parent_id' => [
                 'nullable',
                 'integer',

@@ -14,6 +14,8 @@ const props = withDefaults(
         rows?: number;
         initialMode?: 'write' | 'preview';
         imageUrl?: (src: string) => string;
+        /** Only the rendered text, with no way to edit it. */
+        readonly?: boolean;
     }>(),
     {
         rows: 6,
@@ -128,6 +130,7 @@ const tools = computed(() => [
         class="rounded-md border border-input focus-within:ring-[3px] focus-within:ring-ring/50 dark:bg-input/30"
     >
         <div
+            v-if="!readonly"
             class="flex items-center justify-between border-b border-input px-1.5 py-1"
         >
             <div v-show="mode === 'write'" class="flex items-center gap-0.5">
@@ -174,7 +177,7 @@ const tools = computed(() => [
         </div>
 
         <textarea
-            v-show="mode === 'write'"
+            v-show="mode === 'write' && !readonly"
             ref="textarea"
             :name="name"
             :value="modelValue"
@@ -184,7 +187,10 @@ const tools = computed(() => [
             @input="onInput"
             @vue:mounted="grow"
         />
-        <div v-show="mode === 'preview'" class="min-h-24 px-3 py-2 text-sm">
+        <div
+            v-show="mode === 'preview' || readonly"
+            class="min-h-24 px-3 py-2 text-sm"
+        >
             <MarkdownContent
                 v-if="hasContent"
                 :source="modelValue ?? ''"

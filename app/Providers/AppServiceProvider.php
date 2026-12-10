@@ -98,6 +98,9 @@ class AppServiceProvider extends ServiceProvider
 
         // The start dialog asks for a run context each time it opens; most answers come from the cache, so its own, roomier limit.
         RateLimiter::for('agent-context-drafts', fn (Request $request): Limit => Limit::perHour(60)->by($this->apiRateKey($request)));
+
+        // The AI tab asks for a running build's progress every few seconds while it is open.
+        RateLimiter::for('agent-progress', fn (Request $request): Limit => Limit::perMinute(30)->by($this->apiRateKey($request)));
     }
 
     private function apiRateKey(Request $request): string

@@ -419,6 +419,19 @@
         "delete": "Delete comment"
     },
     "agent": {
+        "stepState": {
+            "done": "done",
+            "running": "running",
+            "failed": "failed",
+            "skipped": "skipped",
+            "waiting": "waiting"
+        },
+        "building": "Claude is building this ticket in {repository} ({minutes} min)",
+        "openRun": "Open the run on GitHub",
+        "workingOn": "Now: {job} · {step}",
+        "progressUnreadable": "GitHub could not be read just now; trying again.",
+        "locked": "The title and description stay as they are until the run has ended, so they keep matching what Claude builds.",
+        "busy": "Claude is building this ticket. Wait until its run has ended.",
         "plan": "Build plan",
         "planDone": "Merged",
         "planNow": "Claude starts here now",

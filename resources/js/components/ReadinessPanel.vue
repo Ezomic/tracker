@@ -28,6 +28,8 @@ const props = defineProps<{
     answering?: boolean;
     /** Why the answers were listed under Decisions instead. */
     answerError?: string | null;
+    /** Claude is building the ticket: nothing may rewrite it now. */
+    locked?: boolean;
 }>();
 
 const page = usePage();
@@ -84,7 +86,7 @@ function added(key: string): boolean {
 function addAdvice(key: string): void {
     const text = advice(key);
 
-    if (text !== null && !props.answering) {
+    if (text !== null && !props.answering && !props.locked) {
         taken.value = [...taken.value, key];
         emit('answered', [
             { question: t(`readiness.criteria.${key}`), answer: text },
@@ -236,7 +238,7 @@ const checkedAt = computed(() =>
                             size="sm"
                             variant="ghost"
                             class="h-6 justify-self-start px-1.5 text-xs"
-                            :disabled="answering"
+                            :disabled="answering || locked"
                             @click="addAdvice(key)"
                         >
                             <Plus class="size-3" />
@@ -271,7 +273,7 @@ const checkedAt = computed(() =>
                     :kinds="readiness.questionKinds"
                     :repositories="readiness.questionRepositories"
                     :can-answer="canCheck"
-                    :answering="answering"
+                    :answering="answering || locked"
                     @answer="(answers) => $emit('answered', answers)"
                 />
                 <Button
@@ -313,7 +315,7 @@ const checkedAt = computed(() =>
         </template>
 
         <ImproveTicketDialog
-            v-if="canCheck"
+            v-if="canCheck && !locked"
             :identifier="identifier"
             :description="description"
             :emphasised="readiness !== null && !readiness.ready"

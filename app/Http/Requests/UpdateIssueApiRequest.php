@@ -9,6 +9,7 @@ use App\Enums\IssueType;
 use App\Models\Issue;
 use App\Models\Label;
 use App\Models\User;
+use App\Rules\UnchangedWhileAgentBuilds;
 use App\Support\Cast;
 use Closure;
 use Illuminate\Contracts\Validation\ValidationRule;
@@ -55,9 +56,11 @@ class UpdateIssueApiRequest extends FormRequest
         /** @var Issue $issue */
         $issue = $this->route('issue');
 
+        $unchanged = new UnchangedWhileAgentBuilds($issue);
+
         return [
-            'title' => ['sometimes', 'string', 'max:255'],
-            'description' => ['sometimes', 'nullable', 'string'],
+            'title' => ['sometimes', 'string', 'max:255', $unchanged],
+            'description' => ['sometimes', 'nullable', 'string', $unchanged],
             'type' => ['sometimes', Rule::enum(IssueType::class)],
             'priority' => ['sometimes', Rule::enum(IssuePriority::class)],
             'assignee' => [

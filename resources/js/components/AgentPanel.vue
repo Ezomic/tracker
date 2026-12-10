@@ -40,6 +40,8 @@ const props = defineProps<{
     readiness: IssueReadiness | null;
     canDraft?: boolean;
     blockers?: Blocker[];
+    /** A run is building the ticket now, so no second one starts. */
+    busy?: boolean;
 }>();
 
 const page = usePage();
@@ -146,7 +148,15 @@ function start(): void {
     <section class="grid gap-2">
         <Dialog v-model:open="open">
             <DialogTrigger as-child>
-                <Button variant="outline" size="sm" class="justify-start">
+                <Button
+                    variant="outline"
+                    size="sm"
+                    class="justify-start"
+                    :disabled="busy"
+                    :title="busy ? $t('agent.busy') : undefined"
+                    data-test="agent-start"
+                    :aria-describedby="busy ? 'agent-busy' : undefined"
+                >
                     <Bot class="size-4" />
                     {{ $t('agent.start') }}
                 </Button>
@@ -327,6 +337,14 @@ function start(): void {
                 </DialogFooter>
             </DialogContent>
         </Dialog>
+        <p
+            v-if="busy"
+            id="agent-busy"
+            class="text-sm text-muted-foreground"
+            data-test="agent-busy"
+        >
+            {{ $t('agent.busy') }}
+        </p>
         <p v-if="error" class="text-sm text-destructive">{{ error }}</p>
         <p v-if="contextError" class="text-sm text-destructive">
             {{ contextError }}

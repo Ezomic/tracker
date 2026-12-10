@@ -9,6 +9,7 @@ use App\Http\Requests\FoldReadinessAnswersRequest;
 use App\Models\Issue;
 use App\Services\Improving\TicketImproveFailed;
 use App\Services\Integrations;
+use App\Support\AgentRuns;
 use Illuminate\Http\JsonResponse;
 
 class IssueReadinessAnswersController extends Controller
@@ -16,6 +17,10 @@ class IssueReadinessAnswersController extends Controller
     public function __invoke(FoldReadinessAnswersRequest $request, Issue $issue, FoldReadinessAnswersAction $action, Integrations $integrations): JsonResponse
     {
         $this->authorize('update', $issue);
+
+        if (AgentRuns::active($issue) !== null) {
+            return response()->json(['message' => AgentRuns::busyMessage()], 409);
+        }
 
         abort_unless($integrations->claude($issue->project), 403);
 
