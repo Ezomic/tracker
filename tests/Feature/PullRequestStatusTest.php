@@ -86,6 +86,17 @@ it('keeps one row per pull request and follows it through its life', function ()
         ->title->toBe('Export the board to PDF');
 });
 
+it('keeps a merged pull request merged when an older event arrives late', function () {
+    $issue = trackedIssue();
+
+    pullRequestEvent($issue, 'closed', ['state' => 'closed', 'merged' => true]);
+    pullRequestEvent($issue, 'synchronize', ['title' => 'Export the board, late']);
+
+    expect(PullRequest::query()->sole())
+        ->state->toBe(PullRequestState::Merged)
+        ->title->toBe('Export the board, late');
+});
+
 it('keeps a pull request per repository', function () {
     $issue = trackedIssue();
 
@@ -174,6 +185,24 @@ it('rebuilds pull requests from the timeline', function () {
         [$done->id, 'acme/tracker', 2, 'merged'],
         [$abandoned->id, 'acme/tracker', 3, null],
         [$moved->id, 'acme/tracker', 4, 'open'],
+    ]);
+});
+
+it('judges a pull request that moved tickets by the ticket it ends on', function () {
+    $open = trackedIssue();
+    $done = (new CreateIssueAction)->handle($open->project, 'Shipped', IssueType::Feature);
+    $done->forceFill(['status' => IssueStatus::Done])->saveQuietly();
+
+    $open->recordActivity('pr_opened', ['url' => 'https://github.com/acme/tracker/pull/1']);
+    $done->recordActivity('pr_opened', ['url' => 'https://github.com/acme/tracker/pull/1']);
+    $done->recordActivity('pr_opened', ['url' => 'https://github.com/acme/tracker/pull/2']);
+    $open->recordActivity('pr_opened', ['url' => 'https://github.com/acme/tracker/pull/2']);
+
+    (require database_path('migrations/2026_12_15_000002_backfill_pull_requests_from_activity.php'))->up();
+
+    expect(PullRequest::query()->orderBy('number')->get()->map(fn (PullRequest $pr): array => [$pr->issue_id, $pr->number, $pr->state?->value])->all())->toBe([
+        [$done->id, 1, null],
+        [$open->id, 2, 'open'],
     ]);
 });
 
