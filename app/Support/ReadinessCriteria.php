@@ -24,7 +24,7 @@ final class ReadinessCriteria
     - roles: who may do or see what.
     - data: the fields, values and validation involved.
     - errors: what happens when something fails or input is wrong.
-    - consistency: the description, decisions, images and epic agree. "partial" for a conflict a builder can resolve with a sensible choice, "missing" when they contradict on what to build.
+    - consistency: the description, decisions, images and epic agree. "partial" for a conflict a builder can resolve with a sensible choice, "missing" when they contradict on what to build. Also "partial" when the ticket itself says how to cut the work into pull requests or parts and the project context's pull request rules say otherwise: name it, since the rules win.
     - buildable: it can be built now. A ticket may need changes in more than one repository: the tracker builds them in order, one pull request each, so that is never a reason to split the ticket or to lower this point. "met" when everything it builds on exists or is part of it and each repository's part is a modest change (of the size the project context names); "partial" when part of what it builds on is not settled by the project context, or when a part is clearly too big for one pull request: then name the parts under advice as steps of this same ticket, built one after the other, never as separate tickets; "missing" when it builds on something the project context says does not exist yet and that this ticket does not include, or conflicts with a decision in the project context. Name what blocks it under missing, and ask what must come first.
     TEXT;
 
