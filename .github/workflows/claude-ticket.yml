@@ -243,7 +243,7 @@ jobs:
         id: verdict1
         if: ${{ !cancelled() && steps.built.outputs.commits == 'true' }}
         run: |
-          verdict="$(head -n 1 /tmp/handover-text/review-1.md 2>/dev/null | tr '[:upper:]' '[:lower:]' | sed -n 's/^verdict: *\([a-z]*\).*/\1/p')"
+          verdict="$(grep -i -m 1 -o '^[*_# ]*verdict: *[a-z]*' /tmp/handover-text/review-1.md 2>/dev/null | sed 's/.*: *//' | tr '[:upper:]' '[:lower:]' || true)"
           case "$verdict" in clean|fixed|unsettled) ;; *) verdict=error ;; esac
           echo "verdict=${verdict}" >> "$GITHUB_OUTPUT"
           out="$RUNNER_TEMP/claude-execution-output.json"
@@ -274,7 +274,7 @@ jobs:
         id: verdict2
         if: ${{ !cancelled() && steps.verdict1.outputs.verdict == 'fixed' }}
         run: |
-          verdict="$(head -n 1 /tmp/handover-text/review-2.md 2>/dev/null | tr '[:upper:]' '[:lower:]' | sed -n 's/^verdict: *\([a-z]*\).*/\1/p')"
+          verdict="$(grep -i -m 1 -o '^[*_# ]*verdict: *[a-z]*' /tmp/handover-text/review-2.md 2>/dev/null | sed 's/.*: *//' | tr '[:upper:]' '[:lower:]' || true)"
           case "$verdict" in clean|fixed|unsettled) ;; *) verdict=error ;; esac
           echo "verdict=${verdict}" >> "$GITHUB_OUTPUT"
           out="$RUNNER_TEMP/claude-execution-output.json"
@@ -305,7 +305,7 @@ jobs:
         id: verdict3
         if: ${{ !cancelled() && steps.verdict2.outputs.verdict == 'fixed' }}
         run: |
-          verdict="$(head -n 1 /tmp/handover-text/review-3.md 2>/dev/null | tr '[:upper:]' '[:lower:]' | sed -n 's/^verdict: *\([a-z]*\).*/\1/p')"
+          verdict="$(grep -i -m 1 -o '^[*_# ]*verdict: *[a-z]*' /tmp/handover-text/review-3.md 2>/dev/null | sed 's/.*: *//' | tr '[:upper:]' '[:lower:]' || true)"
           case "$verdict" in clean|fixed|unsettled) ;; *) verdict=error ;; esac
           echo "verdict=${verdict}" >> "$GITHUB_OUTPUT"
           out="$RUNNER_TEMP/claude-execution-output.json"
