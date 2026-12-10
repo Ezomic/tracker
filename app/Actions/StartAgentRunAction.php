@@ -55,7 +55,7 @@ class StartAgentRunAction
         }
 
         try {
-            [$identifier, $ticketBranch] = $this->names($issue);
+            [$identifier, $ticketBranch] = self::names($issue);
             $branch ??= $ticketBranch;
             $run = $this->github->dispatch($repository, array_filter([
                 'identifier' => $identifier,
@@ -106,7 +106,7 @@ class StartAgentRunAction
      *
      * @return array{0: string, 1: string}
      */
-    private function names(Issue $issue): array
+    public static function names(Issue $issue): array
     {
         if ($issue->source !== AzureSync::SOURCE || ! ctype_digit((string) $issue->external_ref)) {
             return [$issue->identifier, $issue->branch_name];

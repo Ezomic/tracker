@@ -19,9 +19,14 @@ final readonly class PullRequestPart
         public int $total,
     ) {}
 
+    /**
+     * Only the "Not in this PR" section counts, where the dev agent states the
+     * part, so a sentence elsewhere ("Part 2 of 3 will...") is never taken.
+     */
     public static function from(mixed $text): ?self
     {
-        if (! is_string($text) || preg_match('/^\s*(?:[-*]\s+)?Part (\d+) of (\d+)\b/mi', $text, $matches) !== 1) {
+        if (! is_string($text) || preg_match('/^#+\s*Not in this PR\s*$(.*)/msi', $text, $section) !== 1
+            || preg_match('/^[\s>*_#-]*Part (\d+) of (\d+)\b/mi', $section[1], $matches) !== 1) {
             return null;
         }
 
@@ -34,11 +39,5 @@ final readonly class PullRequestPart
     public function isLast(): bool
     {
         return $this->number === $this->total;
-    }
-
-    /** The branch of the next part: the ticket's branch with "-part<n>". */
-    public function nextBranch(string $branch): string
-    {
-        return (preg_replace('/-part\d+$/', '', $branch) ?? $branch).'-part'.($this->number + 1);
     }
 }

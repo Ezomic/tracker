@@ -70,23 +70,53 @@ class FinishAgentRunAction
      * A run that built one part of a split ticket starts the next part right
      * away, on its own branch on top of this one, so all parts are ready for
      * review without anyone starting each. Its pull request text says which
-     * part it was.
+     * part it was. Only once per part, only while the ticket is being worked
+     * on (a ticket put back in the backlog stops the series), and only for the
+     * part this run's branch is for, so a wrong text cannot loop.
      */
     private function nextPart(Issue $issue, string $repository, int $runId, Activity $started): void
     {
         $branch = $started->data['branch'] ?? null;
 
-        if (! is_string($branch)) {
+        if (! is_string($branch) || ! in_array($issue->status, [IssueStatus::InProgress, IssueStatus::InReview], true)) {
             return;
         }
 
-        $part = PullRequestPart::from($this->github->artifactFile($repository, $runId, GitHubActionsClient::HANDOVER, 'pr.md', self::TEXT_MAX));
+        $ticketBranch = StartAgentRunAction::names($issue)[1];
+        $current = $this->partOf($branch, $ticketBranch);
+        $text = $this->github->artifactFile($repository, $runId, GitHubActionsClient::HANDOVER, 'pr.md', self::TEXT_MAX);
 
-        if ($part === null || $part->isLast()) {
+        if ($text === null) {
+            $issue->recordActivity('agent_next_failed', ['repository' => strtolower($repository), 'reason' => 'no-handover']);
+
             return;
         }
 
-        StartNextPartJob::dispatch($issue, $repository, $part->nextBranch($branch), $branch, $part->number + 1);
+        $part = PullRequestPart::from($text);
+
+        if ($part === null || $part->isLast() || $part->number !== $current) {
+            return;
+        }
+
+        $next = "{$ticketBranch}-part".($part->number + 1);
+        $alreadyStarted = $issue->activities()
+            ->where('type', 'agent_started')
+            ->where('data->branch', $next)
+            ->exists();
+
+        if (! $alreadyStarted) {
+            StartNextPartJob::dispatch($issue, $repository, $next, $branch, $part->number + 1);
+        }
+    }
+
+    /** Which part a branch is for: 1 for the ticket's own, n for "-part<n>", 0 for any other. */
+    private function partOf(string $branch, string $ticketBranch): int
+    {
+        if ($branch === $ticketBranch) {
+            return 1;
+        }
+
+        return preg_match('/^'.preg_quote($ticketBranch, '/').'-part([2-9]|1\d|20)$/', $branch, $matches) === 1 ? (int) $matches[1] : 0;
     }
 
     /** GitHub delivers a webhook again when the first answer was slow. */

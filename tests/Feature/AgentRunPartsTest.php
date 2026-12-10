@@ -142,7 +142,7 @@ it('starts the next part on its own branch, on top of the part just built, once 
 
 it('names each later part after the ticket branch, not after the part before', function () {
     [, $issue] = partTicket('-part2');
-    fakePartRun("Profile\n\nPart 2 of 5.");
+    fakePartRun("Profile\n\n## Not in this PR\n\nPart 2 of 5.");
 
     partRunEnded();
 
@@ -157,16 +157,16 @@ it('stops after the last part, and for work that was not split', function (?stri
 
     expect(dispatchedParts())->toBe([]);
 })->with([
-    'last part' => ["Link customers\n\nPart 5 of 5."],
+    'last part' => ["Link customers\n\n## Not in this PR\n\nPart 5 of 5."],
     'not split' => ["Export\n\nAll of it."],
-    'no text' => [null],
-    'a part past the end' => ["Odd\n\nPart 6 of 5."],
-    'too many parts' => ["Huge\n\nPart 1 of 21."],
+    'no part line' => ["Export\n\n## Not in this PR\n\nNothing."],
+    'a part past the end' => ["Odd\n\n## Not in this PR\n\nPart 6 of 5."],
+    'too many parts' => ["Huge\n\n## Not in this PR\n\nPart 1 of 21."],
 ]);
 
 it('starts no next part after a failed run, or for a run without a known branch', function (string $conclusion, ?string $branch) {
     partTicket($branch);
-    fakePartRun("List\n\nPart 1 of 5.");
+    fakePartRun("List\n\n## Not in this PR\n\nPart 1 of 5.");
 
     partRunEnded($conclusion);
 
@@ -178,7 +178,7 @@ it('starts no next part after a failed run, or for a run without a known branch'
 
 it('notes on the ticket when the next part cannot start, and leaves its status', function () {
     [, $issue] = partTicket();
-    fakePartRun("List\n\nPart 1 of 5.", 404);
+    fakePartRun("List\n\n## Not in this PR\n\nPart 1 of 5.", 404);
 
     partRunEnded();
 
@@ -201,7 +201,7 @@ it('keeps the ticket open when a part that is not the last is merged', function 
 it('closes the ticket when its last part is merged', function () {
     [, $issue] = partTicket('-part5');
 
-    mergePart($issue, "Link customers\n\nPart 5 of 5.", '-part5');
+    mergePart($issue, "Link customers\n\n## Not in this PR\n\nPart 5 of 5.", '-part5');
 
     expect($issue->refresh()->status)->toBe(IssueStatus::Done);
 });
@@ -221,4 +221,57 @@ it('keeps the branch of every run it starts', function () {
     expect($issue->activities()->where('type', 'agent_started')->sole()->data['branch'])->toBe($issue->branch_name)
         ->and(dispatchedParts()[0])->not->toHaveKey('base');
     Http::assertSent(fn (Request $request) => str_ends_with($request->url(), '/dispatches'));
+});
+
+it('starts each part once, also when a part is built again', function () {
+    [$user, $issue] = partTicket();
+    $issue->recordActivity('agent_started', ['url' => 'u', 'run_id' => 5, 'repository' => 'acme/admin', 'branch' => "feature/{$issue->identifier}-export-part2"], $user->id);
+    fakePartRun("List\n\n## Not in this PR\n\nPart 1 of 5.");
+
+    partRunEnded();
+
+    expect(dispatchedParts())->toBe([]);
+});
+
+it('starts nothing when the text names another part than the branch is for', function (string $part, string $text) {
+    partTicket($part);
+    fakePartRun("Odd\n\n## Not in this PR\n\n{$text}");
+
+    partRunEnded();
+
+    expect(dispatchedParts())->toBe([]);
+})->with([
+    'an earlier part' => ['-part3', 'Part 1 of 5.'],
+    'a later part' => ['', 'Part 2 of 5.'],
+    'a branch of another kind' => ['-fix', 'Part 1 of 5.'],
+]);
+
+it('stops the series when the ticket was put back, closed or is done', function (IssueStatus $status) {
+    [, $issue] = partTicket();
+    $issue->forceFill(['status' => $status])->saveQuietly();
+    fakePartRun("List\n\n## Not in this PR\n\nPart 1 of 5.");
+
+    partRunEnded();
+
+    expect(dispatchedParts())->toBe([])
+        ->and($issue->refresh()->status)->toBe($status);
+})->with([IssueStatus::Backlog, IssueStatus::Done]);
+
+it('notes on the ticket when it cannot read which part a run built', function () {
+    [, $issue] = partTicket();
+    Http::fake(['api.github.com/*' => Http::response(['artifacts' => []])]);
+
+    partRunEnded();
+
+    expect($issue->activities()->where('type', 'agent_next_failed')->sole()->data)
+        ->toBe(['repository' => 'acme/admin', 'reason' => 'no-handover']);
+});
+
+it('keeps the ticket open when a part in bold that is not the last is merged', function () {
+    [, $issue] = partTicket();
+    Http::fake();
+
+    mergePart($issue, "List\n\n## Not in this PR\n\n**Part 1 of 5**");
+
+    expect($issue->refresh()->status)->toBe(IssueStatus::InReview);
 });
