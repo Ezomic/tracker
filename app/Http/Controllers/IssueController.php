@@ -47,6 +47,7 @@ use App\Models\User;
 use App\Models\WorkflowState;
 use App\Services\CurrentOrganization;
 use App\Services\Integrations;
+use App\Support\AgentRuns;
 use App\Support\Cast;
 use App\Support\DevProgress;
 use App\Support\IssueSearch;
@@ -766,6 +767,16 @@ class IssueController extends Controller
             'branchUrl' => $repoBase !== null ? $repoBase.'/tree/'.$issue->branch_name : null,
             'commitsUrl' => $repoBase !== null ? $repoBase.'/commits/'.$issue->branch_name : null,
             'githubPrUrl' => $issue->github_pr_url,
+            // From the timeline, so only where it was loaded (the issue page).
+            'agentRuns' => $issue->relationLoaded('activities')
+                ? array_map(fn (array $run): array => [
+                    'url' => $run['url'],
+                    'repository' => $run['repository'],
+                    'startedAt' => $run['started_at']->toIso8601String(),
+                    'state' => $run['state'],
+                    'finishedAt' => $run['finished_at']?->toIso8601String(),
+                ], AgentRuns::from($issue->activities))
+                : null,
             // Only where they were loaded (the issue page), so lists stay one query.
             'pullRequests' => $issue->relationLoaded('pullRequests')
                 ? $issue->pullRequests->map(fn (PullRequest $pullRequest): array => $pullRequest->toPayload())->values()->all()
