@@ -244,6 +244,7 @@
         "newIssue": "New issue",
         "empty": "No issues yet.",
         "emptyColumn": "No issues",
+        "ticketFilter": "Ticket number",
         "showOlderDone": "Show {count} older",
         "noProject": "No project",
         "epics": "Epics",

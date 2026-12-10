@@ -5,6 +5,7 @@ import {
     NotebookText,
     PanelRightClose,
     PanelRightOpen,
+    Search,
 } from '@lucide/vue';
 import { computed, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
@@ -22,6 +23,7 @@ import StartStartableButton from '@/components/StartStartableButton.vue';
 import StartStatusChip from '@/components/StartStatusChip.vue';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import {
     Select,
@@ -52,6 +54,7 @@ import {
 } from '@/lib/epics';
 import { assigneePerson } from '@/lib/issuePeople';
 import { byStartStatus, cannotStart, startStatus } from '@/lib/startStatus';
+import { matchesTicket, ticketFromQuery } from '@/lib/ticketFilter';
 import {
     board,
     reorder,
@@ -213,11 +216,36 @@ const notesPanelCollapsed = useEpicPanelCollapsed(
 );
 
 // Epics live in the panel, so the columns only hold the work itself.
+// Narrows the lanes to the tickets typed in; the epic panel keeps every epic.
+const ticketQuery = ref('');
+
 const cards = computed(() =>
     boardIssues.value.filter(
-        (issue) => !isEpic(issue) && matchesEpicFocus(issue, epicFocus.value),
+        (issue) =>
+            !isEpic(issue) &&
+            matchesEpicFocus(issue, epicFocus.value) &&
+            matchesTicket(issue.identifier, ticketQuery.value),
     ),
 );
+
+// Enter opens the one card left, or the ticket typed in when its card is not
+// on the board (an old Done card past the cap, or an epic).
+function openTicket(): void {
+    if (ticketQuery.value.trim() === '') {
+        return;
+    }
+
+    const target =
+        cards.value.length === 1
+            ? cards.value[0].identifier
+            : cards.value.length === 0
+              ? ticketFromQuery(ticketQuery.value, props.project?.key)
+              : null;
+
+    if (target !== null) {
+        router.visit(show({ issue: target }).url);
+    }
+}
 
 // A filter on an epic that left the board (archived, reassigned) would leave
 // no row to clear it with.
@@ -412,6 +440,22 @@ function onDrop(event: DragEvent, column: BoardColumn) {
                     </SelectItem>
                 </SelectContent>
             </Select>
+            <div class="relative">
+                <Search
+                    class="pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-muted-foreground"
+                />
+                <Input
+                    v-model="ticketQuery"
+                    type="search"
+                    inputmode="search"
+                    class="h-8 w-40 pl-8"
+                    :placeholder="$t('board.ticketFilter')"
+                    :aria-label="$t('board.ticketFilter')"
+                    data-test="board-ticket-filter"
+                    @keydown.enter.prevent="openTicket"
+                    @keydown.esc="ticketQuery = ''"
+                />
+            </div>
             <Label
                 v-if="readinessAuto"
                 class="ml-auto flex items-center gap-2 text-sm font-normal text-muted-foreground"

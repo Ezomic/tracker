@@ -244,6 +244,7 @@
         "newIssue": "Nieuw ticket",
         "empty": "Nog geen tickets.",
         "emptyColumn": "Geen tickets",
+        "ticketFilter": "Ticketnummer",
         "showOlderDone": "Toon {count} oudere",
         "noProject": "Geen project",
         "epics": "Epics",
