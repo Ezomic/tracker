@@ -41,11 +41,12 @@ return new class extends Migration
                 'number' => (int) $match[2],
                 'url' => $url,
                 'merged' => false,
-                'open_ticket' => $entry->status !== 'done' && $entry->archived_at === null,
+                'open_ticket' => false,
                 'created_at' => $entry->created_at,
             ];
-            // A pull request that moved to another ticket belongs to the last one.
+            // A pull request that moved to another ticket belongs to the last one, and is judged by it.
             $found[$key]['issue_id'] = $entry->issue_id;
+            $found[$key]['open_ticket'] = $entry->status !== 'done' && $entry->archived_at === null;
             $found[$key]['merged'] = $found[$key]['merged'] || $entry->type === 'pr_merged';
         }
 
