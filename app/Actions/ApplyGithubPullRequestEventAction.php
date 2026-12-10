@@ -83,16 +83,15 @@ class ApplyGithubPullRequestEventAction
         }
 
         $title = data_get($payload, 'pull_request.title');
+        $pullRequest = PullRequest::query()->firstOrNew(['repository' => $repository, 'number' => $number]);
 
-        PullRequest::query()->updateOrCreate(
-            ['repository' => $repository, 'number' => $number],
-            [
-                'issue_id' => $issue->id,
-                'url' => $url,
-                'title' => is_string($title) ? $title : null,
-                'state' => $this->state($payload),
-            ],
-        );
+        $pullRequest->fill([
+            'issue_id' => $issue->id,
+            'url' => $url,
+            'title' => is_string($title) ? $title : null,
+            // A merge is final; an older event GitHub delivers late does not undo it.
+            'state' => $pullRequest->state === PullRequestState::Merged ? PullRequestState::Merged : $this->state($payload),
+        ])->save();
     }
 
     /**
