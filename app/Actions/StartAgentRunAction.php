@@ -11,16 +11,20 @@ use App\Models\User;
 use App\Models\WorkflowState;
 use App\Services\GitHub\AgentRunFailed;
 use App\Services\GitHub\GitHubActionsClient;
+use App\Support\AgentPlan;
 use App\Support\TicketText;
 use Illuminate\Support\Facades\Cache;
 
 class StartAgentRunAction
 {
-    /** One run per ticket in this window, so a double click starts one. */
+    /** One run per ticket and repository in this window, so a double click starts one. */
     public const int LOCK_SECONDS = 600;
 
     /** Workflow inputs have no documented size limit; stay well inside the request's. */
     private const int TICKET_MAX = 50000;
+
+    /** The most of the ticket input the changes this run builds on may take, all together. */
+    private const int UPSTREAM_MAX = 20000;
 
     public function __construct(
         private readonly GitHubActionsClient $github,
@@ -50,7 +54,7 @@ class StartAgentRunAction
      */
     public function handle(Issue $issue, User $user, string $repository, bool $startWork = false, ?string $context = null, ?string $branch = null, ?string $base = null): string
     {
-        if (! Cache::add(self::lockKey($issue), true, self::LOCK_SECONDS)) {
+        if (! Cache::add(self::lockKey($issue, $repository), true, self::LOCK_SECONDS)) {
             throw new AgentRunFailed('busy');
         }
 
@@ -61,10 +65,10 @@ class StartAgentRunAction
                 'identifier' => $identifier,
                 'branch' => $branch,
                 'base' => $base,
-                'ticket' => $this->input($issue, $user, $context),
+                'ticket' => $this->input($issue, $user, $repository, $context),
             ], fn (?string $value): bool => $value !== null));
         } catch (AgentRunFailed $failed) {
-            self::release($issue);
+            self::release($issue, $repository);
 
             throw $failed;
         }
@@ -93,10 +97,37 @@ class StartAgentRunAction
         return $run->url;
     }
 
-    /** Lets the button start a new run on the ticket before the lock runs out. */
-    public static function release(Issue $issue): void
+    /**
+     * Start Claude in every repository of the ticket's plan that can start
+     * now: the ones that need no other, side by side. The rest start as the
+     * ones they need are built (FinishAgentRunAction). The context goes with
+     * the first; the comment it leaves carries it to the others. A later
+     * start that fails is noted on the ticket and does not stop the rest.
+     *
+     * @param  list<string>  $repositories  in plan order, at least one
+     * @return string the first run's link
+     *
+     * @throws AgentRunFailed when the first one cannot start
+     */
+    public function startPlan(Issue $issue, User $user, array $repositories, ?string $context = null): string
     {
-        Cache::forget(self::lockKey($issue));
+        $url = $this->handle($issue, $user, $repositories[0], context: $context);
+
+        foreach (array_slice($repositories, 1) as $repository) {
+            try {
+                $this->handle($issue->refresh(), $user, $repository, startWork: true);
+            } catch (AgentRunFailed $failed) {
+                $issue->recordActivity('agent_next_failed', ['repository' => strtolower($repository), 'reason' => $failed->getMessage()]);
+            }
+        }
+
+        return $url;
+    }
+
+    /** Lets the button start a new run in the repository before the lock runs out. */
+    public static function release(Issue $issue, string $repository): void
+    {
+        Cache::forget(self::lockKey($issue, $repository));
     }
 
     /**
@@ -134,11 +165,43 @@ class StartAgentRunAction
         }
     }
 
-    private function input(Issue $issue, User $user, ?string $context): string
+    private function input(Issue $issue, User $user, string $repository, ?string $context): string
     {
-        $closing = $context === null ? '' : "\n\n## Extra context from {$user->name} for this run\n\nWhere it disagrees with the ticket or the assumed answers above, follow this.\n\n{$context}";
+        $closing = $this->upstream($issue, $repository)
+            .($context === null ? '' : "\n\n## Extra context from {$user->name} for this run\n\nWhere it disagrees with the ticket or the assumed answers above, follow this.\n\n{$context}");
 
         return mb_substr($this->ticket($issue), 0, self::TICKET_MAX - mb_strlen($closing)).$closing;
+    }
+
+    /**
+     * What the repositories this one needs already built for the ticket and
+     * is not merged yet: the branch, the pull request and the change itself,
+     * so this run builds against the real thing (an API's routes and fields)
+     * instead of guessing. Merged work is on the default branch already.
+     */
+    private function upstream(Issue $issue, string $repository): string
+    {
+        $needs = AgentPlan::needs($issue)[$repository] ?? [];
+        $merged = $issue->mergedRepositories();
+        $sections = [];
+        $room = self::UPSTREAM_MAX;
+
+        foreach ($needs as $need) {
+            $branch = AgentPlan::branch($issue, $need);
+
+            if ($branch === null || in_array(strtolower($need), $merged, true)) {
+                continue;
+            }
+
+            $pullRequest = $issue->pullRequests()->where('repository', strtolower($need))->orderByDesc('id')->value('url');
+            $diff = $room > 0 ? $this->github->diff($need, $branch, $room) : null;
+            $room -= $diff === null ? 0 : strlen($diff);
+
+            $sections[] = "### {$need}\n\nBranch {$branch}".(is_string($pullRequest) ? ", pull request {$pullRequest}" : '').', not merged yet.'
+                .($diff === null ? '' : "\n\n```diff\n{$diff}\n```");
+        }
+
+        return $sections === [] ? '' : "\n\n## Built first in other repositories\n\nThis repository builds on the change below, made for this ticket in another repository. It is not merged yet, so it is not on the default branch there: build against it as it is here. Where it is cut off, follow its names and shapes.\n\n".implode("\n\n", $sections);
     }
 
     /**
@@ -182,8 +245,8 @@ class StartAgentRunAction
         $issue->forceFill(['status' => IssueStatus::InProgress])->save();
     }
 
-    private static function lockKey(Issue $issue): string
+    private static function lockKey(Issue $issue, string $repository): string
     {
-        return "agent-run:{$issue->id}";
+        return "agent-run:{$issue->id}:".strtolower($repository);
     }
 }

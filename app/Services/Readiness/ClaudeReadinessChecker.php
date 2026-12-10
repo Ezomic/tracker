@@ -57,6 +57,7 @@ final class ClaudeReadinessChecker implements ReadinessChecker
         - question_repositories: for each question, in the same order, the repository from the section headed Repositories that the question is about, spelled as listed, or "" when it is not about one of them or no such section is given.
         - advice: for each checklist point rated "partial" or "missing", what the writer could add to the ticket to make it "met": the content itself, in one or two short sentences they could add as is, with your most likely guess filled in from the ticket, its epic, its comments, the project context and common practice for this kind of feature. Not a question and not an instruction ("Add the roles"), but the text to add ("Only project admins can export; members see the button disabled."). Use "" for points rated "met" or "n/a", and when nothing gives you a reasonable basis to guess, such as a name, number or business rule only the writer can know.
         - repositories: when the ticket ends with a section headed Repositories, the ones from that list this ticket needs changes in, in the order they must be built: one whose change another needs (such as an API the other calls) comes first. Use the project context to tell what each repository holds. Empty when no such section is given, or when nothing tells you where the work belongs.
+        - repository_needs: for each repository in repositories, in the same order, the other repositories from that list whose change it needs before it can be built, spelled as listed: such as a screen that calls an API the other one adds, or a client that uses a type the other one adds. Empty for one that can be built on its own, at the same time as the others. Only name a need you can tell from the ticket and the project context; when you cannot tell whether one needs another, name it, so they are built one after the other.
         - depends_on: the identifiers (such as PB-41) of other tickets in this project that must be built before this one can be: the ones you name in missing, advice or questions as keeping it from being built. Spell each as the ticket or its Related tickets section does. Leave out tickets it only mentions or relates to, and tickets the Related tickets section shows as done. Empty when it waits on no other ticket.
         TEXT;
 
@@ -150,9 +151,10 @@ final class ClaudeReadinessChecker implements ReadinessChecker
                     'additionalProperties' => false,
                 ],
                 'repositories' => $list,
+                'repository_needs' => ['type' => 'array', 'items' => $list],
                 'depends_on' => $list,
             ],
-            'required' => ['criteria', 'summary', 'missing', 'questions', 'suggestions', 'question_kinds', 'question_repositories', 'advice', 'repositories', 'depends_on'],
+            'required' => ['criteria', 'summary', 'missing', 'questions', 'suggestions', 'question_kinds', 'question_repositories', 'advice', 'repositories', 'repository_needs', 'depends_on'],
             'additionalProperties' => false,
         ];
     }

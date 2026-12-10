@@ -200,6 +200,7 @@ it('keeps the ticket open when a part that is not the last is merged', function 
 
 it('closes the ticket when its last part is merged', function () {
     [, $issue] = partTicket('-part5');
+    $issue->recordActivity('agent_finished', ['url' => 'u', 'run_id' => 7, 'conclusion' => 'success']);
 
     mergePart($issue, "Link customers\n\n## Not in this PR\n\nPart 5 of 5.", '-part5');
 

@@ -9,6 +9,7 @@ use App\Http\Requests\StartAgentRunRequest;
 use App\Models\Issue;
 use App\Services\GitHub\AgentRunFailed;
 use App\Services\Integrations;
+use App\Support\AgentPlan;
 use App\Support\AgentRuns;
 use Illuminate\Http\RedirectResponse;
 use Inertia\Inertia;
@@ -23,15 +24,21 @@ class IssueAgentController extends Controller
 
         abort_unless($integrations->agent($issue->project), 403);
 
-        // Any linked repository may be picked for this run; the project's choice is the default.
-        $repository = $request->string('repository')->toString() ?: $issue->project->agentRepository();
+        // Any linked repository may be picked for this run. Without a pick Claude
+        // follows the ticket's plan: every repository that can start now, side
+        // by side; else where the plan goes on, or the project's choice.
+        $picked = $request->string('repository')->toString();
+        $plan = $picked === '' ? AgentPlan::startable($issue, again: true) : [];
+        $repository = $plan[0] ?? ($picked !== '' ? $picked : $issue->nextAgentRepository() ?? $issue->project->agentRepository());
 
         if (! in_array($repository, $issue->project->agentRepositories(), true)) {
             return back()->withErrors(['agent' => __('Claude can only be started in a repository linked to this project.')]);
         }
 
         try {
-            $action->handle($issue, $this->currentUser($request), $repository, context: $request->context());
+            $plan !== []
+                ? $action->startPlan($issue, $this->currentUser($request), $plan, $request->context())
+                : $action->handle($issue, $this->currentUser($request), $repository, context: $request->context());
         } catch (AgentRunFailed $failed) {
             return back()->withErrors(['agent' => $this->message($failed->getMessage(), $repository)]);
         }

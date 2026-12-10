@@ -1,38 +1,74 @@
 import { describe, expect, it } from 'vitest';
-import { planSteps, repositoryName } from './agentPlan';
+import type { PlanStep } from './agentPlan';
+import { planSteps, repositoryName, waitsOn } from './agentPlan';
+
+const step = (
+    repository: string,
+    state: PlanStep['state'],
+    needs: string[] = [],
+): PlanStep => ({ repository, state, needs });
 
 describe('planSteps', () => {
-    const plan = ['acme/app', 'acme/admin', 'acme/infra'];
+    it('shows a plan of two repositories or more as it is', () => {
+        const steps = [
+            step('acme/app', 'now'),
+            step('acme/admin', 'waiting', ['acme/app']),
+        ];
 
-    it('marks where Claude starts, what is merged and what follows', () => {
-        expect(planSteps(plan, 'acme/admin')).toEqual([
-            { repository: 'acme/app', state: 'done' },
-            { repository: 'acme/admin', state: 'now' },
-            { repository: 'acme/infra', state: 'later' },
-        ]);
-    });
-
-    it('starts at the first repository of a fresh plan', () => {
-        expect(planSteps(plan, 'acme/app')?.map((step) => step.state)).toEqual([
-            'now',
-            'later',
-            'later',
-        ]);
-    });
-
-    it('ends on the last repository', () => {
-        expect(
-            planSteps(plan, 'acme/infra')?.map((step) => step.state),
-        ).toEqual(['done', 'done', 'now']);
+        expect(planSteps(steps)).toEqual(steps);
     });
 
     it('shows no plan for a single repository or none', () => {
-        expect(planSteps(['acme/app'], 'acme/app')).toBeNull();
-        expect(planSteps([], 'acme/app')).toBeNull();
+        expect(planSteps([step('acme/app', 'now')])).toBeNull();
+        expect(planSteps([])).toBeNull();
     });
 
-    it('shows no plan when the next repository is not in it', () => {
-        expect(planSteps(plan, 'acme/other')).toBeNull();
+    it('shows no plan once every repository is merged', () => {
+        expect(
+            planSteps([
+                step('acme/app', 'merged'),
+                step('acme/admin', 'merged'),
+            ]),
+        ).toBeNull();
+    });
+
+    it('keeps showing it while one is still open', () => {
+        expect(
+            planSteps([
+                step('acme/app', 'merged'),
+                step('acme/admin', 'built'),
+            ]),
+        ).not.toBeNull();
+    });
+});
+
+describe('waitsOn', () => {
+    it('names one repository', () => {
+        expect(
+            waitsOn(step('acme/admin', 'waiting', ['acme/app']), 'and'),
+        ).toBe('app');
+    });
+
+    it('joins two with the word for and', () => {
+        expect(
+            waitsOn(
+                step('acme/web', 'waiting', ['acme/app', 'acme/api']),
+                'en',
+            ),
+        ).toBe('app en api');
+    });
+
+    it('lists more with commas before the last', () => {
+        expect(
+            waitsOn(
+                step('acme/web', 'waiting', ['acme/a', 'acme/b', 'acme/c']),
+                'and',
+            ),
+        ).toBe('a, b and c');
+    });
+
+    it('is empty for a step that waits on nothing', () => {
+        expect(waitsOn(step('acme/app', 'now'), 'and')).toBe('');
     });
 });
 

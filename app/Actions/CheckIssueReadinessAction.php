@@ -41,6 +41,8 @@ class CheckIssueReadinessAction
         $ready = ReadinessCriteria::ready($criteria);
         [$questions, $suggestions, $kinds, $repositories] = $this->questions($verdict, $issue);
 
+        $plan = $this->repositories($verdict['repositories'] ?? null, $issue);
+
         $issue->forceFill(['readiness' => [
             'ready' => $ready,
             'can_start' => ReadinessCriteria::canStart($criteria),
@@ -53,7 +55,8 @@ class CheckIssueReadinessAction
             'question_kinds' => $kinds,
             'question_repositories' => $repositories,
             'advice' => ReadinessCriteria::advice($verdict['advice'] ?? null, $criteria),
-            'repositories' => $this->repositories($verdict['repositories'] ?? null, $issue),
+            'repositories' => $plan,
+            'repository_needs' => $this->repositoryNeeds($verdict['repositories'] ?? null, $verdict['repository_needs'] ?? null, $plan, $issue),
             'depends_on' => $this->dependsOn($verdict['depends_on'] ?? null, $issue),
             'fingerprint' => $issue->readinessFingerprint(),
             'related' => RelatedTickets::fingerprint($issue),
@@ -124,6 +127,42 @@ class CheckIssueReadinessAction
 
             if ($match !== null && ! in_array($match, $kept, true)) {
                 $kept[] = $match;
+            }
+        }
+
+        return $kept;
+    }
+
+    /**
+     * For each repository of the plan, the others of the plan it needs built
+     * first, paired with the check's repositories by position. A repository
+     * the check dropped (unknown) drops its needs with it; a need outside the
+     * plan, or on itself, is left out. Sent as an object: an empty map is {}.
+     *
+     * @param  list<string>  $plan
+     * @return array<string, list<string>>
+     */
+    private function repositoryNeeds(mixed $named, mixed $needs, array $plan, Issue $issue): array
+    {
+        $known = $this->knownRepositories($issue);
+        $needs = is_array($needs) ? array_values($needs) : [];
+        $kept = [];
+
+        foreach (is_array($named) ? array_values($named) : [] as $index => $repository) {
+            $repository = is_string($repository) ? ($known[strtolower(trim($repository))] ?? null) : null;
+
+            if ($repository === null || ! in_array($repository, $plan, true) || isset($kept[$repository])) {
+                continue;
+            }
+
+            $kept[$repository] = [];
+
+            foreach (is_array($needs[$index] ?? null) ? $needs[$index] : [] as $need) {
+                $need = is_string($need) ? ($known[strtolower(trim($need))] ?? null) : null;
+
+                if ($need !== null && $need !== $repository && in_array($need, $plan, true) && ! in_array($need, $kept[$repository], true)) {
+                    $kept[$repository][] = $need;
+                }
             }
         }
 

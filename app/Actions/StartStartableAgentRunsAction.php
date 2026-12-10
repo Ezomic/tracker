@@ -9,6 +9,7 @@ use App\Models\Issue;
 use App\Models\Project;
 use App\Models\User;
 use App\Services\GitHub\AgentRunFailed;
+use App\Support\AgentPlan;
 use Illuminate\Database\Eloquent\Collection;
 
 class StartStartableAgentRunsAction
@@ -17,9 +18,9 @@ class StartStartableAgentRunsAction
 
     /**
      * Start Claude on every backlog ticket of the project whose last readiness
-     * check says it can start, in board order. Each starts in the repository
-     * its plan goes on in, else in the given one. One failing ticket does not
-     * stop the rest.
+     * check says it can start, in board order. Each starts in the repositories
+     * of its plan that can start now, else in the given one. One failing
+     * ticket does not stop the rest.
      *
      * @return array{started: list<string>, failed: list<string>}
      */
@@ -34,7 +35,10 @@ class StartStartableAgentRunsAction
             $issue = Issue::query()->findOrFail($id);
 
             try {
-                $this->start->handle($issue, $user, $issue->nextAgentRepository() ?? $repository);
+                $plan = AgentPlan::startable($issue, again: true);
+                $plan === []
+                    ? $this->start->handle($issue, $user, $issue->nextAgentRepository() ?? $repository)
+                    : $this->start->startPlan($issue, $user, $plan);
                 $started[] = $issue->identifier;
             } catch (AgentRunFailed) {
                 $failed[] = $issue->identifier;

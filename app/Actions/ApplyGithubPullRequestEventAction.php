@@ -10,6 +10,7 @@ use App\Jobs\StartNextAgentRunJob;
 use App\Models\Issue;
 use App\Models\PullRequest;
 use App\Models\WorkflowState;
+use App\Support\AgentPlan;
 use App\Support\Cast;
 use App\Support\GithubIssueLookup;
 use App\Support\PullRequestPart;
@@ -44,7 +45,12 @@ class ApplyGithubPullRequestEventAction
         $this->record($issue, $repository, $payload);
 
         if (in_array($action, ['opened', 'reopened'], true)) {
-            $this->moveTo($issue, IssueStatus::InReview);
+            // A ticket Claude builds in several repositories goes to review
+            // once all of them are built; the last run to end moves it then.
+            if (AgentPlan::readyForReview($issue, $repository)) {
+                $this->moveTo($issue, IssueStatus::InReview);
+            }
+
             $issue->forceFill(['github_pr_url' => $prUrl])->save();
 
             $issue->recordActivity('pr_opened', ['url' => $prUrl, 'repository' => $repository]);
@@ -63,10 +69,10 @@ class ApplyGithubPullRequestEventAction
                 return;
             }
 
-            // Another pull request of the ticket in this repository is still
-            // open: the next step waits for it, so it builds on all of this one.
-            if ($issue->pullRequests()->where('repository', $repository)
-                ->whereIn('state', [PullRequestState::Open, PullRequestState::Draft])->exists()) {
+            // Another pull request of the ticket is still open, or Claude still
+            // builds part of it: the ticket is done only when all of it is merged.
+            if ($issue->pullRequests()->whereIn('state', [PullRequestState::Open, PullRequestState::Draft])->exists()
+                || AgentPlan::building($issue) !== []) {
                 return;
             }
 
@@ -130,8 +136,9 @@ class ApplyGithubPullRequestEventAction
 
     /**
      * The repository Claude goes on in, for a ticket Claude builds in several
-     * repositories in order (an API before the screen that calls it), when
-     * this merge finished one step of that plan and another is left.
+     * repositories, when this merge finished one step of that plan and one is
+     * left that has nothing open: a ticket started before repositories were
+     * started side by side, or a step whose run ended without a pull request.
      */
     private function nextStep(Issue $issue, string $merged): ?string
     {

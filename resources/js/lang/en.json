@@ -433,9 +433,14 @@
         "locked": "The title and description stay as they are until the run has ended, so they keep matching what Claude builds.",
         "busy": "Claude is building this ticket. Wait until its run has ended.",
         "plan": "Build plan",
-        "planDone": "Merged",
-        "planNow": "Claude starts here now",
-        "planLater": "Starts by itself once the {previous} pull request is merged",
+        "planState": {
+            "merged": "Merged",
+            "built": "Built: its pull request waits for review",
+            "building": "Claude is building this now",
+            "now": "Claude starts here now"
+        },
+        "planWaiting": "Starts by itself once {needs} is built",
+        "and": "and",
         "planOverride": "Start in another repository",
         "start": "Let AI build this ticket",
         "confirmTitle": "Let AI build this ticket?",
