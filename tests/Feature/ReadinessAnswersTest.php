@@ -59,6 +59,29 @@ it('works the accepted answers into the ticket text and leaves saving to the per
         ->and($improver->folded[0]['answers'])->toBe([['question' => 'Who may export?', 'answer' => 'Admins only.']]);
 });
 
+it('leaves the title heading Claude echoes out of the description, also copies an earlier fold left behind', function () {
+    [$user, $issue] = answerableTicket();
+    $heading = "# {$issue->identifier} Export to PDF";
+    $improver = fakeFolder("{$heading}\n\n## {$issue->identifier}  export to pdf\n\n## Goal\n\nExport the board.\n\n# {$issue->identifier} Export to PDF stays when it is not at the top.");
+
+    $this->actingAs($user)->postJson("/issues/{$issue->identifier}/readiness/answers", [
+        'description' => "{$heading}\n\n{$heading}\n\n## Goal\n\nExport the board.",
+        'answers' => [['question' => 'Who may export?', 'answer' => 'Admins only.']],
+    ])->assertOk()->assertExactJson(['description' => "## Goal\n\nExport the board.\n\n# {$issue->identifier} Export to PDF stays when it is not at the top."]);
+
+    expect(substr_count($improver->folded[0]['ticket'], $heading))->toBe(1);
+});
+
+it('keeps a first heading that is not the title', function () {
+    [$user, $issue] = answerableTicket();
+    fakeFolder("# Export to PDF and CSV\n\nBoth.");
+
+    $this->actingAs($user)->postJson("/issues/{$issue->identifier}/readiness/answers", [
+        'description' => 'Export.',
+        'answers' => [['question' => 'Which formats?', 'answer' => 'PDF and CSV.']],
+    ])->assertOk()->assertExactJson(['description' => "# Export to PDF and CSV\n\nBoth."]);
+});
+
 it('answers 502 when Claude fails, so the page can add the answers itself', function () {
     [$user, $issue] = answerableTicket();
     fakeFolder(new TicketImproveFailed('api_error'));
@@ -129,7 +152,7 @@ it('asks Claude to change only what the answers settle and to keep them as decis
     $sent = $body['messages'][0]['content'];
     expect($text)->toBe("## Doel\nExport.")
         ->and($body['model'])->toBe('claude-opus-5-5')
-        ->and($body['system'])->toContain('Decisions')->toContain('Keep everything else')
+        ->and($body['system'])->toContain('Decisions')->toContain('Keep everything else')->toContain('do not put it in the description')
         ->and(is_string($sent) ? $sent : json_encode($sent))->toContain("<ticket>\n# TRACK-1 Export")->toContain("<accepted_answers>\n- **Who may export?** Admins only.\n</accepted_answers>")
         ->and($body['output_config']['format']['schema']['required'])->toBe(['description']);
 });

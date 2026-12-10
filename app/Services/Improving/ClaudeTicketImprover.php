@@ -51,6 +51,7 @@ final class ClaudeTicketImprover implements TicketImprover
         Return the whole new description in Markdown:
         - Change only what the answers settle. Where the description says something an answer replaces or contradicts (a section, a line, an acceptance criterion, the scope), rewrite or remove that text so it agrees with the answer. Remove open questions the answers answer, and the Open questions section when it ends up empty.
         - Keep everything else as it is, word for word: other sections, headings, image links, checklists and their ticks.
+        - The first line inside <ticket>, a heading with the ticket's identifier and title, only tells you which ticket it is: do not put it in the description.
         - Keep a section headed Decisions (Beslissingen in Dutch) at the end, and add each answer to it as a bullet "- **question** answer". Keep the decisions already there, except one a new answer replaces, and do not list the same decision twice.
         - Write in the language of the ticket. Do not add requirements, names or numbers the ticket and the answers do not give.
         TEXT;

@@ -8,6 +8,7 @@ use App\Models\Issue;
 use App\Services\Improving\TicketImproveFailed;
 use App\Services\Improving\TicketImprover;
 use App\Support\ClaudeUsageTag;
+use App\Support\TicketText;
 
 class FoldReadinessAnswersAction
 {
@@ -25,8 +26,9 @@ class FoldReadinessAnswersAction
      */
     public function handle(Issue $issue, string $description, array $answers): string
     {
-        $ticket = "# {$issue->identifier} {$issue->title}\n\n{$description}";
+        // Copies an earlier fold left behind go too, so the text heals on its next fold.
+        $ticket = "# {$issue->identifier} {$issue->title}\n\n".TicketText::withoutTitleHeading($issue, $description);
 
-        return $this->improver->fold($ticket, $answers, ClaudeUsageTag::for(ClaudeUsageTag::IMPROVE, $issue->project));
+        return TicketText::withoutTitleHeading($issue, $this->improver->fold($ticket, $answers, ClaudeUsageTag::for(ClaudeUsageTag::IMPROVE, $issue->project)));
     }
 }

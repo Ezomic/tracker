@@ -52,6 +52,25 @@ it('returns a proposal without changing the ticket', function () {
         ->and($improver->tickets[0])->toContain('Export to PDF')->toContain('Add an export button.');
 });
 
+it('leaves the title heading out of the proposal', function () {
+    [$user, $issue] = improvableTicket();
+    fakeImprover("# {$issue->identifier} Export to PDF\n\n## Goal\nExport the board.");
+
+    $this->actingAs($user)->postJson("/issues/{$issue->identifier}/improve")
+        ->assertOk()
+        ->assertExactJson(['description' => "## Goal\nExport the board."]);
+});
+
+it('recognises a title heading with regex characters and extra spaces, and keeps other text', function () {
+    [$user, $issue] = improvableTicket();
+    $issue->update(['title' => 'Fix (a) + b? [1/2]']);
+    fakeImprover("  ###  {$issue->identifier}   fix (a)  + b? [1/2]  \n\nBody.\n\nFix (a) + b? [1/2]");
+
+    $this->actingAs($user)->postJson("/issues/{$issue->identifier}/improve")
+        ->assertOk()
+        ->assertExactJson(['description' => "Body.\n\nFix (a) + b? [1/2]"]);
+});
+
 it('sends what the last check found missing along', function () {
     [$user, $issue] = improvableTicket();
     $issue->forceFill(['readiness' => [

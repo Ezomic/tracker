@@ -47,6 +47,25 @@ final class TicketText
     }
 
     /**
+     * A description without the "# PB-1 Title" heading Claude is shown above
+     * it. Claude sometimes hands it back as part of the description, and each
+     * rewrite then stacked one more copy on top, so every copy at the start
+     * goes, at any heading level, also when spaced or cased differently.
+     */
+    public static function withoutTitleHeading(Issue $issue, string $description): string
+    {
+        $heading = '/\A\s*#{1,6}[ \t]*'.preg_quote($issue->identifier, '/').'[ \t]+'
+            .implode('\s+', array_map(fn (string $word): string => preg_quote($word, '/'), preg_split('/\s+/', trim($issue->title)) ?: []))
+            .'[ \t]*(\R|\z)/iu';
+
+        do {
+            $description = (string) preg_replace($heading, '', $description, 1, $count);
+        } while ($count > 0);
+
+        return trim($description);
+    }
+
+    /**
      * The project's shared facts, as a closing section, or null when it has none.
      */
     public static function projectContext(Project $project): ?string

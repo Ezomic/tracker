@@ -23,7 +23,7 @@ class ImproveIssueAction
      */
     public function handle(Issue $issue): string
     {
-        return $this->improver->improve($this->ticket($issue), ClaudeUsageTag::for(ClaudeUsageTag::IMPROVE, $issue->project), TicketImages::for($issue));
+        return TicketText::withoutTitleHeading($issue, $this->improver->improve($this->ticket($issue), ClaudeUsageTag::for(ClaudeUsageTag::IMPROVE, $issue->project), TicketImages::for($issue)));
     }
 
     /**
