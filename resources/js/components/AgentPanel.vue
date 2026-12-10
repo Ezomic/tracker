@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { Link, router, usePage } from '@inertiajs/vue3';
-import { Bot } from '@lucide/vue';
+import { Bot, Circle, CircleCheck, CirclePlay } from '@lucide/vue';
 import { computed, ref, watch } from 'vue';
 import { Button } from '@/components/ui/button';
 import {
@@ -28,6 +28,7 @@ import {
     gainMessage,
     requestAgentContext,
 } from '@/lib/agentContext';
+import { planSteps, repositoryName } from '@/lib/agentPlan';
 import { show } from '@/routes/issues';
 import { context as contextRoute, store } from '@/routes/issues/agent';
 import type { IssueReadiness } from '@/types';
@@ -47,6 +48,22 @@ const contextError = computed(() => page.props.errors?.context);
 const open = ref(false);
 const starting = ref(false);
 const chosen = ref(props.repository);
+// The readiness check's order of repositories, around where Claude starts.
+const steps = computed(() =>
+    planSteps(props.readiness?.repositories ?? [], props.repository),
+);
+// Picking another repository is an override of the plan, so it stays out of
+// sight unless asked for; without a plan the picker shows as before.
+const overriding = ref(false);
+const picking = computed(
+    () =>
+        props.repositories.length > 1 &&
+        (steps.value === null || overriding.value),
+);
+
+function override(): void {
+    overriding.value = true;
+}
 const {
     text: context,
     drafting,
@@ -70,7 +87,17 @@ function draftIfAllowed(): void {
     }
 }
 
-watch(open, (isOpen) => (isOpen ? draftIfAllowed() : stopDrafting()));
+watch(open, (isOpen) => {
+    if (isOpen) {
+        draftIfAllowed();
+
+        return;
+    }
+
+    stopDrafting();
+    overriding.value = false;
+    chosen.value = props.repository;
+});
 watch(chosen, draftIfAllowed);
 // A newer check changes what the draft and its scores rest on: an untouched
 // draft goes, so the next open drafts against the new check.
@@ -131,7 +158,72 @@ function start(): void {
                         {{ $t('agent.confirmBody', { repository: chosen }) }}
                     </DialogDescription>
                 </DialogHeader>
-                <div v-if="repositories.length > 1" class="grid gap-2">
+                <div
+                    v-if="steps && !overriding"
+                    class="grid gap-2"
+                    data-test="agent-plan"
+                >
+                    <Label>{{ $t('agent.plan') }}</Label>
+                    <ol class="grid gap-1.5 text-sm">
+                        <li
+                            v-for="(step, index) in steps"
+                            :key="step.repository"
+                            class="flex items-start gap-2"
+                            :data-plan-state="step.state"
+                        >
+                            <CircleCheck
+                                v-if="step.state === 'done'"
+                                class="mt-0.5 size-4 shrink-0 text-emerald-600 dark:text-emerald-400"
+                            />
+                            <CirclePlay
+                                v-else-if="step.state === 'now'"
+                                class="mt-0.5 size-4 shrink-0 text-primary"
+                            />
+                            <Circle
+                                v-else
+                                class="mt-0.5 size-4 shrink-0 text-muted-foreground"
+                            />
+                            <span class="grid">
+                                <span
+                                    :class="
+                                        step.state === 'now'
+                                            ? 'font-medium'
+                                            : 'text-muted-foreground'
+                                    "
+                                >
+                                    {{ step.repository }}
+                                </span>
+                                <span class="text-xs text-muted-foreground">
+                                    <template v-if="step.state === 'done'">{{
+                                        $t('agent.planDone')
+                                    }}</template>
+                                    <template
+                                        v-else-if="step.state === 'now'"
+                                        >{{ $t('agent.planNow') }}</template
+                                    >
+                                    <template v-else>{{
+                                        $t('agent.planLater', {
+                                            previous: repositoryName(
+                                                steps[index - 1].repository,
+                                            ),
+                                        })
+                                    }}</template>
+                                </span>
+                            </span>
+                        </li>
+                    </ol>
+                    <Button
+                        v-if="repositories.length > 1"
+                        variant="link"
+                        size="sm"
+                        class="h-auto justify-self-start px-0 text-xs text-muted-foreground"
+                        data-test="agent-plan-override"
+                        @click="override"
+                    >
+                        {{ $t('agent.planOverride') }}
+                    </Button>
+                </div>
+                <div v-if="picking" class="grid gap-2">
                     <Label :for="`agent-repository-${identifier}`">{{
                         $t('agent.repository')
                     }}</Label>
