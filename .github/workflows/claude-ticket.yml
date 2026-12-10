@@ -380,5 +380,5 @@ jobs:
         run: |
           [[ "$PR" =~ ^[0-9]+$ ]] || exit 1
           if [ ! -s "$REVIEW" ]; then echo "No review written."; exit 0; fi
-          { cat "$REVIEW"; echo; echo "---"; echo "_Automatic second review of commit ${SHA}. Advice only: it read text written from the ticket, which can steer it._"; } > "$RUNNER_TEMP/comment.md"
+          { cat "$REVIEW"; echo; echo "---"; echo "_Automatic second review of the whole pull request, as of commit ${SHA} (later pushes are not included). Advice only: it read text written from the ticket, which can steer it._"; } > "$RUNNER_TEMP/comment.md"
           gh pr comment "$PR" -R "$GITHUB_REPOSITORY" --body-file "$RUNNER_TEMP/comment.md"
