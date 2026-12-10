@@ -103,3 +103,24 @@ it('shows the repository plan when starting Claude, with another repository behi
         ->assertDontSee('Build plan')
         ->assertNoJavascriptErrors();
 });
+
+it('narrows the board to the ticket number typed in', function () {
+    $project = Project::factory()->create(['key' => 'THI', 'name' => 'Acme Software']);
+    $user = member($project);
+    $first = (new CreateIssueAction)->handle($project, 'Rotate the deploy token', IssueType::Fix);
+    $second = (new CreateIssueAction)->handle($project, 'Export the board', IssueType::Feature);
+
+    $this->actingAs($user);
+
+    visit('/THI/board')
+        ->assertSee('Rotate the deploy token')
+        ->assertSee('Export the board')
+        ->type('@board-ticket-filter', $second->identifier)
+        ->assertSee('Export the board')
+        ->assertDontSee('Rotate the deploy token')
+        ->keys('@board-ticket-filter', 'Escape')
+        ->assertSee('Rotate the deploy token')
+        ->assertNoJavascriptErrors();
+
+    expect($first->identifier)->toBe('THI-1');
+});
