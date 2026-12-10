@@ -72,12 +72,13 @@ it('leaves runs off the board and the list', function (string $url) {
 it('sends the runs in the API', function () {
     $issue = runTicket();
     runAt($issue, '2026-12-10 09:00:00', 'agent_started', ['url' => 'https://github.com/acme/app/actions/runs/1', 'run_id' => 1, 'repository' => 'acme/app']);
+    runAt($issue, '2026-12-10 09:04:00', 'agent_finished', ['url' => 'https://github.com/acme/app/actions/runs/1', 'run_id' => 1, 'conclusion' => 'success']);
     $issue->recordActivity('comment', ['body' => 'Not a run.']);
 
     $this->actingAs(member($issue->project), 'sanctum')
         ->getJson("/api/issues/{$issue->identifier}")
         ->assertOk()
         ->assertJsonPath('agent_runs', [
-            ['url' => 'https://github.com/acme/app/actions/runs/1', 'repository' => 'acme/app', 'started_at' => '2026-12-10T09:00:00+00:00', 'state' => 'running', 'finished_at' => null],
+            ['url' => 'https://github.com/acme/app/actions/runs/1', 'repository' => 'acme/app', 'started_at' => '2026-12-10T09:00:00+00:00', 'state' => 'success', 'finished_at' => '2026-12-10T09:04:00+00:00'],
         ]);
 });

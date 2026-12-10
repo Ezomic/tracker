@@ -354,12 +354,13 @@
         "commits": "Commits",
         "pullRequest": "Pull request",
         "agentRun": "Dev agent run",
+        "agentRunFinishedAt": "Beëindigd {time}",
         "agentRunState": {
             "running": "Bezig",
             "success": "Klaar",
             "failure": "Mislukt",
             "stopped": "Gestopt",
-            "ended": "Afgelopen"
+            "ended": "Beëindigd"
         },
         "pullRequestState": {
             "open": "Open",
