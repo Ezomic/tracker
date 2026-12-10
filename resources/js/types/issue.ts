@@ -1,3 +1,4 @@
+import type { ActiveAgentRun } from '@/lib/agentProgress';
 import type { AgentRunSummary } from '@/lib/agentRuns';
 import type { PullRequestSummary } from '@/lib/pullRequests';
 
@@ -117,6 +118,8 @@ export interface Issue {
     pullRequests?: PullRequestSummary[] | null;
     /** The dev agent runs, oldest first; only on the issue page. */
     agentRuns?: AgentRunSummary[] | null;
+    /** The run building the ticket now, which locks its title and description. */
+    activeAgentRun?: ActiveAgentRun | null;
     project: {
         key: string;
         name: string;

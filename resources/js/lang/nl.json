@@ -419,6 +419,12 @@
         "delete": "Reactie verwijderen"
     },
     "agent": {
+        "building": "Claude bouwt dit ticket in {repository} ({minutes} min)",
+        "openRun": "Run openen op GitHub",
+        "workingOn": "Nu: {job} · {step}",
+        "progressUnreadable": "GitHub kon net niet worden gelezen; opnieuw proberen.",
+        "locked": "Titel en beschrijving blijven zoals ze zijn tot de run klaar is, zodat ze passen bij wat Claude bouwt.",
+        "busy": "Claude bouwt dit ticket. Wacht tot de run klaar is.",
         "plan": "Bouwplan",
         "planDone": "Gemerged",
         "planNow": "Claude begint hier nu",

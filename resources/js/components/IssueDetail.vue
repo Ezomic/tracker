@@ -20,6 +20,7 @@ import { useDebounceFn } from '@vueuse/core';
 import { computed, reactive, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import AgentPanel from '@/components/AgentPanel.vue';
+import AgentProgress from '@/components/AgentProgress.vue';
 import AgentRunList from '@/components/AgentRunList.vue';
 import AutoTextarea from '@/components/AutoTextarea.vue';
 import DescriptionHistory from '@/components/DescriptionHistory.vue';
@@ -239,6 +240,8 @@ function descriptionImage(src: string): string {
 // thing and the next check finds no conflict. When that fails, or the text
 // changed while Claude worked, they are listed under the decisions heading as
 // before. Either way a new check follows, which also clears the waiting state.
+// The run building the ticket now: its title and description stay as they are.
+const building = computed(() => props.issue.activeAgentRun ?? null);
 const answering = ref(false);
 const answerError = ref<string | null>(null);
 
@@ -715,6 +718,8 @@ const statusDot: Record<Issue['status'], string> = {
                     <div class="grid gap-1.5">
                         <Input
                             v-model="form.title"
+                            :readonly="building !== null"
+                            data-test="issue-title"
                             required
                             class="h-auto border-0 bg-transparent px-0 py-0 text-xl font-medium shadow-none focus-visible:ring-0 dark:bg-transparent"
                         />
@@ -758,7 +763,7 @@ const statusDot: Record<Issue['status'], string> = {
                             <DescriptionHistory
                                 v-if="(descriptionRevisions ?? []).length > 0"
                                 :revisions="descriptionRevisions ?? []"
-                                :can-restore="canArchive"
+                                :can-restore="canArchive && building === null"
                                 @restore="
                                     (text) =>
                                         replaceDescription(
@@ -779,7 +784,14 @@ const statusDot: Record<Issue['status'], string> = {
                                     : 'preview'
                             "
                             :image-url="descriptionImage"
+                            :readonly="building !== null"
                         />
+                        <p
+                            v-if="building !== null"
+                            class="text-xs text-muted-foreground"
+                        >
+                            {{ $t('agent.locked') }}
+                        </p>
                         <InputError :message="errors.description" />
                     </div>
 
@@ -1388,6 +1400,11 @@ const statusDot: Record<Issue['status'], string> = {
             <div
                 class="mx-auto flex w-full max-w-3xl flex-col gap-6 p-4 lg:p-6"
             >
+                <AgentProgress
+                    v-if="building !== null"
+                    :identifier="issue.identifier"
+                    :run="building"
+                />
                 <ReadinessPanel
                     v-if="showReadiness"
                     :identifier="issue.identifier"
@@ -1396,6 +1413,7 @@ const statusDot: Record<Issue['status'], string> = {
                     :description="form.description"
                     :answering="answering"
                     :answer-error="answerError"
+                    :locked="building !== null"
                     @improved="
                         (text) =>
                             replaceDescription(text, 'before_improve', true)
@@ -1410,6 +1428,7 @@ const statusDot: Record<Issue['status'], string> = {
                     :readiness="readiness ?? null"
                     :can-draft="canCheckReadiness ?? false"
                     :blockers="openBlockers(issue.links)"
+                    :busy="building !== null"
                 />
             </div>
         </TabsContent>

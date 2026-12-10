@@ -6,6 +6,7 @@ use App\Actions\CreateIssueAction;
 use App\Enums\IssueType;
 use App\Enums\OrganizationRole;
 use App\Models\Project;
+use Illuminate\Support\Facades\Http;
 
 it('keeps the Claude features on an AI tab that the URL remembers', function () {
     config()->set('services.anthropic.key', 'test-key');
@@ -123,4 +124,37 @@ it('narrows the board to the ticket number typed in', function () {
         ->assertNoJavascriptErrors();
 
     expect($first->identifier)->toBe('THI-1');
+});
+
+it('shows a running build on the AI tab and locks the ticket while it runs', function () {
+    config()->set('services.anthropic.key', 'test-key');
+    config()->set('services.github.agent_token', 'ghp-test');
+    [$organization, $user] = organizationWith(OrganizationRole::Owner);
+    $organization->forceFill(['ai_drafting_enabled' => true])->save();
+    trustForDocsSync($organization);
+    $project = projectInOrganization($organization, $user, [
+        'key' => 'THI',
+        'claude_enabled' => true,
+        'github_repos' => ['https://github.com/Acme/admin'],
+        'agent_repo' => 'https://github.com/Acme/admin',
+    ]);
+    $issue = (new CreateIssueAction)->handle($project, 'Rotate the deploy token', IssueType::Fix);
+    $issue->recordActivity('agent_started', ['url' => 'https://github.com/Acme/admin/actions/runs/7', 'run_id' => 7, 'repository' => 'acme/admin', 'moved' => false, 'branch' => 'feature/x'], $user->id);
+    Http::fake(['api.github.com/repos/acme/admin/actions/runs/7/jobs*' => Http::response(['jobs' => [
+        ['name' => 'build', 'status' => 'in_progress', 'conclusion' => null, 'steps' => [
+            ['name' => 'Build the work item with Claude', 'status' => 'in_progress', 'conclusion' => null],
+        ]],
+    ]])]);
+
+    $this->actingAs($user);
+
+    visit("/issues/{$issue->identifier}?tab=ai")
+        ->assertVisible('@agent-progress')
+        ->assertSee('Claude is building this ticket in admin')
+        ->assertSee('Build the work item with Claude')
+        ->assertVisible('@agent-busy')
+        ->assertAttribute('@agent-start', 'disabled', '')
+        ->click('@issue-tab-details')
+        ->assertAttribute('@issue-title', 'readonly', '')
+        ->assertNoJavascriptErrors();
 });
