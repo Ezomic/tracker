@@ -6,7 +6,6 @@ import {
     FileText,
     GitBranch,
     GitCommit,
-    GitPullRequest,
     Trash2,
 } from '@lucide/vue';
 import { computed, ref } from 'vue';
@@ -17,6 +16,7 @@ import InputError from '@/components/InputError.vue';
 import IssueAttachments from '@/components/IssueAttachments.vue';
 import LabelBadge from '@/components/LabelBadge.vue';
 import MarkdownEditor from '@/components/MarkdownEditor.vue';
+import PullRequestList from '@/components/PullRequestList.vue';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -598,16 +598,10 @@ const statusDot: Record<Issue['status'], string> = {
                         {{ $t('issue.commits') }}
                     </a>
 
-                    <a
-                        v-if="issue.githubPrUrl"
-                        :href="issue.githubPrUrl"
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        class="inline-flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground"
-                    >
-                        <GitPullRequest class="size-4 shrink-0" />
-                        {{ $t('issue.pullRequest') }}
-                    </a>
+                    <PullRequestList
+                        :pull-requests="issue.pullRequests"
+                        :legacy-url="issue.githubPrUrl"
+                    />
                 </div>
             </aside>
         </div>

@@ -41,6 +41,7 @@ use App\Models\Note;
 use App\Models\Organization;
 use App\Models\Project;
 use App\Models\ProjectType;
+use App\Models\PullRequest;
 use App\Models\SavedView;
 use App\Models\User;
 use App\Models\WorkflowState;
@@ -199,6 +200,7 @@ class IssueController extends Controller
             'children' => fn (Relation $query) => $query->orderBy('number'),
             'comments' => fn (Relation $query) => $query->with('user')->orderBy('created_at')->orderBy('id'),
             'links' => fn (Relation $query) => $query->with('relatedIssue')->orderBy('relation')->orderBy('id'),
+            'pullRequests',
             'activities' => fn (Relation $query) => $query->with('user')->orderBy('created_at')->orderBy('id'),
             'commits' => fn (Relation $query) => $query->orderBy('committed_at')->orderBy('id'),
         ]);
@@ -764,6 +766,10 @@ class IssueController extends Controller
             'branchUrl' => $repoBase !== null ? $repoBase.'/tree/'.$issue->branch_name : null,
             'commitsUrl' => $repoBase !== null ? $repoBase.'/commits/'.$issue->branch_name : null,
             'githubPrUrl' => $issue->github_pr_url,
+            // Only where they were loaded (the issue page), so lists stay one query.
+            'pullRequests' => $issue->relationLoaded('pullRequests')
+                ? $issue->pullRequests->map(fn (PullRequest $pullRequest): array => $pullRequest->toPayload())->values()->all()
+                : null,
             'project' => [
                 'key' => $issue->project->key,
                 'name' => $issue->project->name,

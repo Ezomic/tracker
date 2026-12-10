@@ -11,7 +11,6 @@ import {
     FileText,
     GitBranch,
     GitCommit,
-    GitPullRequest,
     Pencil,
     Plus,
     Sparkles,
@@ -28,6 +27,7 @@ import IssueAttachments from '@/components/IssueAttachments.vue';
 import IssuePropertyBar from '@/components/IssuePropertyBar.vue';
 import LabelBadge from '@/components/LabelBadge.vue';
 import MarkdownEditor from '@/components/MarkdownEditor.vue';
+import PullRequestList from '@/components/PullRequestList.vue';
 import ReadinessPanel from '@/components/ReadinessPanel.vue';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
@@ -1331,16 +1331,10 @@ const statusDot: Record<Issue['status'], string> = {
                             {{ $t('issue.commits') }}
                         </a>
 
-                        <a
-                            v-if="issue.githubPrUrl"
-                            :href="issue.githubPrUrl"
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            class="inline-flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground"
-                        >
-                            <GitPullRequest class="size-4 shrink-0" />
-                            {{ $t('issue.pullRequest') }}
-                        </a>
+                        <PullRequestList
+                            :pull-requests="issue.pullRequests"
+                            :legacy-url="issue.githubPrUrl"
+                        />
                     </div>
                 </aside>
             </div>

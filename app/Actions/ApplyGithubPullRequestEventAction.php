@@ -5,8 +5,10 @@ declare(strict_types=1);
 namespace App\Actions;
 
 use App\Enums\IssueStatus;
+use App\Enums\PullRequestState;
 use App\Jobs\StartNextAgentRunJob;
 use App\Models\Issue;
+use App\Models\PullRequest;
 use App\Models\WorkflowState;
 use App\Support\Cast;
 use App\Support\GithubIssueLookup;
@@ -38,6 +40,8 @@ class ApplyGithubPullRequestEventAction
         // forBranch found the issue, so the repository is a linked one's name.
         $repository = strtolower(Cast::string(data_get($payload, 'repository.full_name')));
 
+        $this->record($issue, $repository, $payload);
+
         if (in_array($action, ['opened', 'reopened'], true)) {
             $this->moveTo($issue, IssueStatus::InReview);
             $issue->forceFill(['github_pr_url' => $prUrl])->save();
@@ -61,6 +65,52 @@ class ApplyGithubPullRequestEventAction
 
             $this->moveTo($issue, IssueStatus::Done);
         }
+    }
+
+    /**
+     * Keep the pull request's state as GitHub last reported it, for every
+     * event about it: opened, drafted, ready, edited, closed or merged.
+     *
+     * @param  array<string, mixed>  $payload
+     */
+    private function record(Issue $issue, string $repository, array $payload): void
+    {
+        $number = data_get($payload, 'pull_request.number');
+        $url = data_get($payload, 'pull_request.html_url');
+
+        if (! is_int($number) || ! is_string($url)) {
+            return;
+        }
+
+        $title = data_get($payload, 'pull_request.title');
+
+        PullRequest::query()->updateOrCreate(
+            ['repository' => $repository, 'number' => $number],
+            [
+                'issue_id' => $issue->id,
+                'url' => $url,
+                'title' => is_string($title) ? $title : null,
+                'state' => $this->state($payload),
+            ],
+        );
+    }
+
+    /**
+     * @param  array<string, mixed>  $payload
+     */
+    private function state(array $payload): PullRequestState
+    {
+        if (data_get($payload, 'pull_request.merged') === true) {
+            return PullRequestState::Merged;
+        }
+
+        if (data_get($payload, 'pull_request.state') === 'closed') {
+            return PullRequestState::Closed;
+        }
+
+        return data_get($payload, 'pull_request.draft') === true
+            ? PullRequestState::Draft
+            : PullRequestState::Open;
     }
 
     /**

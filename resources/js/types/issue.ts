@@ -1,3 +1,5 @@
+import type { PullRequestSummary } from '@/lib/pullRequests';
+
 export interface IssueUser {
     id: number;
     name: string;
@@ -106,6 +108,8 @@ export interface Issue {
     branchUrl: string | null;
     commitsUrl: string | null;
     githubPrUrl: string | null;
+    /** Every pull request for the ticket with its state; only on the issue page. */
+    pullRequests?: PullRequestSummary[] | null;
     project: {
         key: string;
         name: string;

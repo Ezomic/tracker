@@ -255,6 +255,16 @@ class Issue extends Model
     }
 
     /**
+     * The ticket's pull requests, oldest first: one per repository it was built in.
+     *
+     * @return HasMany<PullRequest, $this>
+     */
+    public function pullRequests(): HasMany
+    {
+        return $this->hasMany(PullRequest::class)->orderBy('id');
+    }
+
+    /**
      * Links out of this issue. Both directions of a pair are stored, so this
      * alone answers "what does this relate to" without a union.
      *
