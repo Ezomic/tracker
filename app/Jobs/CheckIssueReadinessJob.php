@@ -76,7 +76,7 @@ class CheckIssueReadinessJob implements ShouldBeUniqueUntilProcessing, ShouldQue
             return;
         }
 
-        if ($issue->readiness !== null && $issue->readiness['fingerprint'] === $issue->readinessFingerprint()) {
+        if ($issue->readinessCurrent()) {
             return;
         }
 

@@ -11,6 +11,7 @@ use App\Enums\IssueType;
 use App\Enums\OrganizationRole;
 use App\Observers\IssueObserver;
 use App\Support\Cast;
+use App\Support\RelatedTickets;
 use Database\Factories\IssueFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\ObservedBy;
@@ -45,7 +46,7 @@ use Illuminate\Support\Str;
  * @property string|null $azure_board
  * @property int|null $azure_rev
  * @property array{title: string, description: string|null, description_hash: string|null, state: string, parent: int|null, board: string}|null $azure_synced
- * @property array{ready: bool, can_start?: bool, score?: int|null, criteria?: array<string, string>, summary: string, missing: list<string>, questions: list<string>, suggestions?: list<string>, advice?: array<string, string>, repositories?: list<string>, fingerprint: string, checked_at: string, checked_by: int|null, posted: bool}|null $readiness
+ * @property array{ready: bool, can_start?: bool, score?: int|null, criteria?: array<string, string>, summary: string, missing: list<string>, questions: list<string>, suggestions?: list<string>, advice?: array<string, string>, repositories?: list<string>, fingerprint: string, related?: string, checked_at: string, checked_by: int|null, posted: bool}|null $readiness
  * @property IssuePriority $priority
  * @property IssueStatus $status
  * @property int|null $workflow_state_id
@@ -370,6 +371,40 @@ class Issue extends Model
         }
 
         return $merged;
+    }
+
+    /**
+     * Whether the last readiness check read something that has since changed:
+     * the ticket itself, or the status of a ticket it links to or names.
+     * Checks from before related tickets were read only compare the ticket.
+     */
+    public function readinessOutdated(): bool
+    {
+        $readiness = $this->readiness;
+
+        if ($readiness === null) {
+            return false;
+        }
+
+        if ($readiness['fingerprint'] !== $this->readinessFingerprint()) {
+            return true;
+        }
+
+        return isset($readiness['related']) && $readiness['related'] !== RelatedTickets::fingerprint($this);
+    }
+
+    /**
+     * Whether checking again would read exactly what the last check read. A
+     * check from before related tickets were read is never current, so one
+     * queued because a related ticket moved still runs.
+     */
+    public function readinessCurrent(): bool
+    {
+        $readiness = $this->readiness;
+
+        return $readiness !== null
+            && isset($readiness['related'])
+            && ! $this->readinessOutdated();
     }
 
     public function readinessFingerprint(): string

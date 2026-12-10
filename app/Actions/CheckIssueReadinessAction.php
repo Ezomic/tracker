@@ -10,6 +10,7 @@ use App\Services\Readiness\ReadinessChecker;
 use App\Services\Readiness\ReadinessCheckFailed;
 use App\Support\ClaudeUsageTag;
 use App\Support\ReadinessCriteria;
+use App\Support\RelatedTickets;
 use App\Support\TicketImages;
 use App\Support\TicketText;
 
@@ -51,6 +52,7 @@ class CheckIssueReadinessAction
             'advice' => ReadinessCriteria::advice($verdict['advice'] ?? null, $criteria),
             'repositories' => $this->repositories($verdict['repositories'] ?? null, $issue),
             'fingerprint' => $issue->readinessFingerprint(),
+            'related' => RelatedTickets::fingerprint($issue),
             'checked_at' => now()->toIso8601String(),
             'checked_by' => $user?->id,
             'posted' => false,

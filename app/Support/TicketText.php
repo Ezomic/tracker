@@ -10,7 +10,8 @@ use App\Models\Project;
 
 /**
  * A ticket written out as Markdown for Claude: title, description, parent epic,
- * the comment thread and the project's shared context.
+ * the comment thread, the tickets it links to or names, and the project's
+ * shared context.
  */
 final class TicketText
 {
@@ -28,6 +29,12 @@ final class TicketText
             $parts[] = "## Comments\n\n".$comments
                 ->map(fn (Comment $comment): string => '**'.($comment->user->name ?? $comment->author_name ?? 'A former member')."** ({$comment->created_at->toDateString()}):\n{$comment->body}")
                 ->implode("\n\n");
+        }
+
+        $related = RelatedTickets::section($issue);
+
+        if ($related !== null) {
+            $parts[] = $related;
         }
 
         $context = self::projectContext($issue->project);
