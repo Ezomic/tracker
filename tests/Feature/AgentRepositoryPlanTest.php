@@ -2,13 +2,17 @@
 
 declare(strict_types=1);
 
+use App\Actions\StartAgentRunAction;
 use App\Enums\IssueStatus;
 use App\Enums\OrganizationRole;
+use App\Enums\PullRequestState;
 use App\Models\Issue;
 use App\Models\Project;
+use App\Models\PullRequest;
 use App\Models\User;
 use App\Services\Readiness\ReadinessChecker;
 use Illuminate\Http\Client\Request;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Testing\TestResponse;
 use Inertia\Testing\AssertableInertia;
@@ -80,7 +84,7 @@ function mergePullRequest(Issue $issue, string $repository, int $number = 1): Te
     $body = (string) json_encode([
         'action' => 'closed',
         'repository' => ['full_name' => $repository],
-        'pull_request' => ['head' => ['ref' => $issue->branch_name], 'html_url' => "https://github.com/{$repository}/pull/{$number}", 'merged' => true],
+        'pull_request' => ['number' => $number, 'head' => ['ref' => $issue->branch_name], 'html_url' => "https://github.com/{$repository}/pull/{$number}", 'merged' => true],
     ]);
 
     return test()->call('POST', '/api/webhooks/github', [], [], [], [
@@ -205,4 +209,36 @@ it('puts the ticket back in the backlog when the next step cannot start', functi
     expect($issue->refresh()->status)->toBe(IssueStatus::Backlog)
         ->and($issue->activities()->where('type', 'agent_next_failed')->sole()->data)->toBe(['repository' => 'Acme/admin', 'reason' => 'missing'])
         ->and($issue->nextAgentRepository())->toBe('Acme/admin');
+});
+
+it('waits for the ticket\'s other open pull requests in the merged repository before the next step', function () {
+    [$user, , $issue] = twoRepoProject();
+    $issue->forceFill(['status' => IssueStatus::InReview, 'readiness' => plannedReadiness(['Acme/app', 'Acme/admin'])])->save();
+    $issue->recordActivity('agent_started', ['url' => 'u', 'run_id' => 11, 'repository' => 'acme/app', 'moved' => true], $user->id);
+    PullRequest::factory()->for($issue)->create(['repository' => 'acme/app', 'number' => 66, 'url' => 'https://github.com/Acme/app/pull/66', 'state' => PullRequestState::Open]);
+    fakeTwoRepoActions();
+
+    mergePullRequest($issue, 'Acme/app', 68)->assertNoContent();
+
+    expect(dispatchedRepositories())->toBe([])
+        ->and($issue->refresh()->status)->toBe(IssueStatus::InReview);
+
+    mergePullRequest($issue, 'Acme/app', 66)->assertNoContent();
+
+    expect(dispatchedRepositories())->toBe(['admin'])
+        ->and($issue->refresh()->status)->toBe(IssueStatus::InProgress);
+});
+
+it('leaves the ticket as it is when a run for it already started', function () {
+    [$user, , $issue] = twoRepoProject();
+    $issue->forceFill(['status' => IssueStatus::InProgress, 'readiness' => plannedReadiness(['Acme/app', 'Acme/admin'])])->save();
+    $issue->recordActivity('agent_started', ['url' => 'u', 'run_id' => 22, 'repository' => 'acme/admin', 'moved' => true], $user->id);
+    Cache::add("agent-run:{$issue->id}", true, StartAgentRunAction::LOCK_SECONDS);
+    Http::fake();
+
+    mergePullRequest($issue, 'Acme/app');
+
+    expect($issue->refresh()->status)->toBe(IssueStatus::InProgress)
+        ->and($issue->activities()->where('type', 'agent_next_failed')->exists())->toBeFalse();
+    Http::assertNothingSent();
 });
