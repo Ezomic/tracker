@@ -63,6 +63,13 @@ class ApplyGithubPullRequestEventAction
                 return;
             }
 
+            // Another pull request of the ticket in this repository is still
+            // open: the next step waits for it, so it builds on all of this one.
+            if ($issue->pullRequests()->where('repository', $repository)
+                ->whereIn('state', [PullRequestState::Open, PullRequestState::Draft])->exists()) {
+                return;
+            }
+
             $next = $this->nextStep($issue, $repository);
 
             if ($next !== null) {

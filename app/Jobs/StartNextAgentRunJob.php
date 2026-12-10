@@ -19,7 +19,8 @@ use Illuminate\Foundation\Queue\Queueable;
  * Starts Claude in the next repository of a ticket built in several, once the
  * pull request of the step before is merged. Off the webhook request: starting
  * a run calls GitHub twice. When it cannot start, the ticket goes back to the
- * backlog, where the build button goes on in that repository.
+ * backlog, where the build button goes on in that repository; unless a run for
+ * it started minutes ago (busy), which leaves the ticket as it is.
  */
 class StartNextAgentRunJob implements ShouldQueue
 {
@@ -45,6 +46,11 @@ class StartNextAgentRunJob implements ShouldQueue
 
             $start->handle($issue, $starter, $this->repository, startWork: true);
         } catch (AgentRunFailed $failed) {
+            // A run for this ticket started minutes ago: the step is under way.
+            if ($failed->getMessage() === 'busy') {
+                return;
+            }
+
             $issue->recordActivity('agent_next_failed', ['repository' => $this->repository, 'reason' => $failed->getMessage()]);
 
             $state = $resolve->handle($issue->project, IssueStatus::Backlog);
