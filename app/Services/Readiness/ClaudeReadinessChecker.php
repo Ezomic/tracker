@@ -29,6 +29,9 @@ final class ClaudeReadinessChecker implements ReadinessChecker
 
     private const int MAX_TOKENS = 4096;
 
+    /** Who answers a question: the developer (how to build it) or the product owner (what it must do). */
+    public const array QUESTION_KINDS = ['technical', 'domain'];
+
     private const string INSTRUCTIONS = <<<'TEXT'
         You check whether a ticket in an issue tracker is ready to be built. A developer (or a coding agent) will pick it up without being able to ask the person who wrote it, so it must say enough to build the right thing.
 
@@ -36,7 +39,7 @@ final class ClaudeReadinessChecker implements ReadinessChecker
 
         A ticket is ready when a developer knows what to change, what the result should look like, and how to tell it is done. For a bug that means what happens, what should happen instead, and where or how it shows up. Small, plain tickets ("fix the typo on the login page") are ready as they are: do not ask for detail the work does not need, and do not ask about implementation choices a developer can make on their own. What the project context settles counts as known: do not list it as missing or ask about it.
 
-        A section headed Decisions (Beslissingen in Dutch) holds answers the writer accepted to earlier questions. They are settled: never ask a question again that a decision answers, also not reworded. Where a decision conflicts with an image or with the rest of the ticket, name that conflict once under missing, saying which decision and what it conflicts with, and ask which one holds.
+        A section headed Decisions (Beslissingen in Dutch) holds answers the writer accepted to earlier questions. They are settled: never ask a question again that a decision answers, also not reworded. A decision is newer than the rest of the text and wins over it: where the rest of the ticket still says otherwise, that text is out of date, not a contradiction. Do not ask which one holds and do not lower a point for it; name it once under missing as text to bring in line, saying which text and which decision. Only two decisions that conflict with each other, or a decision that conflicts with an image, are a contradiction to ask about.
 
         Rate the ticket on a fixed checklist.
         TEXT.' '.ReadinessCriteria::CHECKLIST."\n\n".<<<'TEXT'
@@ -50,6 +53,8 @@ final class ClaudeReadinessChecker implements ReadinessChecker
         - missing: the information that is missing, one short item each. Empty when ready.
         - questions: concrete questions to the writer that would fill those gaps, one each. Empty when ready.
         - suggestions: for each question, in the same order, the answer you think most likely, in one or two short sentences the writer could accept as is. Base it on the ticket, its epic, its comments and the project context, and on common practice for this kind of feature. Use "" when nothing gives you a reasonable basis to guess, such as a name, number or business rule only the writer can know.
+        - question_kinds: for each question, in the same order, "technical" when it is about how to build it (the data model, the shape of an API, field names, paging, how to split the work, libraries, performance), which the developer decides, or "domain" when it is about what the product must do (business rules, what users see and the words used, who may do what, which data the business needs), which only the product owner can answer.
+        - question_repositories: for each question, in the same order, the repository from the section headed Repositories that the question is about, spelled as listed, or "" when it is not about one of them or no such section is given.
         - advice: for each checklist point rated "partial" or "missing", what the writer could add to the ticket to make it "met": the content itself, in one or two short sentences they could add as is, with your most likely guess filled in from the ticket, its epic, its comments, the project context and common practice for this kind of feature. Not a question and not an instruction ("Add the roles"), but the text to add ("Only project admins can export; members see the button disabled."). Use "" for points rated "met" or "n/a", and when nothing gives you a reasonable basis to guess, such as a name, number or business rule only the writer can know.
         - repositories: when the ticket ends with a section headed Repositories, the ones from that list this ticket needs changes in, in the order they must be built: one whose change another needs (such as an API the other calls) comes first. Use the project context to tell what each repository holds. Empty when no such section is given, or when nothing tells you where the work belongs.
         TEXT;
@@ -135,6 +140,8 @@ final class ClaudeReadinessChecker implements ReadinessChecker
                 'missing' => $list,
                 'questions' => $list,
                 'suggestions' => $list,
+                'question_kinds' => ['type' => 'array', 'items' => ['type' => 'string', 'enum' => self::QUESTION_KINDS]],
+                'question_repositories' => $list,
                 'advice' => [
                     'type' => 'object',
                     'properties' => array_fill_keys(ReadinessCriteria::KEYS, ['type' => 'string']),
@@ -143,7 +150,7 @@ final class ClaudeReadinessChecker implements ReadinessChecker
                 ],
                 'repositories' => $list,
             ],
-            'required' => ['criteria', 'summary', 'missing', 'questions', 'suggestions', 'advice', 'repositories'],
+            'required' => ['criteria', 'summary', 'missing', 'questions', 'suggestions', 'question_kinds', 'question_repositories', 'advice', 'repositories'],
             'additionalProperties' => false,
         ];
     }

@@ -74,7 +74,8 @@ it('sends the ticket with the instructions and a strict schema, and returns the 
         ->and($body['system'])->toContain('A section headed Related tickets lists the tickets this one links to or names')
         ->and($body['system'])->toContain('suggestions: for each question, in the same order')
         ->and($body['system'])->toContain('repositories: when the ticket ends with a section headed Repositories')
-        ->and($body['system'])->toContain('buildable: it can be built now, as one change')
+        ->and($body['system'])->toContain('buildable: it can be built now. A ticket may need changes in more than one repository')
+        ->and($body['system'])->toContain('never as separate tickets')
         ->and($body['system'])->toContain('They are settled: never ask a question again that a decision answers')
         ->and($body['output_config']['format']['schema']['additionalProperties'])->toBeFalse();
 });
