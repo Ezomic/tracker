@@ -68,7 +68,7 @@ import {
 } from '@/lib/issuePeople';
 import { issueTabFrom, urlWithIssueTab } from '@/lib/issueTab';
 import type { IssueTab } from '@/lib/issueTab';
-import { withDecisions } from '@/lib/readinessAnswers';
+import { requestFoldedAnswers, withDecisions } from '@/lib/readinessAnswers';
 import type { ReadinessAnswer } from '@/lib/readinessAnswers';
 import {
     archive,
@@ -87,7 +87,10 @@ import {
 } from '@/routes/issues/comments';
 import { store as storeRevision } from '@/routes/issues/description-revisions';
 import { destroy as destroyLink } from '@/routes/issues/links';
-import { store as checkReadiness } from '@/routes/issues/readiness';
+import {
+    answers as foldAnswers,
+    store as checkReadiness,
+} from '@/routes/issues/readiness';
 import type {
     DescriptionRevision,
     EpicOption,
@@ -231,12 +234,21 @@ function descriptionImage(src: string): string {
         : showAzureImage({ issue: props.issue.identifier, attachment }).url;
 }
 
-function addAnswers(answers: ReadinessAnswer[]): void {
-    const description = withDecisions(
-        form.description,
-        t('readiness.decisionsHeading'),
+// Claude works the answers into the text, so the ticket says one thing and
+// the next check finds no conflict; when that fails they are listed under the
+// decisions heading as before.
+async function addAnswers(answers: ReadinessAnswer[]): Promise<void> {
+    const folded = await requestFoldedAnswers(
+        foldAnswers({ issue: props.issue.identifier }).url,
         answers,
     );
+    const description =
+        folded ??
+        withDecisions(
+            form.description,
+            t('readiness.decisionsHeading'),
+            answers,
+        );
 
     if (description !== form.description) {
         void replaceDescription(description, 'before_answers', true);

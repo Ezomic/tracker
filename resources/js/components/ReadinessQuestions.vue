@@ -3,12 +3,23 @@ import { Check } from '@lucide/vue';
 import { computed, ref, watch } from 'vue';
 import { Button } from '@/components/ui/button';
 import type { ReadinessAnswer } from '@/lib/readinessAnswers';
+import { groupQuestions, repositoryName } from '@/lib/readinessQuestions';
 
 const props = defineProps<{
     questions: string[];
     suggestions: string[];
+    kinds?: string[];
+    repositories?: string[];
     canAnswer: boolean;
 }>();
+
+const groups = computed(() =>
+    groupQuestions(props.questions, props.kinds, props.repositories),
+);
+// Repository headings only help when the questions are about more than one.
+const showRepositories = computed(
+    () => new Set(groups.value.map((group) => group.repository)).size > 1,
+);
 
 const emit = defineEmits<{ answer: [answers: ReadinessAnswer[]] }>();
 
@@ -57,45 +68,70 @@ function toggle(index: number): void {
 </script>
 
 <template>
-    <ol class="grid gap-3">
-        <li
-            v-for="(question, index) in questions"
-            :key="`${index}-${question}`"
-            class="grid gap-1.5"
+    <section
+        v-for="group in groups"
+        :key="`${group.repository}-${group.kind}`"
+        class="grid gap-2"
+        :data-question-kind="group.kind"
+    >
+        <p
+            v-if="group.kind !== '' || (showRepositories && group.repository)"
+            class="text-xs font-medium text-muted-foreground"
         >
-            <p class="text-sm">{{ question }}</p>
-            <template v-if="canAnswer">
-                <textarea
-                    v-model="answers[index]"
-                    rows="2"
-                    :aria-label="$t('readiness.suggested')"
-                    :placeholder="$t('readiness.answerPlaceholder')"
-                    class="flex w-full rounded-md border border-input bg-transparent px-2.5 py-1.5 text-sm shadow-xs outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 dark:bg-input/30"
-                />
-                <Button
-                    size="sm"
-                    :variant="accepted[index] ? 'secondary' : 'outline'"
-                    class="justify-self-start"
-                    :aria-pressed="accepted[index]"
-                    :disabled="(answers[index] ?? '').trim() === ''"
-                    @click="toggle(index)"
-                >
-                    <Check v-if="accepted[index]" class="size-3.5" />
-                    {{
-                        accepted[index]
-                            ? $t('readiness.accepted')
-                            : $t('readiness.accept')
-                    }}
-                </Button>
+            <template v-if="showRepositories">
+                {{
+                    group.repository
+                        ? repositoryName(group.repository)
+                        : $t('readiness.wholeTicket')
+                }}<template v-if="group.kind !== ''"> · </template>
             </template>
-            <p
-                v-else-if="suggestions[index]"
-                class="text-sm text-muted-foreground"
+            <template v-if="group.kind === 'technical'">
+                {{ $t('readiness.kindTechnical') }}
+            </template>
+            <template v-else-if="group.kind === 'domain'">
+                {{ $t('readiness.kindDomain') }}
+            </template>
+        </p>
+        <ol class="grid gap-3">
+            <li
+                v-for="index in group.indices"
+                :key="`${index}-${questions[index]}`"
+                class="grid gap-1.5"
             >
-                {{ $t('readiness.suggested') }}: {{ suggestions[index] }}
-            </p>
-        </li>
-    </ol>
+                <p class="text-sm">{{ questions[index] }}</p>
+                <template v-if="canAnswer">
+                    <textarea
+                        v-model="answers[index]"
+                        rows="2"
+                        :aria-label="$t('readiness.suggested')"
+                        :placeholder="$t('readiness.answerPlaceholder')"
+                        class="flex w-full rounded-md border border-input bg-transparent px-2.5 py-1.5 text-sm shadow-xs outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 dark:bg-input/30"
+                    />
+                    <Button
+                        size="sm"
+                        :variant="accepted[index] ? 'secondary' : 'outline'"
+                        class="justify-self-start"
+                        :aria-pressed="accepted[index]"
+                        :disabled="(answers[index] ?? '').trim() === ''"
+                        @click="toggle(index)"
+                    >
+                        <Check v-if="accepted[index]" class="size-3.5" />
+                        {{
+                            accepted[index]
+                                ? $t('readiness.accepted')
+                                : $t('readiness.accept')
+                        }}
+                    </Button>
+                </template>
+                <p
+                    v-else-if="suggestions[index]"
+                    class="text-sm text-muted-foreground"
+                >
+                    {{ $t('readiness.suggested') }}: {{ suggestions[index] }}
+                </p>
+            </li>
+        </ol>
+    </section>
     <p v-if="canAnswer && sent" class="text-xs text-muted-foreground">
         {{ $t('readiness.answersAdded') }}
     </p>

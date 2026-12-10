@@ -30,6 +30,10 @@ export interface IssueReadiness {
     questions: string[];
     /** Claude's likely answer per question, at the same position; '' when it had no basis. */
     suggestions: string[];
+    /** Per question: 'technical' (the developer decides), 'domain' (ask the product owner), or '' for older checks. */
+    questionKinds: string[];
+    /** Per question: the repository it is about, or '' for the ticket as a whole. */
+    questionRepositories: string[];
     /** Per checklist point that is not met: text Claude suggests adding to the ticket. */
     advice: Record<string, string>;
     /** The repositories Claude builds it in, in order; empty when the check named none. */

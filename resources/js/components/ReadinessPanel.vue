@@ -245,6 +245,8 @@ const checkedAt = computed(() =>
                 <ReadinessQuestions
                     :questions="readiness.questions"
                     :suggestions="readiness.suggestions"
+                    :kinds="readiness.questionKinds"
+                    :repositories="readiness.questionRepositories"
                     :can-answer="canCheck"
                     @answer="(answers) => $emit('answered', answers)"
                 />
