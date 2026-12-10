@@ -353,6 +353,14 @@
         "development": "Ontwikkeling",
         "commits": "Commits",
         "pullRequest": "Pull request",
+        "agentRun": "Dev agent run",
+        "agentRunState": {
+            "running": "Bezig",
+            "success": "Klaar",
+            "failure": "Mislukt",
+            "stopped": "Gestopt",
+            "ended": "Afgelopen"
+        },
         "pullRequestState": {
             "open": "Open",
             "draft": "Concept",

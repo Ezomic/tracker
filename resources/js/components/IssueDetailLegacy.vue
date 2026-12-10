@@ -11,6 +11,7 @@ import {
 import { computed, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 import IssueController from '@/actions/App/Http/Controllers/IssueController';
+import AgentRunList from '@/components/AgentRunList.vue';
 import AutoTextarea from '@/components/AutoTextarea.vue';
 import InputError from '@/components/InputError.vue';
 import IssueAttachments from '@/components/IssueAttachments.vue';
@@ -602,6 +603,8 @@ const statusDot: Record<Issue['status'], string> = {
                         :pull-requests="issue.pullRequests"
                         :legacy-url="issue.githubPrUrl"
                     />
+
+                    <AgentRunList :runs="issue.agentRuns" />
                 </div>
             </aside>
         </div>
