@@ -267,11 +267,48 @@ class IssueController extends Controller
             'advice' => (object) ($readiness['advice'] ?? []),
             // The repositories it is built in, in order; empty when the check named none.
             'repositories' => ($readiness['repositories'] ?? []) === [] ? [] : $issue->agentRepositoryPlan(),
+            'blockerSuggestions' => $this->blockerSuggestions($issue, $readiness['depends_on'] ?? []),
             'checkedAt' => $readiness['checked_at'],
             'checkedBy' => User::query()->whereKey($readiness['checked_by'])->value('name'),
             'posted' => $readiness['posted'],
             'stale' => $issue->readinessOutdated(),
         ];
+    }
+
+    /**
+     * The tickets the check says this one waits on that a person could still
+     * link as blockers: open, not archived, and not linked to it in any way
+     * yet. Nothing is linked until someone clicks.
+     *
+     * @param  array<mixed>  $dependsOn
+     * @return list<array{identifier: string, title: string}>
+     */
+    private function blockerSuggestions(Issue $issue, array $dependsOn): array
+    {
+        if ($dependsOn === []) {
+            return [];
+        }
+
+        $linked = $issue->links->pluck('related_issue_id')->all();
+
+        $open = Issue::query()
+            ->where('project_id', $issue->project_id)
+            ->whereIn('identifier', $dependsOn)
+            ->whereKeyNot($issue->id)
+            ->whereNotIn('id', $linked)
+            ->whereNull('archived_at')
+            ->where('status', '!=', IssueStatus::Done->value)
+            ->pluck('title', 'identifier');
+
+        $suggestions = [];
+
+        foreach ($dependsOn as $identifier) {
+            if (is_string($identifier) && $open->has($identifier)) {
+                $suggestions[] = ['identifier' => $identifier, 'title' => Cast::string($open->get($identifier))];
+            }
+        }
+
+        return $suggestions;
     }
 
     /**

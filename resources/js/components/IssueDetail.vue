@@ -1411,6 +1411,7 @@ const statusDot: Record<Issue['status'], string> = {
                     :identifier="issue.identifier"
                     :readiness="readiness ?? null"
                     :can-check="canCheckReadiness ?? false"
+                    :can-link="canArchive"
                     :description="form.description"
                     :answering="answering"
                     :answer-error="answerError"

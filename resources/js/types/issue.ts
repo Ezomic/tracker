@@ -40,6 +40,8 @@ export interface IssueReadiness {
     advice: Record<string, string>;
     /** The repositories Claude builds it in, in order; empty when the check named none. */
     repositories: string[];
+    /** Tickets the check says this one waits on, open and not linked yet: offered as blocked-by links. */
+    blockerSuggestions: { identifier: string; title: string }[];
     checkedAt: string;
     checkedBy: string | null;
     /** The questions were already posted as a comment. */

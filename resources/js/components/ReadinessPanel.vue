@@ -12,6 +12,7 @@ import { computed, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import ImproveTicketDialog from '@/components/ImproveTicketDialog.vue';
 import ReadinessBadge from '@/components/ReadinessBadge.vue';
+import ReadinessBlockerSuggestions from '@/components/ReadinessBlockerSuggestions.vue';
 import ReadinessQuestions from '@/components/ReadinessQuestions.vue';
 import { Button } from '@/components/ui/button';
 import { Spinner } from '@/components/ui/spinner';
@@ -23,6 +24,8 @@ const props = defineProps<{
     identifier: string;
     readiness: IssueReadiness | null;
     canCheck: boolean;
+    /** May edit the ticket, so may link it to the tickets it waits on. */
+    canLink?: boolean;
     description: string;
     /** Claude is working accepted answers into the ticket. */
     answering?: boolean;
@@ -247,6 +250,12 @@ const checkedAt = computed(() =>
                     </div>
                 </li>
             </ul>
+
+            <ReadinessBlockerSuggestions
+                :identifier="identifier"
+                :suggestions="readiness.blockerSuggestions ?? []"
+                :can-link="canLink ?? false"
+            />
 
             <div v-if="readiness.missing.length > 0" class="grid gap-1">
                 <p class="text-xs font-medium text-muted-foreground">
