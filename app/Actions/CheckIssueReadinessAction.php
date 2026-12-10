@@ -54,6 +54,7 @@ class CheckIssueReadinessAction
             'question_repositories' => $repositories,
             'advice' => ReadinessCriteria::advice($verdict['advice'] ?? null, $criteria),
             'repositories' => $this->repositories($verdict['repositories'] ?? null, $issue),
+            'depends_on' => $this->dependsOn($verdict['depends_on'] ?? null, $issue),
             'fingerprint' => $issue->readinessFingerprint(),
             'related' => RelatedTickets::fingerprint($issue),
             'checked_at' => now()->toIso8601String(),
@@ -127,6 +128,34 @@ class CheckIssueReadinessAction
         }
 
         return $kept;
+    }
+
+    /**
+     * The tickets the check says this one waits on: only real tickets in the
+     * same project, never itself, spelled as stored, each once, in the check's
+     * order. They are only suggested as blockers; linking is left to a person.
+     *
+     * @return list<string>
+     */
+    private function dependsOn(mixed $named, Issue $issue): array
+    {
+        $wanted = [];
+
+        foreach (is_array($named) ? $named : [] as $identifier) {
+            $identifier = is_string($identifier) ? strtoupper(trim($identifier)) : '';
+
+            if (preg_match('/^[A-Z][A-Z0-9]*-\d+$/', $identifier) === 1 && $identifier !== $issue->identifier && ! in_array($identifier, $wanted, true)) {
+                $wanted[] = $identifier;
+            }
+        }
+
+        $existing = Issue::query()
+            ->where('project_id', $issue->project_id)
+            ->whereIn('identifier', $wanted)
+            ->pluck('identifier')
+            ->all();
+
+        return array_slice(array_values(array_filter($wanted, fn (string $identifier): bool => in_array($identifier, $existing, true))), 0, self::MAX_ITEMS);
     }
 
     /**
