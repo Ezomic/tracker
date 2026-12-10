@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 use App\Enums\IssueStatus;
 use App\Enums\OrganizationRole;
-use App\Enums\ProjectRole;
 use App\Models\Issue;
 use App\Models\User;
 use Illuminate\Support\Facades\Http;
@@ -38,7 +37,7 @@ function finishBuilding(Issue $issue): void
 }
 
 /** @return array<string, mixed> */
-function issueForm(Issue $issue, array $overrides = []): array
+function lockedIssueForm(Issue $issue, array $overrides = []): array
 {
     return [
         'title' => $issue->title,
@@ -80,7 +79,7 @@ it('keeps the title and description as they are while Claude builds the ticket',
 
     $this->actingAs($user)
         ->from("/issues/{$issue->identifier}")
-        ->patch("/issues/{$issue->identifier}", issueForm($issue, $change))
+        ->patch("/issues/{$issue->identifier}", lockedIssueForm($issue, $change))
         ->assertSessionHasErrors(array_keys($change));
 
     expect($issue->refresh()->title)->toBe('Export')
@@ -94,7 +93,7 @@ it('still saves the other fields, and the same title and description, while Clau
     [$user, $issue] = buildingTicket();
 
     $this->actingAs($user)
-        ->patch("/issues/{$issue->identifier}", issueForm($issue, ['priority' => 'high']))
+        ->patch("/issues/{$issue->identifier}", lockedIssueForm($issue, ['priority' => 'high']))
         ->assertSessionHasNoErrors();
 
     expect($issue->refresh()->priority->value)->toBe('high');
@@ -105,7 +104,7 @@ it('lets the title and description change again once the run ended', function ()
     finishBuilding($issue);
 
     $this->actingAs($user)
-        ->patch("/issues/{$issue->identifier}", issueForm($issue, ['title' => 'Export everything']))
+        ->patch("/issues/{$issue->identifier}", lockedIssueForm($issue, ['title' => 'Export everything']))
         ->assertSessionHasNoErrors();
 
     expect($issue->refresh()->title)->toBe('Export everything');
@@ -153,7 +152,7 @@ it('does not start a second run while one builds the ticket', function () {
 
 it('shows the steps of the run that builds the ticket', function () {
     [$user, $issue] = buildingTicket();
-    Http::fake(['api.github.com/repos/Acme/admin/actions/runs/7/jobs*' => Http::response(['jobs' => [
+    Http::fake(['api.github.com/repos/acme/admin/actions/runs/7/jobs*' => Http::response(['jobs' => [
         ['name' => 'build', 'status' => 'in_progress', 'conclusion' => null, 'started_at' => '2026-12-10T12:30:30Z', 'completed_at' => null, 'html_url' => 'https://github.com/Acme/admin/actions/runs/7/job/1', 'steps' => [
             ['name' => 'Set up job', 'status' => 'completed', 'conclusion' => 'success', 'number' => 1],
             ['name' => 'Build the work item with Claude', 'status' => 'in_progress', 'conclusion' => null, 'number' => 2],
@@ -204,5 +203,5 @@ it('shows the progress only to people who can see the ticket', function () {
 
     $this->actingAs(User::factory()->create())
         ->getJson("/issues/{$issue->identifier}/agent/progress")
-        ->assertNotFound();
+        ->assertForbidden();
 });

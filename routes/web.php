@@ -7,6 +7,7 @@ use App\Http\Controllers\DescriptionRevisionController;
 use App\Http\Controllers\InvitationController;
 use App\Http\Controllers\IssueAgentContextController;
 use App\Http\Controllers\IssueAgentController;
+use App\Http\Controllers\IssueAgentProgressController;
 use App\Http\Controllers\IssueAzureImageController;
 use App\Http\Controllers\IssueController;
 use App\Http\Controllers\IssueDraftController;
@@ -104,6 +105,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::post('issues/{issue:identifier}/description-revisions', [DescriptionRevisionController::class, 'store'])->name('issues.description-revisions.store');
     Route::post('issues/{issue:identifier}/improve', IssueImproveController::class)->middleware('throttle:issue-drafts')->name('issues.improve');
     Route::post('issues/{issue:identifier}/agent', [IssueAgentController::class, 'store'])->middleware('throttle:readiness-checks')->name('issues.agent.store');
+    Route::get('issues/{issue:identifier}/agent/progress', IssueAgentProgressController::class)->middleware('throttle:agent-progress')->name('issues.agent.progress');
     Route::post('issues/{issue:identifier}/agent/context', IssueAgentContextController::class)->middleware('throttle:agent-context-drafts')->name('issues.agent.context');
     Route::post('issues/{issue:identifier}/readiness/comment', [IssueReadinessController::class, 'comment'])->name('issues.readiness.comment');
     Route::post('issues/{issue:identifier}/readiness/answers', IssueReadinessAnswersController::class)->middleware('throttle:issue-drafts')->name('issues.readiness.answers');

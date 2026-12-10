@@ -770,6 +770,14 @@ class IssueController extends Controller
             'branchUrl' => $repoBase !== null ? $repoBase.'/tree/'.$issue->branch_name : null,
             'commitsUrl' => $repoBase !== null ? $repoBase.'/commits/'.$issue->branch_name : null,
             'githubPrUrl' => $issue->github_pr_url,
+            // The run building the ticket now, which locks its title and description.
+            'activeAgentRun' => $issue->relationLoaded('activities')
+                ? (fn (?array $run): ?array => $run === null ? null : [
+                    'url' => $run['url'],
+                    'repository' => $run['repository'],
+                    'startedAt' => $run['started_at']->toIso8601String(),
+                ])(AgentRuns::active($issue))
+                : null,
             // From the timeline, so only where it was loaded (the issue page).
             'agentRuns' => $issue->relationLoaded('activities')
                 ? array_map(fn (array $run): array => [

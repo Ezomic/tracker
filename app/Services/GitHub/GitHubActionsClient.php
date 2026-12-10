@@ -85,6 +85,50 @@ class GitHubActionsClient
         return $archive->successful() ? $this->readFromZip($archive->body(), $file, $maxBytes) : null;
     }
 
+    /**
+     * The jobs of a run with their steps, in GitHub's order, or null when GitHub cannot be read.
+     *
+     * @return list<array{name: string, status: string, conclusion: string|null, steps: list<array{name: string, status: string, conclusion: string|null}>}>|null
+     */
+    public function jobs(string $repository, int $runId): ?array
+    {
+        try {
+            $response = $this->send(fn (PendingRequest $http): Response => $http->get(
+                $this->url($repository, "/actions/runs/{$runId}/jobs"),
+                ['per_page' => 50],
+            ));
+        } catch (AgentRunFailed) {
+            return null;
+        }
+
+        $jobs = $response->successful() ? $response->json('jobs') : null;
+
+        if (! is_array($jobs)) {
+            return null;
+        }
+
+        return array_values(array_map(fn (array $job): array => [
+            'name' => self::text($job, 'name'),
+            'status' => self::text($job, 'status'),
+            'conclusion' => self::nullableText($job, 'conclusion'),
+            'steps' => array_values(array_map(fn (mixed $step): array => [
+                'name' => self::text($step, 'name'),
+                'status' => self::text($step, 'status'),
+                'conclusion' => self::nullableText($step, 'conclusion'),
+            ], array_filter(is_array($job['steps'] ?? null) ? $job['steps'] : [], is_array(...)))),
+        ], array_filter($jobs, is_array(...))));
+    }
+
+    private static function text(mixed $row, string $key): string
+    {
+        return is_array($row) && is_string($row[$key] ?? null) ? $row[$key] : '';
+    }
+
+    private static function nullableText(mixed $row, string $key): ?string
+    {
+        return is_array($row) && is_string($row[$key] ?? null) ? $row[$key] : null;
+    }
+
     private function readFromZip(string $bytes, string $file, int $maxBytes): ?string
     {
         if (strlen($bytes) > self::ARTIFACT_MAX_BYTES) {

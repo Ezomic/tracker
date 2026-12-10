@@ -9,6 +9,7 @@ use App\Http\Requests\StartAgentRunRequest;
 use App\Models\Issue;
 use App\Services\GitHub\AgentRunFailed;
 use App\Services\Integrations;
+use App\Support\AgentRuns;
 use Illuminate\Http\RedirectResponse;
 use Inertia\Inertia;
 
@@ -16,6 +17,10 @@ class IssueAgentController extends Controller
 {
     public function store(StartAgentRunRequest $request, Issue $issue, StartAgentRunAction $action, Integrations $integrations): RedirectResponse
     {
+        if (AgentRuns::active($issue) !== null) {
+            return back()->withErrors(['agent' => AgentRuns::busyMessage()]);
+        }
+
         abort_unless($integrations->agent($issue->project), 403);
 
         // Any linked repository may be picked for this run; the project's choice is the default.

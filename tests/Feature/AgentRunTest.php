@@ -138,6 +138,8 @@ it('starts in another linked repository when one is picked, and refuses one that
     Http::assertSent(fn (Request $request) => $request->url() === 'https://api.github.com/repos/Ezomic/infra/actions/workflows/claude-ticket.yml/dispatches');
 
     Cache::flush();
+    // That run has ended; a run still building the ticket refuses a new start.
+    $issue->recordActivity('agent_finished', ['url' => 'https://github.com/Ezomic/infra/actions/runs/8', 'run_id' => 8, 'conclusion' => 'success']);
     $this->actingAs($user)->post("/issues/{$issue->identifier}/agent", ['repository' => 'someone/else'])
         ->assertSessionHasErrors(['agent' => __('Claude can only be started in a repository linked to this project.')]);
     Http::assertSentCount(2);
