@@ -29,7 +29,9 @@ const POLL_MS = 10000;
 const jobs = ref<AgentRunJob[] | null>(null);
 const unreadable = ref(false);
 const now = ref(Date.now());
-let timer: ReturnType<typeof setInterval> | undefined;
+let timer: ReturnType<typeof setTimeout> | undefined;
+// Set on leaving the page, so an answer that arrives later changes nothing.
+let disposed = false;
 
 const minutes = computed(() => minutesSince(props.run.startedAt, now.value));
 const working = computed(() =>
@@ -39,49 +41,43 @@ const repository = computed(() =>
     props.run.repository.slice(props.run.repository.lastIndexOf('/') + 1),
 );
 
+// One request at a time: the next waits until this one is answered.
 async function poll(): Promise<void> {
     now.value = Date.now();
     const answer = await requestAgentProgress(
         progressRoute({ issue: props.identifier }).url,
     );
 
-    if (answer === null) {
-        unreadable.value = true;
-
+    if (disposed) {
         return;
     }
 
-    // The run has ended: the page reloads, which unlocks the ticket and shows the result.
-    if (answer.run === null) {
-        stop();
+    if (answer === null) {
+        unreadable.value = true;
+    } else if (answer.run === null) {
+        // The run has ended: the page reloads, which unlocks the ticket and shows the result.
         router.reload();
 
         return;
+    } else {
+        unreadable.value = answer.jobs === null;
+        jobs.value = answer.jobs ?? jobs.value;
     }
 
-    unreadable.value = answer.jobs === null;
-    jobs.value = answer.jobs ?? jobs.value;
+    timer = setTimeout(() => void poll(), POLL_MS);
 }
 
-function stop(): void {
-    if (timer !== undefined) {
-        clearInterval(timer);
-        timer = undefined;
-    }
-}
-
-onMounted(() => {
-    void poll();
-    timer = setInterval(() => void poll(), POLL_MS);
+onMounted(() => void poll());
+onBeforeUnmount(() => {
+    disposed = true;
+    clearTimeout(timer);
 });
-onBeforeUnmount(stop);
 </script>
 
 <template>
     <section
         class="grid gap-3 rounded-xl border border-sky-500/30 bg-sky-500/5 p-4"
         data-test="agent-progress"
-        aria-live="polite"
     >
         <div class="flex flex-wrap items-center gap-2">
             <Spinner class="size-4 text-sky-600 dark:text-sky-400" />
@@ -99,7 +95,11 @@ onBeforeUnmount(stop);
             </a>
         </div>
 
-        <p v-if="working" class="text-xs text-muted-foreground">
+        <p
+            v-if="working"
+            class="text-xs text-muted-foreground"
+            aria-live="polite"
+        >
             {{
                 $t('agent.workingOn', {
                     job: working.job,
@@ -139,6 +139,9 @@ onBeforeUnmount(stop);
                         "
                         >{{ job.name }}</span
                     >
+                    <span class="sr-only">{{
+                        $t(`agent.stepState.${stepState(job)}`)
+                    }}</span>
                 </div>
                 <ul
                     v-if="stepState(job) === 'running'"
@@ -168,6 +171,9 @@ onBeforeUnmount(stop);
                         />
                         <CircleDashed v-else class="size-3" />
                         {{ step.name }}
+                        <span class="sr-only">{{
+                            $t(`agent.stepState.${stepState(step)}`)
+                        }}</span>
                     </li>
                 </ul>
             </li>

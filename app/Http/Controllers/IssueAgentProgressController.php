@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers;
 
+use App\Actions\FinishAgentRunAction;
 use App\Models\Issue;
 use App\Services\GitHub\GitHubActionsClient;
 use App\Support\AgentRuns;
@@ -19,7 +20,7 @@ class IssueAgentProgressController extends Controller
      * The run building the ticket and where it is: its jobs and their steps as
      * GitHub reports them. The steps are null when GitHub cannot be read.
      */
-    public function __invoke(Issue $issue, GitHubActionsClient $github): JsonResponse
+    public function __invoke(Issue $issue, GitHubActionsClient $github, FinishAgentRunAction $finish): JsonResponse
     {
         $this->authorize('view', $issue);
 
@@ -34,6 +35,15 @@ class IssueAgentProgressController extends Controller
             self::CACHE_SECONDS,
             fn (): ?array => $github->jobs($run['repository'], $run['run_id']),
         );
+
+        // Every job is done but the end never arrived (a missed webhook): end the run
+        // as the webhook would, so the ticket unlocks now instead of after hours.
+        if ($jobs !== null && $jobs !== [] && collect($jobs)->every(fn (array $job): bool => $job['status'] === 'completed')) {
+            $failed = collect($jobs)->first(fn (array $job): bool => in_array($job['conclusion'], ['failure', 'cancelled', 'timed_out'], true));
+            $finish->handle($run['repository'], $run['run_id'], $failed['conclusion'] ?? 'success', $run['url']);
+
+            return response()->json(['run' => null, 'jobs' => []]);
+        }
 
         return response()->json([
             'run' => [

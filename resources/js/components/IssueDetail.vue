@@ -1402,6 +1402,7 @@ const statusDot: Record<Issue['status'], string> = {
             >
                 <AgentProgress
                     v-if="building !== null"
+                    :key="building.url"
                     :identifier="issue.identifier"
                     :run="building"
                 />

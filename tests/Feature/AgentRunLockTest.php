@@ -6,6 +6,10 @@ use App\Enums\IssueStatus;
 use App\Enums\OrganizationRole;
 use App\Models\Issue;
 use App\Models\User;
+use App\Services\GitHub\GitHubActionsClient;
+use App\Support\AgentRuns;
+use Illuminate\Http\Client\ConnectionException;
+use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Http;
 
 /**
@@ -204,4 +208,82 @@ it('shows the progress only to people who can see the ticket', function () {
     $this->actingAs(User::factory()->create())
         ->getJson("/issues/{$issue->identifier}/agent/progress")
         ->assertForbidden();
+});
+
+it('counts a run as building for exactly three hours after its start, and not a second longer', function () {
+    [, $issue] = buildingTicket(0);
+    $this->freezeTime();
+    $started = $issue->activities()->where('type', 'agent_started')->sole();
+    $this->travelTo($started->created_at->addMinutes(180));
+
+    expect(AgentRuns::active($issue))->not->toBeNull();
+
+    $this->travel(1)->seconds();
+
+    expect(AgentRuns::active($issue))->toBeNull();
+});
+
+it('has no building run for a start without a repository', function () {
+    [$user, $issue] = buildingTicket();
+    $issue->recordActivity('agent_started', ['url' => 'https://github.com/x/runs/9', 'run_id' => 9], $user->id);
+
+    expect(AgentRuns::active($issue))->toBeNull();
+});
+
+it('ends a run GitHub reports done whose end never arrived, so the ticket unlocks', function (string $conclusion, string $expected) {
+    [$user, $issue] = buildingTicket();
+    Http::fake([
+        'api.github.com/repos/acme/admin/actions/runs/7/jobs*' => Http::response(['jobs' => [
+            ['name' => 'build', 'status' => 'completed', 'conclusion' => 'success', 'steps' => []],
+            ['name' => 'publish', 'status' => 'completed', 'conclusion' => $conclusion, 'steps' => []],
+        ]]),
+        'api.github.com/*' => Http::response(['artifacts' => []]),
+    ]);
+
+    $this->actingAs($user)
+        ->getJson("/issues/{$issue->identifier}/agent/progress")
+        ->assertOk()
+        ->assertExactJson(['run' => null, 'jobs' => []]);
+
+    expect($issue->activities()->where('type', 'agent_finished')->sole()->data['conclusion'])->toBe($expected)
+        ->and(AgentRuns::active($issue))->toBeNull();
+})->with([
+    'all done' => ['success', 'success'],
+    'a failed job' => ['failure', 'failure'],
+    'a skipped job' => ['skipped', 'success'],
+]);
+
+it('reads the jobs of a run, skipping what is not a job or step and asking for enough of them', function () {
+    config()->set('services.github.agent_token', 'ghp-test');
+    Http::fake(['api.github.com/repos/acme/admin/actions/runs/7/jobs*' => Http::response(['jobs' => [
+        'not a job',
+        ['name' => 5, 'status' => 'queued', 'conclusion' => 7, 'steps' => ['not a step', ['name' => 'Set up', 'status' => 'completed', 'conclusion' => 'success']]],
+        ['name' => 'review', 'status' => 'queued'],
+    ]])]);
+
+    expect(app(GitHubActionsClient::class)->jobs('acme/admin', 7))->toBe([
+        ['name' => '', 'status' => 'queued', 'conclusion' => null, 'steps' => [['name' => 'Set up', 'status' => 'completed', 'conclusion' => 'success']]],
+        ['name' => 'review', 'status' => 'queued', 'conclusion' => null, 'steps' => []],
+    ]);
+    Http::assertSent(fn (Request $request) => str_contains($request->url(), 'per_page=50'));
+});
+
+it('reads no jobs from a refused answer, an answer without jobs, or a broken connection', function (Closure $fake) {
+    config()->set('services.github.agent_token', 'ghp-test');
+    Http::fake(['api.github.com/*' => $fake()]);
+
+    expect(app(GitHubActionsClient::class)->jobs('acme/admin', 7))->toBeNull();
+})->with([
+    'refused' => [fn () => fn () => Http::response(['jobs' => [['name' => 'build', 'status' => 'queued']]], 403)],
+    'no jobs' => [fn () => fn () => Http::response(['total_count' => 0])],
+    'no connection' => [fn () => fn () => throw new ConnectionException('down')],
+]);
+
+it('keeps saving a title with spaces around it while Claude builds', function () {
+    [$user, $issue] = buildingTicket();
+    $issue->forceFill(['title' => ' Export '])->saveQuietly();
+
+    $this->actingAs($user)
+        ->patch("/issues/{$issue->identifier}", lockedIssueForm($issue, ['title' => 'Export', 'priority' => 'high']))
+        ->assertSessionHasNoErrors();
 });

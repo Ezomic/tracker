@@ -419,10 +419,17 @@
         "delete": "Reactie verwijderen"
     },
     "agent": {
+        "stepState": {
+            "done": "klaar",
+            "running": "bezig",
+            "failed": "mislukt",
+            "skipped": "overgeslagen",
+            "waiting": "wacht"
+        },
         "building": "Claude bouwt dit ticket in {repository} ({minutes} min)",
         "openRun": "Run openen op GitHub",
         "workingOn": "Nu: {job} · {step}",
-        "progressUnreadable": "GitHub kon net niet worden gelezen; opnieuw proberen.",
+        "progressUnreadable": "GitHub was even niet bereikbaar; we proberen het opnieuw.",
         "locked": "Titel en beschrijving blijven zoals ze zijn tot de run klaar is, zodat ze passen bij wat Claude bouwt.",
         "busy": "Claude bouwt dit ticket. Wacht tot de run klaar is.",
         "plan": "Bouwplan",

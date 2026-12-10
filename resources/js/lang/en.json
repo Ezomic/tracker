@@ -419,6 +419,13 @@
         "delete": "Delete comment"
     },
     "agent": {
+        "stepState": {
+            "done": "done",
+            "running": "running",
+            "failed": "failed",
+            "skipped": "skipped",
+            "waiting": "waiting"
+        },
         "building": "Claude is building this ticket in {repository} ({minutes} min)",
         "openRun": "Open the run on GitHub",
         "workingOn": "Now: {job} · {step}",

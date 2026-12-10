@@ -24,7 +24,8 @@ final class UnchangedWhileAgentBuilds implements ValidationRule
     {
         $current = $this->issue->getAttribute($attribute);
 
-        if ((string) (is_scalar($value) ? $value : '') === (string) (is_scalar($current) ? $current : '')) {
+        // The page's form is trimmed on the way in, so compare trimmed.
+        if (trim((string) (is_scalar($value) ? $value : '')) === trim((string) (is_scalar($current) ? $current : ''))) {
             return;
         }
 

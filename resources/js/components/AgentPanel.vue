@@ -155,6 +155,7 @@ function start(): void {
                     :disabled="busy"
                     :title="busy ? $t('agent.busy') : undefined"
                     data-test="agent-start"
+                    :aria-describedby="busy ? 'agent-busy' : undefined"
                 >
                     <Bot class="size-4" />
                     {{ $t('agent.start') }}
@@ -338,6 +339,7 @@ function start(): void {
         </Dialog>
         <p
             v-if="busy"
+            id="agent-busy"
             class="text-sm text-muted-foreground"
             data-test="agent-busy"
         >
