@@ -44,18 +44,24 @@ final class AgentPlan
 
     /**
      * The repositories of the plan Claude can start in now, in plan order:
-     * never started for this ticket, and every one they need is built.
+     * not being built, no pull request open or merged there yet, and every
+     * one they need is built. On its own the flow starts each repository
+     * once; a person starting Claude ($again) also starts again where an
+     * earlier run ended without a pull request.
      *
      * @return list<string>
      */
-    public static function startable(Issue $issue): array
+    public static function startable(Issue $issue, bool $again = false): array
     {
-        $started = self::started($issue);
+        $started = $again ? [] : self::started($issue);
+        $taken = [...self::building($issue), ...self::withPullRequest($issue)];
         $built = self::built($issue);
         $startable = [];
 
         foreach (self::needs($issue) as $repository => $needs) {
-            if (in_array(strtolower($repository), $started, true)) {
+            $key = strtolower($repository);
+
+            if (in_array($key, $started, true) || in_array($key, $taken, true)) {
                 continue;
             }
 
@@ -89,7 +95,7 @@ final class AgentPlan
         $open = $issue->pullRequests()->whereIn('state', [PullRequestState::Open, PullRequestState::Draft])->pluck('repository')
             ->map(fn (mixed $repository): string => strtolower(Cast::string($repository)))->all();
         $building = self::building($issue);
-        $startable = self::startable($issue);
+        $startable = self::startable($issue, again: true);
         $steps = [];
 
         foreach ($needs as $repository => $before) {

@@ -504,3 +504,21 @@ it('cuts a long change off at the limit for what the run builds on', function ()
     expect(dispatchedTickets()[1])->toContain(str_repeat('x', 20000)."\n```")
         ->and(dispatchedTickets()[1])->not->toContain(str_repeat('x', 20001));
 });
+
+it('starts a repository again from the button after its run ended without a pull request, but never on its own', function () {
+    [$user, , $issue] = twoRepoProject();
+    $issue->forceFill(['readiness' => plannedWithNeeds(['Acme/app' => [], 'Acme/admin' => []])])->save();
+    fakePlanGitHub();
+    $this->actingAs($user)->post("/issues/{$issue->identifier}/agent")->assertRedirect();
+    finishRun('Acme/admin', 22, 'failure');
+    openPullRequest($issue, 'Acme/app', 5);
+
+    finishRun('Acme/app', 11);
+
+    expect(dispatchedRepositories())->toBe(['app', 'admin'])
+        ->and(AgentPlan::steps($issue)[1]['state'])->toBe('now');
+
+    $this->actingAs($user)->post("/issues/{$issue->identifier}/agent")->assertRedirect();
+
+    expect(dispatchedRepositories())->toBe(['app', 'admin', 'admin']);
+});

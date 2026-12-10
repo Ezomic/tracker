@@ -35,7 +35,7 @@ class StartStartableAgentRunsAction
             $issue = Issue::query()->findOrFail($id);
 
             try {
-                $plan = AgentPlan::startable($issue);
+                $plan = AgentPlan::startable($issue, again: true);
                 $plan === []
                     ? $this->start->handle($issue, $user, $issue->nextAgentRepository() ?? $repository)
                     : $this->start->startPlan($issue, $user, $plan);

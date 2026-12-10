@@ -26,10 +26,10 @@ class IssueAgentController extends Controller
 
         // Any linked repository may be picked for this run. Without a pick Claude
         // follows the ticket's plan: every repository that can start now, side
-        // by side; else the project's choice.
+        // by side; else where the plan goes on, or the project's choice.
         $picked = $request->string('repository')->toString();
-        $plan = $picked === '' ? AgentPlan::startable($issue) : [];
-        $repository = $plan[0] ?? ($picked !== '' ? $picked : $issue->project->agentRepository());
+        $plan = $picked === '' ? AgentPlan::startable($issue, again: true) : [];
+        $repository = $plan[0] ?? ($picked !== '' ? $picked : $issue->nextAgentRepository() ?? $issue->project->agentRepository());
 
         if (! in_array($repository, $issue->project->agentRepositories(), true)) {
             return back()->withErrors(['agent' => __('Claude can only be started in a repository linked to this project.')]);
