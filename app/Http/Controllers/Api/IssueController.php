@@ -32,6 +32,7 @@ use App\Models\IssueLink;
 use App\Models\IssueTemplate;
 use App\Models\Label;
 use App\Models\Project;
+use App\Models\PullRequest;
 use App\Models\User;
 use App\Models\WorkflowState;
 use App\Support\IssueSearch;
@@ -106,7 +107,7 @@ class IssueController extends Controller
     {
         $this->authorize('view', $issue);
 
-        return response()->json($this->detail($issue->load(['project', 'parent', 'owner', 'assignee', 'labels', 'workflowState', 'links.relatedIssue'])));
+        return response()->json($this->detail($issue->load(['project', 'parent', 'owner', 'assignee', 'labels', 'workflowState', 'links.relatedIssue', 'pullRequests'])));
     }
 
     public function store(StoreIssueRequest $request, CreateIssueAction $action): JsonResponse
@@ -557,6 +558,9 @@ class IssueController extends Controller
             'labels' => $issue->labels->pluck('name')->all(),
             'branch_name' => $issue->branch_name,
             'github_pr_url' => $issue->github_pr_url,
+            'pull_requests' => $issue->relationLoaded('pullRequests')
+                ? $issue->pullRequests->map(fn (PullRequest $pullRequest): array => $pullRequest->toPayload())->values()->all()
+                : null,
             'project' => $issue->project->key,
             'owner' => $issue->owner?->email,
             'reporter_name' => $issue->reporter_name,

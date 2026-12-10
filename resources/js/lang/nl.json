@@ -352,6 +352,12 @@
         "development": "Ontwikkeling",
         "commits": "Commits",
         "pullRequest": "Pull request",
+        "pullRequestState": {
+            "open": "Open",
+            "draft": "Concept",
+            "merged": "Gemerged",
+            "closed": "Gesloten"
+        },
         "archiveTitle": "{identifier} archiveren",
         "archiveDialogBody": "Archiveren verbergt het ticket van het bord en de lijsten. Voeg een reden toe zodat later duidelijk is waarom. Je kunt het altijd terugzetten.",
         "optional": "(optioneel)",

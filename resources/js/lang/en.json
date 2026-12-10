@@ -352,6 +352,12 @@
         "development": "Development",
         "commits": "Commits",
         "pullRequest": "Pull request",
+        "pullRequestState": {
+            "open": "Open",
+            "draft": "Draft",
+            "merged": "Merged",
+            "closed": "Closed"
+        },
         "archiveTitle": "Archive {identifier}",
         "archiveDialogBody": "Archiving hides the issue from the board and lists. Add a reason so it's clear why later. You can unarchive it any time.",
         "optional": "(optional)",
