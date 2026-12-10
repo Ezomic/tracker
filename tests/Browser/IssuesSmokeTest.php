@@ -73,3 +73,33 @@ it('shows the issues list to a signed-in member', function () {
         ->assertSee('THI-1')
         ->assertNoJavascriptErrors();
 });
+
+it('shows the repository plan when starting Claude, with another repository behind a link', function () {
+    config()->set('services.github.agent_token', 'ghp-test');
+    [$organization, $user] = organizationWith(OrganizationRole::Owner);
+    trustForDocsSync($organization);
+    $project = projectInOrganization($organization, $user, [
+        'key' => 'TWO',
+        'github_repos' => ['https://github.com/Acme/app', 'https://github.com/Acme/admin', 'https://github.com/Acme/infra'],
+        'agent_repo' => 'https://github.com/Acme/app',
+    ]);
+    $issue = (new CreateIssueAction)->handle($project, 'Pick a category', IssueType::Feature);
+    $issue->forceFill(['readiness' => [
+        'ready' => true, 'can_start' => true, 'score' => 100, 'summary' => 'Clear.', 'missing' => [], 'questions' => [],
+        'repositories' => ['Acme/app', 'Acme/admin'], 'fingerprint' => $issue->readinessFingerprint(),
+        'checked_at' => now()->toIso8601String(), 'checked_by' => null, 'posted' => false,
+    ]])->saveQuietly();
+
+    $this->actingAs($user);
+
+    visit("/issues/{$issue->identifier}?tab=ai")
+        ->click('Let AI build this ticket')
+        ->assertSee('Build plan')
+        ->assertSee('Claude starts here now')
+        ->assertSee('Starts by itself once the app pull request is merged')
+        ->assertMissing("#agent-repository-{$issue->identifier}")
+        ->click('@agent-plan-override')
+        ->assertVisible("#agent-repository-{$issue->identifier}")
+        ->assertDontSee('Build plan')
+        ->assertNoJavascriptErrors();
+});

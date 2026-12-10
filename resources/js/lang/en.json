@@ -403,6 +403,11 @@
         "delete": "Delete comment"
     },
     "agent": {
+        "plan": "Build plan",
+        "planDone": "Merged",
+        "planNow": "Claude starts here now",
+        "planLater": "Starts by itself once the {previous} pull request is merged",
+        "planOverride": "Start in another repository",
         "start": "Let AI build this ticket",
         "confirmTitle": "Let AI build this ticket?",
         "confirmBody": "Claude starts in {repository} on this ticket's branch and opens a draft pull request. It never merges. The ticket moves to In progress.",

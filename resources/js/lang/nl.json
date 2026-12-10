@@ -403,6 +403,11 @@
         "delete": "Reactie verwijderen"
     },
     "agent": {
+        "plan": "Bouwplan",
+        "planDone": "Gemerged",
+        "planNow": "Claude begint hier nu",
+        "planLater": "Start vanzelf zodra de pull request van {previous} gemerged is",
+        "planOverride": "In een andere repository starten",
         "start": "Laat AI dit ticket bouwen",
         "confirmTitle": "AI dit ticket laten bouwen?",
         "confirmBody": "Claude begint in {repository} op de branch van dit ticket en opent een concept-pull request. Claude voegt nooit samen. Het ticket gaat naar In uitvoering.",
