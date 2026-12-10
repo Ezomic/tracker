@@ -20,4 +20,14 @@ interface TicketImprover
      * @throws TicketImproveFailed
      */
     public function improve(string $ticket, ClaudeUsageTag $tag, array $images = []): string;
+
+    /**
+     * The ticket's description with accepted answers worked in: text an answer
+     * replaces is changed, and the answers are kept as decisions.
+     *
+     * @param  list<array{question: string, answer: string}>  $answers
+     *
+     * @throws TicketImproveFailed
+     */
+    public function fold(string $ticket, array $answers, ClaudeUsageTag $tag): string;
 }

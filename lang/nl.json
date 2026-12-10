@@ -38,6 +38,7 @@
     "From note: :link": "Uit notitie: :link",
     ":count ticket created.|:count tickets created.": ":count ticket aangemaakt.|:count tickets aangemaakt.",
     "Claude could not improve this ticket. Try again in a moment.":"Claude kon dit ticket niet verbeteren. Probeer het zo opnieuw.",
+    "Claude could not work the answers into the ticket. They were added under Decisions instead.":"Claude kon de antwoorden niet in het ticket verwerken. Ze staan nu onder Beslissingen.",
     "Claude is starting on :count ticket.|Claude is starting on :count tickets.": "Claude begint aan :count ticket.|Claude begint aan :count tickets.",
     "Claude is starting on :started ticket. Not started: :failed.|Claude is starting on :started tickets. Not started: :failed.": "Claude begint aan :started ticket. Niet gestart: :failed.|Claude begint aan :started tickets. Niet gestart: :failed.",
     "Claude is starting on this ticket.":"Claude begint aan dit ticket.",

@@ -11,6 +11,7 @@ use App\Http\Controllers\IssueAzureImageController;
 use App\Http\Controllers\IssueController;
 use App\Http\Controllers\IssueDraftController;
 use App\Http\Controllers\IssueImproveController;
+use App\Http\Controllers\IssueReadinessAnswersController;
 use App\Http\Controllers\IssueReadinessController;
 use App\Http\Controllers\LandingController;
 use App\Http\Controllers\NoteController;
@@ -105,6 +106,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::post('issues/{issue:identifier}/agent', [IssueAgentController::class, 'store'])->middleware('throttle:readiness-checks')->name('issues.agent.store');
     Route::post('issues/{issue:identifier}/agent/context', IssueAgentContextController::class)->middleware('throttle:agent-context-drafts')->name('issues.agent.context');
     Route::post('issues/{issue:identifier}/readiness/comment', [IssueReadinessController::class, 'comment'])->name('issues.readiness.comment');
+    Route::post('issues/{issue:identifier}/readiness/answers', IssueReadinessAnswersController::class)->middleware('throttle:issue-drafts')->name('issues.readiness.answers');
 
     Route::post('issues/{issue:identifier}/comments', [CommentController::class, 'store'])->name('issues.comments.store');
     Route::patch('issues/{issue:identifier}/comments/{comment}', [CommentController::class, 'update'])->name('issues.comments.update');
