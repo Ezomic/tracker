@@ -163,7 +163,7 @@ it('names the run after the Azure work item for a ticket synced from Azure', fun
 
     Http::assertSent(fn (Request $request) => str_ends_with($request->url(), '/dispatches')
         && $request['inputs']['identifier'] === 'AB#15'
-        && $request['inputs']['branch'] === 'feature/AB15-export-to-pdf');
+        && $request['inputs']['branch'] === 'feature/AB15-'.str_replace('-', '', $issue->identifier).'-export-to-pdf');
 });
 
 it('keeps the tracker names for tickets from elsewhere', function (array $attributes) {

@@ -112,7 +112,10 @@ class StartAgentRunAction
             return [$issue->identifier, $issue->branch_name];
         }
 
-        $branch = preg_replace('#^(feature|fix)/'.preg_quote($issue->identifier, '#').'-#', '$1/AB'.$issue->external_ref.'-', $issue->branch_name);
+        // feature/PB-31-slug becomes feature/AB34-PB31-slug: the work item for Azure, the ticket
+        // kept so the pull request title can name it too.
+        $ticket = str_replace('-', '', $issue->identifier);
+        $branch = preg_replace('#^(feature|fix)/'.preg_quote($issue->identifier, '#').'-#', '$1/AB'.$issue->external_ref.'-'.$ticket.'-', $issue->branch_name);
 
         return ["AB#{$issue->external_ref}", $branch ?? $issue->branch_name];
     }
