@@ -12,6 +12,7 @@ use App\Models\PullRequest;
 use App\Models\WorkflowState;
 use App\Support\Cast;
 use App\Support\GithubIssueLookup;
+use App\Support\PullRequestPart;
 
 class ApplyGithubPullRequestEventAction
 {
@@ -54,6 +55,13 @@ class ApplyGithubPullRequestEventAction
         if ($action === 'closed' && $merged === true) {
             $issue->forceFill(['github_pr_url' => $prUrl])->save();
             $issue->recordActivity('pr_merged', ['url' => $prUrl, 'repository' => $repository]);
+
+            // One part of a split ticket: the later parts are still open.
+            $part = PullRequestPart::from(data_get($payload, 'pull_request.body'));
+
+            if ($part !== null && ! $part->isLast()) {
+                return;
+            }
 
             $next = $this->nextStep($issue, $repository);
 

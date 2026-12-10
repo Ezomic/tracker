@@ -5,11 +5,13 @@ declare(strict_types=1);
 namespace App\Actions;
 
 use App\Enums\IssueStatus;
+use App\Jobs\StartNextPartJob;
 use App\Models\Activity;
 use App\Models\Issue;
 use App\Models\WorkflowState;
 use App\Services\GitHub\GitHubActionsClient;
 use App\Support\Cast;
+use App\Support\PullRequestPart;
 
 class FinishAgentRunAction
 {
@@ -47,7 +49,13 @@ class FinishAgentRunAction
         $issue->recordActivity('agent_finished', ['url' => $url, 'run_id' => $runId, 'conclusion' => $conclusion]);
         StartAgentRunAction::release($issue);
 
-        if ($conclusion === 'success' || $issue->status !== IssueStatus::InProgress || ! $this->latest($issue, $started)) {
+        if ($conclusion === 'success') {
+            $this->nextPart($issue, $repository, $runId, $started);
+
+            return;
+        }
+
+        if ($issue->status !== IssueStatus::InProgress || ! $this->latest($issue, $started)) {
             return;
         }
 
@@ -56,6 +64,29 @@ class FinishAgentRunAction
         if (($started->data['moved'] ?? false) === true) {
             $this->backToBacklog($issue);
         }
+    }
+
+    /**
+     * A run that built one part of a split ticket starts the next part right
+     * away, on its own branch on top of this one, so all parts are ready for
+     * review without anyone starting each. Its pull request text says which
+     * part it was.
+     */
+    private function nextPart(Issue $issue, string $repository, int $runId, Activity $started): void
+    {
+        $branch = $started->data['branch'] ?? null;
+
+        if (! is_string($branch)) {
+            return;
+        }
+
+        $part = PullRequestPart::from($this->github->artifactFile($repository, $runId, GitHubActionsClient::HANDOVER, 'pr.md', self::TEXT_MAX));
+
+        if ($part === null || $part->isLast()) {
+            return;
+        }
+
+        StartNextPartJob::dispatch($issue, $repository, $part->nextBranch($branch), $branch, $part->number + 1);
     }
 
     /** GitHub delivers a webhook again when the first answer was slow. */

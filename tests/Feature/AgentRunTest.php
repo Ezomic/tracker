@@ -32,6 +32,7 @@ it('starts the workflow on the default branch with the ticket, and moves the tic
             'run_id' => 7,
             'repository' => 'ezomic/tracker',
             'moved' => true,
+            'branch' => $issue->branch_name,
         ]);
 });
 

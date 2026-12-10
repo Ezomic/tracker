@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Actions\StartAgentRunAction;
 use App\Enums\IssueStatus;
 use App\Enums\OrganizationRole;
 use App\Models\Issue;
@@ -215,7 +216,7 @@ it('keeps the branch of every run it starts', function () {
         'api.github.com/repos/Acme/admin' => Http::response(['default_branch' => 'main']),
     ]);
 
-    app(App\Actions\StartAgentRunAction::class)->handle($issue, $user, 'Acme/admin');
+    app(StartAgentRunAction::class)->handle($issue, $user, 'Acme/admin');
 
     expect($issue->activities()->where('type', 'agent_started')->sole()->data['branch'])->toBe($issue->branch_name)
         ->and(dispatchedParts()[0])->not->toHaveKey('base');

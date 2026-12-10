@@ -42,21 +42,27 @@ class StartAgentRunAction
      * text, so it is never cut off, and once the run has started it is kept
      * as their comment, so the ticket's later runs see it too.
      *
+     * $branch and $base start a later part of a split ticket on its own
+     * branch, made from the branch of the part before ($base), so every part
+     * gets its own pull request without waiting for the one before to merge.
+     *
      * @throws AgentRunFailed
      */
-    public function handle(Issue $issue, User $user, string $repository, bool $startWork = false, ?string $context = null): string
+    public function handle(Issue $issue, User $user, string $repository, bool $startWork = false, ?string $context = null, ?string $branch = null, ?string $base = null): string
     {
         if (! Cache::add(self::lockKey($issue), true, self::LOCK_SECONDS)) {
             throw new AgentRunFailed('busy');
         }
 
         try {
-            [$identifier, $branch] = $this->names($issue);
-            $run = $this->github->dispatch($repository, [
+            [$identifier, $ticketBranch] = $this->names($issue);
+            $branch ??= $ticketBranch;
+            $run = $this->github->dispatch($repository, array_filter([
                 'identifier' => $identifier,
                 'branch' => $branch,
+                'base' => $base,
                 'ticket' => $this->input($issue, $user, $context),
-            ]);
+            ], fn (?string $value): bool => $value !== null));
         } catch (AgentRunFailed $failed) {
             self::release($issue);
 
@@ -70,12 +76,14 @@ class StartAgentRunAction
         }
 
         // The run id and repository let the run's end find this ticket again
-        // (FinishAgentRunAction); moved says whether that may move it back.
+        // (FinishAgentRunAction); moved says whether that may move it back,
+        // and the branch is where its next part starts from.
         $issue->recordActivity('agent_started', array_filter([
             'url' => $run->url,
             'run_id' => $run->id,
             'repository' => $run->id === null ? null : strtolower($repository),
             'moved' => $run->id === null ? null : $moved,
+            'branch' => $run->id === null ? null : $branch,
         ], fn (mixed $value): bool => $value !== null), $user->id);
 
         if ($context !== null) {
