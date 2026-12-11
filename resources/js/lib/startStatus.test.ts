@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { byStartStatus, cannotStart, startStatus } from './startStatus';
+import {
+    byReadinessScore,
+    byStartStatus,
+    cannotStart,
+    startStatus,
+} from './startStatus';
 
 const card = (fields: Record<string, unknown> = {}) => ({
     id: '',
@@ -9,6 +14,7 @@ const card = (fields: Record<string, unknown> = {}) => ({
     ready: false,
     readinessCanStart: true,
     blockedBy: [] as string[],
+    readinessScore: null as number | null,
     ...fields,
 });
 
@@ -93,5 +99,41 @@ describe('cannotStart', () => {
         expect(cannotStart(card())).toBe(false);
         expect(cannotStart(card({ ready: null }))).toBe(false);
         expect(cannotStart(card({ status: 'done' }))).toBe(false);
+    });
+});
+
+describe('byReadinessScore', () => {
+    it('puts the highest score first and cards without one last', () => {
+        const cards = [
+            card({ id: 'a', readinessScore: 40 }),
+            card({ id: 'b' }),
+            card({ id: 'c', readinessScore: 90 }),
+            card({ id: 'd', readinessScore: 0 }),
+            card({ id: 'e', readinessScore: 65 }),
+        ];
+
+        expect(byReadinessScore(cards).map((c) => c.id)).toEqual([
+            'c',
+            'e',
+            'a',
+            'd',
+            'b',
+        ]);
+    });
+
+    it('keeps the start order, then the lane order, for equal scores', () => {
+        const cards = [
+            card({ id: 'a', readinessScore: 70, blockedBy: ['PB-1'] }),
+            card({ id: 'b', readinessScore: 70, readinessCanStart: false }),
+            card({ id: 'c', readinessScore: 70 }),
+            card({ id: 'd', readinessScore: 70 }),
+        ];
+
+        expect(byReadinessScore(cards).map((c) => c.id)).toEqual([
+            'c',
+            'd',
+            'b',
+            'a',
+        ]);
     });
 });
