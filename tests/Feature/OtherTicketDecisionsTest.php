@@ -176,3 +176,21 @@ it('leaves the section out of the drafted context when no other ticket has decis
 
     expect($drafter->tickets[0])->not->toContain('Decisions in other tickets');
 });
+
+it('shows a re-check of an unchanged ticket both its previous check and the decisions of other tickets', function () {
+    [$project, $issue] = decisionsProject();
+    decidedTicket($project, 'PB-48', '- Text 12/13/14/16/20/24/28/32px.');
+    $issue->forceFill(['readiness' => [
+        'ready' => true, 'criteria' => readinessCriteria('met'), 'summary' => 'Clear.', 'missing' => [], 'questions' => [],
+        'fingerprint' => $issue->readinessFingerprint(), 'checked_at' => now()->toIso8601String(), 'checked_by' => null, 'posted' => false,
+    ]])->saveQuietly();
+    $checker = new FakeReadinessChecker(['criteria' => readinessCriteria('met', ['consistency' => 'partial']), 'summary' => '18px is off the PB-48 scale.', 'missing' => ['18px wordmark against PB-48'], 'questions' => []]);
+    app()->instance(ReadinessChecker::class, $checker);
+
+    app(CheckIssueReadinessAction::class)->handle($issue->fresh(), null);
+
+    expect($checker->tickets[0])->toContain("## Decisions in other tickets of this project\n\n### PB-48")
+        ->toContain("## Previous check of this ticket\n- goal: met")
+        ->toContain('- consistency: met')
+        ->and($issue->fresh()->readiness['criteria']['consistency'])->toBe('partial');
+});

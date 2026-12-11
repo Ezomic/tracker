@@ -45,7 +45,7 @@ final class ClaudeReadinessChecker implements ReadinessChecker
         TEXT.' '.ReadinessCriteria::CHECKLIST."\n\n".<<<'TEXT'
         A section headed Related tickets lists the tickets this one links to or names, with their status now. Trust it over what the ticket says about them: a ticket this one builds on that is done exists now, so it no longer keeps this one from being built.
 
-        The message may end with the previous check of this ticket. Start from its ratings and change one only when the ticket or the status of a related ticket changed in a way that affects it: an answer or new fact raises a point; a point goes down only for a new conflict or a removed fact, and then name that under missing.
+        The message may end with the previous check of this ticket. Start from its ratings and change one only when the ticket or the status of a related ticket changed in a way that affects it, or when the section Decisions in other tickets of this project shows a conflict the previous check did not name: an answer or new fact raises a point; a point goes down only for a new conflict (also one with another ticket's decisions that was there before but not named) or a removed fact, and then name that under missing.
 
         A section headed Decisions in other tickets of this project gives what other tickets in the project decided, with their status. Those are not this ticket's decisions and you do not ask about them, but what they fix (a type or radius scale, a palette, a naming) holds for this ticket too, unless this ticket says why it departs from it: a value of this ticket that does not fit is a conflict under consistency, and you name the ticket that fixed it.
 
