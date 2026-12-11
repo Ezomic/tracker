@@ -47,6 +47,10 @@ final class ClaudeReadinessChecker implements ReadinessChecker
 
         The message may end with the previous check of this ticket. Start from its ratings and change one only when the ticket or the status of a related ticket changed in a way that affects it: an answer or new fact raises a point; a point goes down only for a new conflict or a removed fact, and then name that under missing.
 
+        A section headed Decisions in other tickets of this project gives what other tickets in the project decided, with their status. Those are not this ticket's decisions and you do not ask about them, but what they fix (a type or radius scale, a palette, a naming) holds for this ticket too, unless this ticket says why it departs from it: a value of this ticket that does not fit is a conflict under consistency, and you name the ticket that fixed it.
+
+        You cannot see the code either. Never state as a fact, in the summary, missing, suggestions or advice, how existing code behaves or what uses something, unless the ticket, a decision or the project context says so: write it as something to check.
+
         Write in the language of the ticket's title and description, also when these instructions or the project context are in another language.
         - criteria: the rating of each checklist point.
         - summary: one or two sentences on your verdict.
