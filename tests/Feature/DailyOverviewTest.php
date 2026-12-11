@@ -7,19 +7,21 @@ use App\Enums\OrganizationRole;
 use App\Enums\ProjectLevel;
 use App\Mail\DailyOverviewMail;
 use App\Models\Issue;
+use App\Models\Project;
+use App\Models\User;
 use Illuminate\Support\Facades\Mail;
 
 /**
  * A project with Claude on, its owner, and a ticket with two questions and one gap without.
  *
- * @return array{0: App\Models\User, 1: App\Models\Project, 2: Issue}
+ * @return array{0: User, 1: Project, 2: Issue}
  */
-function overviewProject(): array
+function overviewProject(string $key = 'OVR'): array
 {
     config()->set('services.anthropic.key', 'test-key');
     [$organization, $user] = organizationWith(OrganizationRole::Owner);
     $organization->forceFill(['ai_drafting_enabled' => true])->save();
-    $project = projectInOrganization($organization, $user, ['key' => 'OVR', 'name' => 'Overview', 'claude_enabled' => true]);
+    $project = projectInOrganization($organization, $user, ['key' => $key, 'name' => 'Overview', 'claude_enabled' => true]);
     $gap = fn (string $question): array => ['criterion' => 'roles', 'problem' => 'p', 'question' => $question, 'suggestion' => '', 'kind' => 'domain', 'repository' => '', 'waits_on' => ''];
     $issue = Issue::factory()->create(['project_id' => $project->id, 'title' => 'Export', 'readiness' => [
         'ready' => false, 'summary' => 's', 'missing' => [], 'questions' => [], 'gaps' => [$gap('Who?'), $gap('What?'), $gap('')],
@@ -76,7 +78,7 @@ it('sends nothing when nothing waits and nothing happened, or Claude is off', fu
     $this->artisan('overview:daily')->assertSuccessful();
     Mail::assertNothingQueued();
 
-    [, $other] = overviewProject();
+    [, $other] = overviewProject('OTH');
     $other->forceFill(['claude_enabled' => false])->save();
     $this->artisan('overview:daily')->assertSuccessful();
     Mail::assertNothingQueued();
