@@ -26,6 +26,7 @@ class SetReadinessAutoAction
         $project->issues()
             ->notArchived()
             ->where('status', '!=', IssueStatus::Done)
+            ->whereDoesntHave('children')
             ->orderByDesc('number')
             ->lazy()
             ->each(fn (Issue $issue) => CheckIssueReadinessJob::dispatch($issue, 0));

@@ -20,6 +20,10 @@ class IssueReadinessController extends Controller
     {
         $this->authorizeCheck($issue);
 
+        if ($issue->isEpic()) {
+            return back()->withErrors(['readiness' => __('An epic is not checked: check its sub-issues.')]);
+        }
+
         try {
             $action->handle($issue, $this->currentUser($request));
         } catch (ReadinessCheckFailed) {
