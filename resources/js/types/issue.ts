@@ -257,6 +257,7 @@ export interface AppNotification {
             | 'issue_assigned'
             | 'comment_mention'
             | 'issue_commented'
+            | 'issue_status_changed'
             | 'azure_conflict';
         issueIdentifier: string;
         issueTitle: string;
