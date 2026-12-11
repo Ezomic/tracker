@@ -80,6 +80,7 @@ it('sends the ticket with the instructions and a strict schema, and returns the 
         ->and($body['system'])->toContain('They are settled: never ask a question again that a decision answers')
         ->and($body['system'])->toContain('or when the section Decisions in other tickets of this project shows a conflict the previous check did not name')
         ->and($body['system'])->toContain('also one with another ticket\'s decisions that was there before but not named')
+        ->and($body['system'])->toContain('end the summary with one sentence proposing to move it into the project context, quoting the values and naming the ticket')
         ->and($body['system'])->toContain('A section headed Decisions in other tickets of this project gives what other tickets in the project decided')
         ->and($body['system'])->toContain('a value of this ticket that does not fit is a conflict under consistency, and you name the ticket that fixed it')
         ->and($body['system'])->toContain('Never state as a fact, in the summary, missing, suggestions or advice, how existing code behaves or what uses something')
