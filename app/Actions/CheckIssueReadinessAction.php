@@ -10,6 +10,7 @@ use App\Services\Readiness\ClaudeReadinessChecker;
 use App\Services\Readiness\ReadinessChecker;
 use App\Services\Readiness\ReadinessCheckFailed;
 use App\Support\ClaudeUsageTag;
+use App\Support\OtherTicketDecisions;
 use App\Support\ReadinessCriteria;
 use App\Support\RelatedTickets;
 use App\Support\TicketImages;
@@ -76,7 +77,8 @@ class CheckIssueReadinessAction
      */
     private function ticket(Issue $issue): string
     {
-        $text = TicketText::for($issue).$this->repositoryList($issue);
+        $decisions = OtherTicketDecisions::section($issue);
+        $text = TicketText::for($issue).($decisions === null ? '' : "\n\n{$decisions}").$this->repositoryList($issue);
         $previous = $issue->readiness;
 
         if ($previous === null || ! isset($previous['criteria'])) {

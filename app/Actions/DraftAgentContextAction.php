@@ -10,6 +10,7 @@ use App\Services\AgentContext\AgentContextDrafter;
 use App\Services\AgentContext\AgentContextDraftFailed;
 use App\Services\AgentContext\ClaudeAgentContextDrafter;
 use App\Support\ClaudeUsageTag;
+use App\Support\OtherTicketDecisions;
 use App\Support\ReadinessCriteria;
 use App\Support\TicketText;
 use Illuminate\Support\Facades\Cache;
@@ -34,19 +35,26 @@ class DraftAgentContextAction
      */
     public function handle(Issue $issue, string $repository): array
     {
+        $blocks = OtherTicketDecisions::blocks($issue);
+        $decisions = OtherTicketDecisions::render($blocks);
+        // Keyed on what is picked, not the order: editing another ticket reorders by recency.
+        $keyed = $blocks;
+        ksort($keyed);
         $key = sha1(json_encode([
             $issue->id,
             $issue->readinessFingerprint(),
             $issue->readiness['checked_at'] ?? null,
             // The ticket text carries the parent epic, which the fingerprint leaves out.
             $issue->parent === null ? null : [$issue->parent->title, $issue->parent->description],
+            // And the decisions of other tickets, which change without this one changing.
+            $keyed,
             $repository,
             ClaudeAgentContextDrafter::VERSION,
         ], JSON_THROW_ON_ERROR));
 
         /** @var array{context: string, criteria: array<string, string>} $draft */
         $draft = Cache::remember($key, self::CACHE_SECONDS, fn (): array => $this->drafter->draft(
-            $this->ticket($issue, $repository),
+            $this->ticket($issue, $repository, $decisions),
             ClaudeUsageTag::for(ClaudeUsageTag::AGENT_CONTEXT, $issue->project),
         ));
         $current = $issue->readiness['criteria'] ?? null;
@@ -86,9 +94,14 @@ class DraftAgentContextAction
         return $raised;
     }
 
-    private function ticket(Issue $issue, string $repository): string
+    private function ticket(Issue $issue, string $repository, ?string $decisions): string
     {
         $parts = [TicketText::for($issue)];
+
+        if ($decisions !== null) {
+            $parts[] = $decisions;
+        }
+
         $readiness = $issue->readiness;
 
         if ($readiness !== null) {

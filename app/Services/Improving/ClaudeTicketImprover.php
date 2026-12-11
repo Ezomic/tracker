@@ -41,6 +41,8 @@ final class ClaudeTicketImprover implements TicketImprover
         - Open questions: what the ticket still does not say and you could not reasonably assume. Leave the section out when there are none.
 
         Keep every fact, link and decision from the ticket and its comments. Where a gap has an obvious, low-risk answer, fill it and start that line with "Assumption:" in the ticket's language ("Aanname:" in Dutch) so the reader can confirm or delete it. Section names are in the ticket's language too. Do not invent requirements, numbers or names that nothing in the ticket points to; ask about them under Open questions instead. Do not repeat the title as a heading.
+
+        You cannot see the code. Never state as a fact how existing code behaves or what uses something (which mail a flow sends, where a class or component is used) unless the ticket or the project context says so: write it as an assumption to check, or leave it out. A section headed Decisions in other tickets of this project gives what other tickets decided: it is not this ticket's text, so do not copy it in, but keep design values (text sizes, radii, spacing in px, colours) on any scale or palette it fixes, and where the ticket gives a value off that scale, ask about it under Open questions, naming the ticket that fixed it.
         TEXT;
 
     private const string FOLD_INSTRUCTIONS = <<<'TEXT'
@@ -53,7 +55,7 @@ final class ClaudeTicketImprover implements TicketImprover
         - Keep everything else as it is, word for word: other sections, headings, image links, checklists and their ticks.
         - The first line inside <ticket>, a heading with the ticket's identifier and title, only tells you which ticket it is: do not put it in the description.
         - Keep a section headed Decisions (Beslissingen in Dutch) at the end, and add each answer to it as a bullet "- **question** answer". Keep the decisions already there, except one a new answer replaces, and do not list the same decision twice.
-        - Write in the language of the ticket. Do not add requirements, names or numbers the ticket and the answers do not give.
+        - Write in the language of the ticket. Do not add requirements, names or numbers the ticket and the answers do not give, and do not add statements of your own about how existing code behaves or what uses something.
         TEXT;
 
     public function __construct(

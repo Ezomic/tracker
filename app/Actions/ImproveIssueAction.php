@@ -8,6 +8,7 @@ use App\Models\Issue;
 use App\Services\Improving\TicketImproveFailed;
 use App\Services\Improving\TicketImprover;
 use App\Support\ClaudeUsageTag;
+use App\Support\OtherTicketDecisions;
 use App\Support\TicketImages;
 use App\Support\TicketText;
 
@@ -33,6 +34,12 @@ class ImproveIssueAction
     private function ticket(Issue $issue): string
     {
         $parts = [TicketText::for($issue)];
+        $decisions = OtherTicketDecisions::section($issue);
+
+        if ($decisions !== null) {
+            $parts[] = $decisions;
+        }
+
         $readiness = $issue->readiness;
 
         // Also when the ticket can start: what is still missing is what the rewrite should fix.
