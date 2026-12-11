@@ -135,6 +135,8 @@ it('asks Claude with the drafting model and a one-field schema', function () {
     expect($text)->toBe("## Doel\nExport.")
         ->and($body['model'])->toBe('claude-opus-5-5')
         ->and($body['system'])->toContain('Assumption:')
+        ->and($body['system'])->toContain('Never state as a fact how existing code behaves or what uses something')
+        ->and($body['system'])->toContain('ask about it under Open questions, naming the ticket that fixed it')
         ->and($body['output_config']['format']['schema']['required'])->toBe(['description']);
 });
 

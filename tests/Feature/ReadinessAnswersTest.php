@@ -153,6 +153,7 @@ it('asks Claude to change only what the answers settle and to keep them as decis
     expect($text)->toBe("## Doel\nExport.")
         ->and($body['model'])->toBe('claude-opus-5-5')
         ->and($body['system'])->toContain('Decisions')->toContain('Keep everything else')->toContain('do not put it in the description')
+        ->and($body['system'])->toContain('do not add statements of your own about how existing code behaves or what uses something')
         ->and(is_string($sent) ? $sent : json_encode($sent))->toContain("<ticket>\n# TRACK-1 Export")->toContain("<accepted_answers>\n- **Who may export?** Admins only.\n</accepted_answers>")
         ->and($body['output_config']['format']['schema']['required'])->toBe(['description']);
 });
