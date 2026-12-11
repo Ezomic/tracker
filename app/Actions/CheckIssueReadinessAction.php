@@ -4,11 +4,14 @@ declare(strict_types=1);
 
 namespace App\Actions;
 
+use App\Enums\IssueRelation;
+use App\Enums\IssueStatus;
 use App\Models\Issue;
 use App\Models\User;
 use App\Services\Readiness\ClaudeReadinessChecker;
 use App\Services\Readiness\ReadinessChecker;
 use App\Services\Readiness\ReadinessCheckFailed;
+use App\Support\Cast;
 use App\Support\ClaudeUsageTag;
 use App\Support\OtherTicketDecisions;
 use App\Support\ReadinessCriteria;
@@ -20,7 +23,10 @@ class CheckIssueReadinessAction
 {
     private const int MAX_ITEMS = 10;
 
-    public function __construct(private readonly ReadinessChecker $checker) {}
+    public function __construct(
+        private readonly ReadinessChecker $checker,
+        private readonly LinkIssuesAction $link = new LinkIssuesAction,
+    ) {}
 
     /**
      * Ask Claude whether the ticket is ready to build, and keep the answer on
@@ -40,25 +46,33 @@ class CheckIssueReadinessAction
 
         $criteria = ReadinessCriteria::from($verdict['criteria']);
         $ready = ReadinessCriteria::ready($criteria);
-        [$questions, $suggestions, $kinds, $repositories] = $this->questions($verdict, $issue);
+        $gaps = $this->gaps($verdict['gaps'] ?? null, $issue);
+        $asked = array_values(array_filter($gaps, fn (array $gap): bool => $gap['question'] !== ''));
+        $dependsOn = $this->dependsOn(array_column($gaps, 'waits_on'), $issue);
+        $waiting = $this->open($dependsOn, $issue);
+        $previous = $issue->readiness['depends_on'] ?? [];
 
         $plan = $this->repositories($verdict['repositories'] ?? null, $issue);
 
         $issue->forceFill(['readiness' => [
-            'ready' => $ready,
-            'can_start' => ReadinessCriteria::canStart($criteria),
+            'ready' => $ready && $waiting === [],
+            // A ticket that waits on another one that is not built yet cannot start, however clear it is.
+            'can_start' => ReadinessCriteria::canStart($criteria) && $waiting === [],
             'score' => ReadinessCriteria::score($criteria),
             'criteria' => $criteria,
             'summary' => is_string($verdict['summary'] ?? null) ? trim($verdict['summary']) : '',
-            'missing' => $this->strings($verdict['missing'] ?? null),
-            'questions' => $questions,
-            'suggestions' => $suggestions,
-            'question_kinds' => $kinds,
-            'question_repositories' => $repositories,
-            'advice' => ReadinessCriteria::advice($verdict['advice'] ?? null, $criteria),
+            'gaps' => $gaps,
+            // The same gaps in the lists the rest of the tracker reads (the agent's assumed
+            // answers, the posted questions, Improve), and older pages show.
+            'missing' => array_column($gaps, 'problem'),
+            'questions' => array_column($asked, 'question'),
+            'suggestions' => array_column($asked, 'suggestion'),
+            'question_kinds' => array_column($asked, 'kind'),
+            'question_repositories' => array_column($asked, 'repository'),
+            'advice' => $this->advice($gaps, $criteria),
             'repositories' => $plan,
             'repository_needs' => $this->repositoryNeeds($verdict['repositories'] ?? null, $verdict['repository_needs'] ?? null, $plan, $issue),
-            'depends_on' => $this->dependsOn($verdict['depends_on'] ?? null, $issue),
+            'depends_on' => $dependsOn,
             'fingerprint' => $issue->readinessFingerprint(),
             'related' => RelatedTickets::fingerprint($issue),
             'checked_at' => now()->toIso8601String(),
@@ -69,6 +83,104 @@ class CheckIssueReadinessAction
         if ($user !== null) {
             $issue->recordActivity('readiness_checked', ['ready' => $ready], $user->id);
         }
+
+        $this->linkBlockers($issue, array_diff($waiting, $previous));
+    }
+
+    /**
+     * A ticket the check says this one waits on, and that is not built yet, is
+     * linked as its blocker, so the board shows it blocked and Claude is not
+     * started on it. Only when a check names it for the first time: a link a
+     * person removed stays removed while the checks keep naming it.
+     *
+     * @param  array<string>  $identifiers
+     */
+    private function linkBlockers(Issue $issue, array $identifiers): void
+    {
+        foreach (Issue::query()->where('project_id', $issue->project_id)->whereIn('identifier', $identifiers)->get() as $blocker) {
+            $this->link->handle($issue, $blocker, IssueRelation::BlockedBy);
+        }
+    }
+
+    /**
+     * Of the tickets named, the ones that are not done.
+     *
+     * @param  list<string>  $identifiers
+     * @return list<string>
+     */
+    private function open(array $identifiers, Issue $issue): array
+    {
+        $open = Issue::query()
+            ->where('project_id', $issue->project_id)
+            ->whereIn('identifier', $identifiers)
+            ->where('status', '!=', IssueStatus::Done)
+            ->pluck('identifier')
+            ->map(fn (mixed $identifier): string => Cast::string($identifier))
+            ->all();
+        sort($open);
+
+        return $open;
+    }
+
+    /**
+     * Claude's gaps kept to what the page can show: a known checklist point and
+     * a problem, the rest as "" when it is not a string. A kind or repository
+     * the check made up is kept as "", like a waits_on that is not a ticket
+     * identifier.
+     *
+     * @return list<array{criterion: string, problem: string, question: string, suggestion: string, kind: string, repository: string, waits_on: string}>
+     */
+    private function gaps(mixed $gaps, Issue $issue): array
+    {
+        $known = $this->knownRepositories($issue);
+        $text = fn (mixed $value): string => is_string($value) ? trim($value) : '';
+        $kept = [];
+
+        foreach (is_array($gaps) ? $gaps : [] as $gap) {
+            $gap = is_array($gap) ? $gap : [];
+            $criterion = $gap['criterion'] ?? null;
+            $problem = $text($gap['problem'] ?? null);
+
+            if (! in_array($criterion, ReadinessCriteria::KEYS, true) || $problem === '' || count($kept) === self::MAX_ITEMS) {
+                continue;
+            }
+
+            $kind = $gap['kind'] ?? '';
+            $waitsOn = strtoupper($text($gap['waits_on'] ?? null));
+
+            $kept[] = [
+                'criterion' => $criterion,
+                'problem' => $problem,
+                'question' => $text($gap['question'] ?? null),
+                'suggestion' => $text($gap['suggestion'] ?? null),
+                'kind' => in_array($kind, ClaudeReadinessChecker::QUESTION_KINDS, true) ? $kind : '',
+                'repository' => $known[strtolower($text($gap['repository'] ?? null))] ?? '',
+                'waits_on' => preg_match('/^[A-Z][A-Z0-9]*-\d+$/', $waitsOn) === 1 ? $waitsOn : '',
+            ];
+        }
+
+        return $kept;
+    }
+
+    /**
+     * Per checklist point that is not met, the first text to add from a gap
+     * without a question, as the page offered advice before gaps.
+     *
+     * @param  list<array{criterion: string, problem: string, question: string, suggestion: string, kind: string, repository: string, waits_on: string}>  $gaps
+     * @param  array<string, string>  $criteria
+     * @return array<string, string>
+     */
+    private function advice(array $gaps, array $criteria): array
+    {
+        $advice = [];
+
+        foreach ($gaps as $gap) {
+            if ($gap['question'] === '' && $gap['suggestion'] !== '' && ! isset($advice[$gap['criterion']])) {
+                $advice[$gap['criterion']] = $gap['suggestion'];
+            }
+        }
+
+        return ReadinessCriteria::advice($advice, $criteria);
     }
 
     /**
@@ -213,56 +325,5 @@ class CheckIssueReadinessAction
         }
 
         return $known;
-    }
-
-    /**
-     * The questions with the suggested answer, the kind (technical or domain)
-     * and the repository at the same position: dropping an empty question
-     * drops the rest with it, so they stay paired. A kind or repository the
-     * check made up is kept as "".
-     *
-     * @param  array<mixed>  $verdict
-     * @return array{0: list<string>, 1: list<string>, 2: list<string>, 3: list<string>}
-     */
-    private function questions(array $verdict, Issue $issue): array
-    {
-        $lists = array_map(
-            fn (string $key): array => is_array($verdict[$key] ?? null) ? array_values($verdict[$key]) : [],
-            ['questions', 'suggestions', 'question_kinds', 'question_repositories'],
-        );
-        $known = $this->knownRepositories($issue);
-        $kept = [[], [], [], []];
-
-        foreach ($lists[0] as $index => $question) {
-            $question = is_string($question) ? trim($question) : '';
-
-            if ($question === '' || count($kept[0]) === self::MAX_ITEMS) {
-                continue;
-            }
-
-            $suggestion = $lists[1][$index] ?? '';
-            $kind = $lists[2][$index] ?? '';
-            $repository = $lists[3][$index] ?? '';
-            $kept[0][] = $question;
-            $kept[1][] = is_string($suggestion) ? trim($suggestion) : '';
-            $kept[2][] = in_array($kind, ClaudeReadinessChecker::QUESTION_KINDS, true) ? $kind : '';
-            $kept[3][] = is_string($repository) ? ($known[strtolower(trim($repository))] ?? '') : '';
-        }
-
-        return $kept;
-    }
-
-    /**
-     * @return list<string>
-     */
-    private function strings(mixed $items): array
-    {
-        if (! is_array($items)) {
-            return [];
-        }
-
-        $kept = array_filter(array_map(fn (mixed $item): string => is_string($item) ? trim($item) : '', $items), fn (string $item): bool => $item !== '');
-
-        return array_slice(array_values($kept), 0, self::MAX_ITEMS);
     }
 }

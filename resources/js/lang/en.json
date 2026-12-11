@@ -498,8 +498,6 @@
         "dependsOnHelp": "Link them as blockers so the board and the agent see it too.",
         "linkBlocker": "Blocked by",
         "canStart": "Can start",
-        "canStartHelp": "The goal is clear and nothing the writer must decide is missing. The dev agent can begin, building with the suggested answers below and listing them, and its own choices for error cases, in its pull request.",
-        "repositories": "Built in {repositories}, in this order: each next one starts when the pull request before it is merged.",
         "criteria": {
             "goal": "Goal",
             "result": "Expected result",
@@ -535,7 +533,9 @@
         "accepted": "Accepted",
         "addAnswers": "Add {n} answer to the ticket | Add {n} answers to the ticket",
         "answersAdded": "Working the answers into the ticket. A new check follows.",
-        "decisionsHeading": "Decisions"
+        "decisionsHeading": "Decisions",
+        "planFirst": "Built in {repositories}",
+        "planThen": "then {repository} once {after} is built"
     },
     "activity": {
         "title": "Activity",

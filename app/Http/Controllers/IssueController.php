@@ -259,6 +259,8 @@ class IssueController extends Controller
             // Checks from before the checklist have none.
             'criteria' => $readiness['criteria'] ?? null,
             'summary' => $readiness['summary'],
+            // One list of what keeps it from ready; null for checks from before gaps, which show missing and questions.
+            'gaps' => $readiness['gaps'] ?? null,
             'missing' => $readiness['missing'],
             'questions' => $readiness['questions'],
             // Checks from before suggestions existed have none.

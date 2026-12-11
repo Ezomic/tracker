@@ -52,9 +52,22 @@ function notReady(): array
     return [
         'criteria' => readinessCriteria('met', ['result' => 'missing', 'data' => 'partial']),
         'summary' => 'The layout of the PDF is not described.',
-        'missing' => ['What the PDF should contain', '  '],
-        'questions' => ['Which columns go in the PDF?', 'Who may export?'],
+        'gaps' => [
+            gap('result', 'What the PDF should contain', 'Which columns go in the PDF?'),
+            gap('data', '  ', 'Dropped: no problem.'),
+            gap('data', 'Who may export is open', 'Who may export?'),
+        ],
     ];
+}
+
+/**
+ * One gap as the check returns it.
+ *
+ * @return array<string, string>
+ */
+function gap(string $criterion, string $problem, string $question = '', string $suggestion = '', string $kind = 'domain', string $repository = '', string $waitsOn = ''): array
+{
+    return ['criterion' => $criterion, 'problem' => $problem, 'question' => $question, 'suggestion' => $suggestion, 'kind' => $kind, 'repository' => $repository, 'waits_on' => $waitsOn];
 }
 
 it('computes the score, ready and can start from the checklist', function (mixed $criteria, int $score, bool $ready, bool $canStart) {
@@ -104,7 +117,7 @@ it('gives the next check the previous ratings to revise', function () {
     $this->actingAs($user)->post("/issues/{$issue->identifier}/readiness")->assertRedirect();
 
     expect($checker->tickets[0])->not->toContain('Previous check')
-        ->and($checker->tickets[1])->toEndWith("## Previous check of this ticket\n- goal: met\n- result: missing\n- acceptance: met\n- roles: met\n- data: partial\n- errors: met\n- consistency: met\n- buildable: met\n- Missing then: What the PDF should contain");
+        ->and($checker->tickets[1])->toEndWith("## Previous check of this ticket\n- goal: met\n- result: missing\n- acceptance: met\n- roles: met\n- data: partial\n- errors: met\n- consistency: met\n- buildable: met\n- Missing then: What the PDF should contain\n- Missing then: Who may export is open");
 });
 
 it('shows a check from before the score without one', function () {
@@ -117,41 +130,36 @@ it('shows a check from before the score without one', function () {
     $this->actingAs($user)->get("/issues/{$issue->identifier}")->assertInertia(fn ($page) => $page->where('readiness.score', null));
 });
 
-it('keeps each suggested answer with its question, also when a question is dropped', function () {
-    [$user, $issue] = readinessTicket();
-    fakeReadiness([...notReady(), 'questions' => ['Which columns?', ' ', 'Who may export?', 'Which format?'], 'suggestions' => [' Title and status. ', 'Ignored.', 'Admins only.']]);
-
-    $this->actingAs($user)->post("/issues/{$issue->identifier}/readiness")->assertRedirect();
-
-    expect($issue->refresh()->readiness)->toMatchArray([
-        'questions' => ['Which columns?', 'Who may export?', 'Which format?'],
-        'suggestions' => ['Title and status.', 'Admins only.', ''],
-    ]);
-    $this->actingAs($user)->get("/issues/{$issue->identifier}")->assertInertia(fn ($page) => $page
-        ->where('readiness.suggestions', ['Title and status.', 'Admins only.', '']));
-});
-
-it('keeps the kind and repository of each question with it, and shows them', function () {
+it('keeps each gap whole, drops one without a known point or a problem, and lists its questions for the rest of the tracker', function () {
     [$user, $issue] = readinessTicket();
     $issue->project->forceFill(['github_repos' => ['https://github.com/Acme/App', 'https://github.com/Acme/Admin']])->save();
-    fakeReadiness([
-        ...notReady(),
-        'questions' => ['Which fields does the list send?', ' ', 'Who may export?', 'Which format?'],
-        'suggestions' => ['Id and name.', 'Ignored.', 'Admins only.', ''],
-        'question_kinds' => ['technical', 'domain', 'domain', 'unsure'],
-        'question_repositories' => [' acme/app ', 'acme/admin', 'Acme/Elsewhere', 123],
-    ]);
+    fakeReadiness([...notReady(), 'gaps' => [
+        gap('data', ' Which fields the list sends ', ' Which fields does the list send? ', ' Id and name. ', 'technical', ' acme/app '),
+        gap('elsewhere', 'Unknown point', 'Dropped?'),
+        gap('result', 'The PDF layout must match PB-66', '', 'The PDF uses the PB-66 layout.', 'unsure', 'Acme/Elsewhere'),
+        gap('roles', 'Who may export', 'Who may export?', 'Admins only.', 'domain', '', 'not-a-ticket'),
+        'not a gap',
+    ]]);
 
     $this->actingAs($user)->post("/issues/{$issue->identifier}/readiness")->assertRedirect();
 
     expect($issue->refresh()->readiness)->toMatchArray([
-        'questions' => ['Which fields does the list send?', 'Who may export?', 'Which format?'],
-        'question_kinds' => ['technical', 'domain', ''],
-        'question_repositories' => ['Acme/App', '', ''],
+        'gaps' => [
+            gap('data', 'Which fields the list sends', 'Which fields does the list send?', 'Id and name.', 'technical', 'Acme/App'),
+            gap('result', 'The PDF layout must match PB-66', '', 'The PDF uses the PB-66 layout.', ''),
+            gap('roles', 'Who may export', 'Who may export?', 'Admins only.'),
+        ],
+        'missing' => ['Which fields the list sends', 'The PDF layout must match PB-66', 'Who may export'],
+        'questions' => ['Which fields does the list send?', 'Who may export?'],
+        'suggestions' => ['Id and name.', 'Admins only.'],
+        'question_kinds' => ['technical', 'domain'],
+        'question_repositories' => ['Acme/App', ''],
+        'advice' => ['result' => 'The PDF uses the PB-66 layout.'],
     ]);
     $this->actingAs($user)->get("/issues/{$issue->identifier}")->assertInertia(fn ($page) => $page
-        ->where('readiness.questionKinds', ['technical', 'domain', ''])
-        ->where('readiness.questionRepositories', ['Acme/App', '', '']));
+        ->where('readiness.gaps.0.repository', 'Acme/App')
+        ->where('readiness.gaps.1.question', '')
+        ->where('readiness.questionKinds', ['technical', 'domain']));
 });
 
 it('shows a check from before question kinds with empty ones', function () {
@@ -166,14 +174,13 @@ it('shows a check from before question kinds with empty ones', function () {
         ->where('readiness.questionRepositories', ['', '']));
 });
 
-it('keeps advice only for points that are not met, trimmed and non-empty', function () {
+it('offers the text to add of a gap without a question as advice, only for points that are not met', function () {
     [$user, $issue] = readinessTicket();
-    fakeReadiness([...notReady(), 'advice' => [
-        'goal' => 'Not needed, it is met.',
-        'result' => ' The PDF lists every card per lane. ',
-        'data' => '',
-        'roles' => 'Admins only.',
-        'errors' => 42,
+    fakeReadiness([...notReady(), 'gaps' => [
+        gap('goal', 'Met already', '', 'Not needed, it is met.'),
+        gap('result', 'The lanes', '', ' The PDF lists every card per lane. '),
+        gap('result', 'A second one', '', 'Only the first per point is offered.'),
+        gap('data', 'Columns', 'Which columns?', 'Asked, so not advice.'),
     ]]);
 
     $this->actingAs($user)->post("/issues/{$issue->identifier}/readiness")->assertRedirect();
@@ -183,23 +190,14 @@ it('keeps advice only for points that are not met, trimmed and non-empty', funct
         ->where('readiness.advice', ['result' => 'The PDF lists every card per lane.']));
 });
 
-it('keeps advice for partial points too', function () {
+it('stores no gaps when the check sends none', function (mixed $gaps) {
     [$user, $issue] = readinessTicket();
-    fakeReadiness([...notReady(), 'advice' => ['data' => 'Columns: title, status, assignee.']]);
+    fakeReadiness([...notReady(), 'gaps' => $gaps]);
 
     $this->actingAs($user)->post("/issues/{$issue->identifier}/readiness")->assertRedirect();
 
-    expect($issue->refresh()->readiness['advice'])->toBe(['data' => 'Columns: title, status, assignee.']);
-});
-
-it('stores no advice when the check sends none', function (mixed $advice) {
-    [$user, $issue] = readinessTicket();
-    fakeReadiness([...notReady(), 'advice' => $advice]);
-
-    $this->actingAs($user)->post("/issues/{$issue->identifier}/readiness")->assertRedirect();
-
-    expect($issue->refresh()->readiness['advice'])->toBe([]);
-})->with(['missing' => [null], 'not an object' => ['text']]);
+    expect($issue->refresh()->readiness)->toMatchArray(['gaps' => [], 'missing' => [], 'questions' => [], 'advice' => []]);
+})->with(['missing' => [null], 'not a list' => ['text']]);
 
 it('sends advice as an object, empty for a check from before advice existed', function () {
     [$user, $issue] = readinessTicket();
@@ -235,7 +233,7 @@ it('stores the verdict with what it read and logs it on the timeline', function 
     expect($issue->readiness)->toMatchArray([
         'ready' => false,
         'summary' => 'The layout of the PDF is not described.',
-        'missing' => ['What the PDF should contain'],
+        'missing' => ['What the PDF should contain', 'Who may export is open'],
         'questions' => ['Which columns go in the PDF?', 'Who may export?'],
         'checked_by' => $user->id,
         'posted' => false,

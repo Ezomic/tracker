@@ -16,6 +16,7 @@ import ReadinessBlockerSuggestions from '@/components/ReadinessBlockerSuggestion
 import ReadinessQuestions from '@/components/ReadinessQuestions.vue';
 import { Button } from '@/components/ui/button';
 import { Spinner } from '@/components/ui/spinner';
+import { listed, planOrder } from '@/lib/agentPlan';
 import type { ReadinessAnswer } from '@/lib/readinessAnswers';
 import { comment, store } from '@/routes/issues/readiness';
 import type { IssueReadiness, ReadinessRating } from '@/types';
@@ -121,6 +122,33 @@ function postQuestions(): void {
     send(comment({ issue: props.identifier }).url, 'post');
 }
 
+/** "Built in app, then admin once app is built." */
+const plan = computed((): string | null => {
+    if (!props.readiness?.repositories.length) {
+        return null;
+    }
+
+    const order = planOrder(
+        props.readiness.repositories,
+        props.readiness.repositorySteps ?? [],
+    );
+    const and = t('agent.and');
+
+    return (
+        [
+            t('readiness.planFirst', {
+                repositories: listed(order.first, and),
+            }),
+            ...order.then.map((step) =>
+                t('readiness.planThen', {
+                    repository: step.repository,
+                    after: listed(step.after, and),
+                }),
+            ),
+        ].join(', ') + '.'
+    );
+});
+
 const checkedAt = computed(() =>
     props.readiness
         ? new Date(props.readiness.checkedAt).toLocaleString(undefined, {
@@ -185,25 +213,11 @@ const checkedAt = computed(() =>
                             :score="readiness.score"
                         />
                     </p>
-                    <p
-                        v-if="readiness.canStart && !readiness.ready"
-                        class="text-xs text-muted-foreground"
-                    >
-                        {{ $t('readiness.canStartHelp') }}
-                    </p>
                     <p class="text-sm text-muted-foreground">
                         {{ readiness.summary }}
                     </p>
-                    <p
-                        v-if="readiness.repositories.length"
-                        class="text-xs text-muted-foreground"
-                    >
-                        {{
-                            $t('readiness.repositories', {
-                                repositories:
-                                    readiness.repositories.join(' → '),
-                            })
-                        }}
+                    <p v-if="plan" class="text-xs text-muted-foreground">
+                        {{ plan }}
                     </p>
                 </div>
             </div>

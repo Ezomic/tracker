@@ -46,7 +46,7 @@ use Illuminate\Support\Str;
  * @property string|null $azure_board
  * @property int|null $azure_rev
  * @property array{title: string, description: string|null, description_hash: string|null, state: string, parent: int|null, board: string}|null $azure_synced
- * @property array{ready: bool, can_start?: bool, score?: int|null, criteria?: array<string, string>, summary: string, missing: list<string>, questions: list<string>, suggestions?: list<string>, question_kinds?: list<string>, question_repositories?: list<string>, advice?: array<string, string>, repositories?: list<string>, repository_needs?: array<string, list<string>>, depends_on?: list<string>, fingerprint: string, related?: string, checked_at: string, checked_by: int|null, posted: bool}|null $readiness
+ * @property array{ready: bool, can_start?: bool, score?: int|null, criteria?: array<string, string>, summary: string, gaps?: list<array{criterion: string, problem: string, question: string, suggestion: string, kind: string, repository: string, waits_on: string}>, missing: list<string>, questions: list<string>, suggestions?: list<string>, question_kinds?: list<string>, question_repositories?: list<string>, advice?: array<string, string>, repositories?: list<string>, repository_needs?: array<string, list<string>>, depends_on?: list<string>, fingerprint: string, related?: string, checked_at: string, checked_by: int|null, posted: bool}|null $readiness
  * @property IssuePriority $priority
  * @property IssueStatus $status
  * @property int|null $workflow_state_id
