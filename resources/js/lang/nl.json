@@ -275,7 +275,9 @@
         "autoStart": "Claude start zelf",
         "autoStartHelp": "Elke 5 minuten start Claude op tickets die kunnen starten en op geen ander ticket wachten, de meest urgente eerst, op jouw naam, tot er zoveel tegelijk gebouwd worden.",
         "autoStartMax": "Hoogstens zoveel tegelijk",
-        "autoStartAtOnce": "{count} tegelijk"
+        "autoStartAtOnce": "{count} tegelijk",
+        "autoMerge": "Kleine PRs zelf samenvoegen",
+        "autoMergeHelp": "Pull requests zonder migraties, inloggen, dependencies, configuratie of workflows, en onder 400 regels naast tests, worden zelf samengevoegd zodra de checks slagen. De rest wacht op jouw goedkeuring in het AI-tabblad van het ticket."
     },
     "savedViews": {
         "label": "Weergaven",
@@ -1090,6 +1092,28 @@
             "prOpened": "Pull request #{number} geopend",
             "prMerged": "Pull request #{number} samengevoegd",
             "linked": "Gekoppeld als geblokkeerd door {issue}"
+        },
+        "pullRequest": {
+            "checks": {
+                "pending": "De checks lopen nog.",
+                "success": "De checks zijn geslaagd.",
+                "failure": "De checks zijn mislukt."
+            },
+            "needsYou": "Moet je bekijken: {reasons}.",
+            "plain": "Klein en eenvoudig.",
+            "merged": "Samengevoegd.",
+            "approved": "Goedgekeurd door {name}: wordt samengevoegd zodra de checks slagen.",
+            "approve": "Goedkeuren en samenvoegen",
+            "risk": {
+                "migrations": "databasewijzigingen",
+                "sign_in": "inloggen of rechten",
+                "workflows": "workflows",
+                "dependencies": "dependencies",
+                "config": "configuratie of routes",
+                "size": "een grote wijziging",
+                "infra": "de serverinrichting",
+                "unknown": "de bestanden konden niet gelezen worden"
+            }
         }
     }
 }

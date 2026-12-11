@@ -302,7 +302,7 @@ it('starts Claude on every startable backlog ticket of the project, and nothing 
     fakeGitHubActions();
 
     $this->actingAs($user)->get('/AGT/board')->assertInertia(fn (AssertableInertia $page) => $page
-        ->where('agent', ['repository' => 'Ezomic/tracker', 'startable' => 2, 'autoStart' => ['enabled' => false, 'maxRunning' => 2]]));
+        ->where('agent', ['repository' => 'Ezomic/tracker', 'startable' => 2, 'autoStart' => ['enabled' => false, 'maxRunning' => 2], 'autoMerge' => false]));
 
     $this->actingAs($user)->post('/projects/AGT/agent-runs')->assertRedirect()
         ->assertInertiaFlash('toast', ['type' => 'success', 'message' => 'Claude is starting on 2 tickets.']);

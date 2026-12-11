@@ -6,10 +6,12 @@ namespace App\Actions;
 
 use App\Enums\IssueStatus;
 use App\Enums\PullRequestState;
+use App\Jobs\PreparePullRequestReviewJob;
 use App\Jobs\StartNextAgentRunJob;
 use App\Models\Issue;
 use App\Models\PullRequest;
 use App\Models\WorkflowState;
+use App\Services\Integrations;
 use App\Support\AgentPlan;
 use App\Support\Cast;
 use App\Support\GithubIssueLookup;
@@ -18,6 +20,7 @@ use App\Support\PullRequestPart;
 class ApplyGithubPullRequestEventAction
 {
     public function __construct(
+        private readonly Integrations $integrations,
         private readonly MoveIssueToStateAction $move = new MoveIssueToStateAction,
         private readonly ResolveWorkflowStateAction $resolve = new ResolveWorkflowStateAction,
     ) {}
@@ -104,16 +107,32 @@ class ApplyGithubPullRequestEventAction
         }
 
         $title = data_get($payload, 'pull_request.title');
+        $sha = data_get($payload, 'pull_request.head.sha');
+        $body = data_get($payload, 'pull_request.body');
 
-        PullRequest::query()->updateOrCreate(
-            ['repository' => $repository, 'number' => $number],
-            [
-                'issue_id' => $issue->id,
-                'url' => $url,
-                'title' => is_string($title) ? $title : null,
-                'state' => $this->state($payload),
-            ],
-        );
+        $pullRequest = PullRequest::query()->firstOrNew(['repository' => $repository, 'number' => $number]);
+        $moved = $pullRequest->exists && is_string($sha) && $pullRequest->head_sha !== $sha;
+
+        $pullRequest->fill([
+            'issue_id' => $issue->id,
+            'url' => $url,
+            'title' => is_string($title) ? $title : null,
+            'state' => $this->state($payload),
+            'head_sha' => is_string($sha) ? $sha : $pullRequest->head_sha,
+            'body' => is_string($body) ? $body : $pullRequest->body,
+        ]);
+
+        // A new commit is a new change: its checks and screenshots are new, and an approval of the old one does not carry over.
+        if ($moved) {
+            $pullRequest->forceFill(['checks' => null, 'screenshots_at' => null, 'merge_error' => null, 'approved_by' => null, 'approved_at' => null]);
+        }
+
+        $pullRequest->save();
+
+        if ($pullRequest->isOpen() && in_array(data_get($payload, 'action'), ['opened', 'reopened', 'ready_for_review'], true)
+            && $this->integrations->agent($issue->project)) {
+            PreparePullRequestReviewJob::dispatch($pullRequest);
+        }
     }
 
     /**

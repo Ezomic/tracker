@@ -8,12 +8,17 @@ const props = defineProps<{
     projectKey: string;
     enabled: boolean;
     maxRunning: number;
+    autoMerge: boolean;
 }>();
 
-function save(enabled: boolean, maxRunning: number): void {
+function save(
+    enabled: boolean,
+    maxRunning: number,
+    autoMerge: boolean = props.autoMerge,
+): void {
     router.put(
         update({ project: props.projectKey }).url,
-        { enabled, max_running: maxRunning },
+        { enabled, max_running: maxRunning, auto_merge: autoMerge },
         { preserveScroll: true, preserveState: true },
     );
 }
@@ -47,5 +52,18 @@ function save(enabled: boolean, maxRunning: number): void {
                 {{ $t('board.autoStartAtOnce', { count }) }}
             </option>
         </select>
+    </Label>
+    <Label
+        class="flex items-center gap-2 text-sm font-normal text-muted-foreground"
+        :title="$t('board.autoMergeHelp')"
+        data-test="agent-auto-merge"
+    >
+        <Switch
+            :model-value="autoMerge"
+            @update:model-value="
+                (value: boolean) => save(enabled, maxRunning, value)
+            "
+        />
+        {{ $t('board.autoMerge') }}
     </Label>
 </template>

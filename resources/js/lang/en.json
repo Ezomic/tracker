@@ -275,7 +275,9 @@
         "autoStart": "Claude starts by itself",
         "autoStartHelp": "Every 5 minutes Claude starts on tickets that can start and wait on no other ticket, most urgent first, in your name, until this many are being built at once.",
         "autoStartMax": "At most this many at once",
-        "autoStartAtOnce": "{count} at once"
+        "autoStartAtOnce": "{count} at once",
+        "autoMerge": "Merge small PRs by itself",
+        "autoMergeHelp": "Pull requests that change no migrations, sign-in, dependencies, config or workflows, and under 400 lines besides tests, merge by themselves once their checks pass. Everything else waits for your approval in the ticket's AI tab."
     },
     "savedViews": {
         "label": "Views",
@@ -1090,6 +1092,28 @@
             "prOpened": "Pull request #{number} opened",
             "prMerged": "Pull request #{number} merged",
             "linked": "Linked as blocked by {issue}"
+        },
+        "pullRequest": {
+            "checks": {
+                "pending": "Checks are running.",
+                "success": "Checks passed.",
+                "failure": "Checks failed."
+            },
+            "needsYou": "Needs your look: {reasons}.",
+            "plain": "Small and plain.",
+            "merged": "Merged.",
+            "approved": "Approved by {name}: merges once the checks pass.",
+            "approve": "Approve and merge",
+            "risk": {
+                "migrations": "database changes",
+                "sign_in": "sign-in or permissions",
+                "workflows": "workflows",
+                "dependencies": "dependencies",
+                "config": "configuration or routes",
+                "size": "a large change",
+                "infra": "the server setup",
+                "unknown": "its files could not be read"
+            }
         }
     }
 }

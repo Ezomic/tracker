@@ -26,6 +26,7 @@ class ProjectAgentAutoStartController extends Controller
             'agent_auto_start' => $enabled,
             'agent_auto_start_by' => $enabled ? $this->currentUser($request)->id : $project->agent_auto_start_by,
             'agent_max_running' => $request->integer('max_running', $project->agent_max_running),
+            'auto_merge_low_risk' => $request->has('auto_merge') ? $request->boolean('auto_merge') : $project->auto_merge_low_risk,
         ])->save();
 
         return back();

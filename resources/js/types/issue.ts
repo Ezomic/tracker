@@ -291,7 +291,21 @@ export interface ChatMessage {
     /** The ticket parts a reply of Claude's changed. */
     changed: ('description' | 'technical')[];
     undone: boolean;
+    /** The pull request the message is about, with what the owner needs to approve it. */
+    pullRequest: ChatPullRequest | null;
     createdAt: string;
+}
+
+export interface ChatPullRequest {
+    id: number;
+    number: number;
+    url: string;
+    repository: string;
+    state: 'open' | 'draft' | 'closed' | 'merged' | null;
+    checks: 'pending' | 'success' | 'failure' | null;
+    /** Why it needs the owner's eye; empty when it is small and plain. */
+    risk: string[];
+    approvedBy: string | null;
 }
 
 /** What the build did, shown between the chat's messages. */

@@ -254,7 +254,7 @@ class IssueController extends Controller
      */
     private function serializeChat(Issue $issue): array
     {
-        $messages = $issue->chatMessages()->with('user')->latest('id')->limit(100)->get()->reverse()
+        $messages = $issue->chatMessages()->with(['user', 'pullRequest.approver'])->latest('id')->limit(100)->get()->reverse()
             ->map(fn (IssueChatMessage $message): array => [
                 'id' => "message-{$message->id}",
                 'messageId' => $message->id,
@@ -264,6 +264,16 @@ class IssueController extends Controller
                 'body' => $message->body,
                 'changed' => array_keys($message->change ?? []),
                 'undone' => $message->undone_at !== null,
+                'pullRequest' => $message->pullRequest === null ? null : [
+                    'id' => $message->pullRequest->id,
+                    'number' => $message->pullRequest->number,
+                    'url' => $message->pullRequest->url,
+                    'repository' => $message->pullRequest->repository,
+                    'state' => $message->pullRequest->state?->value,
+                    'checks' => $message->pullRequest->checks,
+                    'risk' => $message->pullRequest->risk ?? [],
+                    'approvedBy' => $message->pullRequest->approved_at === null ? null : ($message->pullRequest->approver->name ?? __('A former member')),
+                ],
                 'createdAt' => $message->created_at->toIso8601String(),
             ]);
 
@@ -520,6 +530,7 @@ class IssueController extends Controller
                     'enabled' => $project->agent_auto_start,
                     'maxRunning' => $project->agent_max_running,
                 ],
+                'autoMerge' => $project->auto_merge_low_risk,
             ] : null,
         ]);
     }

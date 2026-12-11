@@ -15,6 +15,7 @@ import {
     undo as undoMessage,
 } from '@/routes/issues/chat';
 import { store as storeLink } from '@/routes/issues/links';
+import { approve as approvePullRequest } from '@/routes/issues/pull-requests';
 import type { ChatItem, IssueReadiness, ReadinessGap } from '@/types';
 
 const props = defineProps<{
@@ -82,6 +83,42 @@ const split = computed(() => {
                 : props.items.filter((item) => item.createdAt > at),
     };
 });
+
+// The pull request's card shows under the first message about it only.
+const pullRequestCards = computed(() => {
+    const seen = new Set<number>();
+    const first = new Set<string>();
+
+    for (const item of props.items) {
+        if (
+            item.kind === 'message' &&
+            item.pullRequest &&
+            !seen.has(item.pullRequest.id)
+        ) {
+            seen.add(item.pullRequest.id);
+            first.add(item.id);
+        }
+    }
+
+    return first;
+});
+
+function approve(pullRequestId: number): void {
+    busy.value = `approve-${pullRequestId}`;
+    router.post(
+        approvePullRequest({
+            issue: props.identifier,
+            pullRequest: pullRequestId,
+        }).url,
+        {},
+        {
+            preserveScroll: true,
+            onFinish: () => {
+                busy.value = null;
+            },
+        },
+    );
+}
 
 const gaps = computed<ReadinessGap[] | null>(
     () => props.readiness?.gaps ?? null,
@@ -203,7 +240,15 @@ function time(iso: string): string {
                 :undoing="
                     item.kind === 'message' && busy === `undo-${item.messageId}`
                 "
+                :show-pull-request="pullRequestCards.has(item.id)"
+                :can-approve="canChat"
+                :approving="
+                    item.kind === 'message' &&
+                    item.pullRequest !== null &&
+                    busy === `approve-${item.pullRequest.id}`
+                "
                 @undo="undo"
+                @approve="approve"
             />
             <template v-if="readiness">
                 <p
@@ -399,7 +444,15 @@ function time(iso: string): string {
                 :undoing="
                     item.kind === 'message' && busy === `undo-${item.messageId}`
                 "
+                :show-pull-request="pullRequestCards.has(item.id)"
+                :can-approve="canChat"
+                :approving="
+                    item.kind === 'message' &&
+                    item.pullRequest !== null &&
+                    busy === `approve-${item.pullRequest.id}`
+                "
                 @undo="undo"
+                @approve="approve"
             />
             <div v-if="pending !== null" class="grid gap-3">
                 <p

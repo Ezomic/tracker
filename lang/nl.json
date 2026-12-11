@@ -80,5 +80,14 @@
     "An epic is not checked: check its sub-issues.": "Een epic wordt niet gecontroleerd: controleer de sub-issues.",
     "Claude does not build an epic: start it on its sub-issues.": "Claude bouwt geen epic: start Claude op de sub-issues.",
     "An Anthropic API key starts with sk-ant-.": "Een Anthropic API-sleutel begint met sk-ant-.",
-    "Add your Anthropic API key first: Claude runs on your own key.": "Voeg eerst je Anthropic API-sleutel toe: Claude draait op je eigen sleutel."
+    "Add your Anthropic API key first: Claude runs on your own key.": "Voeg eerst je Anthropic API-sleutel toe: Claude draait op je eigen sleutel.",
+    "Pull request #:number is ready for your review.": "Pull request #:number is klaar voor jouw review.",
+    "The checks of pull request #:number failed, so it is not merged. Claude or a developer has to fix it first.": "De checks van pull request #:number zijn mislukt, dus hij is niet samengevoegd. Claude of een developer moet dat eerst oplossen.",
+    "Pull request #:number could not be merged: :reason": "Pull request #:number kon niet worden samengevoegd: :reason",
+    "Merged pull request #:number: its checks passed.": "Pull request #:number samengevoegd: de checks zijn geslaagd.",
+    "Merged pull request #:number by itself: it is small and plain, and its checks passed.": "Pull request #:number zelf samengevoegd: hij is klein en eenvoudig, en de checks zijn geslaagd.",
+    "Screenshots of the pages pull request #:number changes (:shown of :total):": "Screenshots van de pagina's die pull request #:number verandert (:shown van :total):",
+    "Approved pull request #:number.": "Pull request #:number goedgekeurd.",
+    "This pull request is no longer open.": "Deze pull request is niet meer open.",
+    "A former member": "Een voormalig lid"
 }
