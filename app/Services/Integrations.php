@@ -6,6 +6,7 @@ namespace App\Services;
 
 use App\Models\Organization;
 use App\Models\Project;
+use App\Support\ClaudeKey;
 use App\Support\TrustedOrganization;
 
 /**
@@ -28,14 +29,15 @@ class Integrations
     }
 
     /**
-     * Drafting issues from pasted text with Claude: needs the API key on the
-     * server and the organization to have switched it on.
+     * Drafting issues from pasted text with Claude: needs an API key to pay
+     * for it (the organization's own, or the server's for the trusted one)
+     * and the organization to have switched it on.
      */
     public function drafting(?Organization $organization): bool
     {
         return $organization !== null
             && $organization->ai_drafting_enabled
-            && $this->allFilled(['services.anthropic.key']);
+            && ClaudeKey::for($organization->id) !== null;
     }
 
     /**

@@ -12,6 +12,7 @@ use Anthropic\Messages\TextBlock;
 use Anthropic\RequestOptions;
 use App\Actions\RecordClaudeUsageAction;
 use App\Support\Cast;
+use App\Support\ClaudeKey;
 use App\Support\ClaudeUsageTag;
 use GuzzleHttp\Client as Guzzle;
 use Illuminate\Container\Attributes\Give;
@@ -50,7 +51,7 @@ final class ClaudeTicketChat implements TicketChat
 
     public function reply(string $context, string $message, bool $mayEdit, ClaudeUsageTag $tag): array
     {
-        $answer = $this->send("{$context}\n\n<message>\n{$message}\n</message>", self::INSTRUCTIONS.($mayEdit ? '' : self::LOCKED));
+        $answer = $this->send("{$context}\n\n<message>\n{$message}\n</message>", self::INSTRUCTIONS.($mayEdit ? '' : self::LOCKED), $tag);
         app(RecordClaudeUsageAction::class)->handle($tag, $answer->model, $answer->usage->inputTokens, $answer->usage->outputTokens);
         $usage = [
             'model' => $answer->model,
@@ -78,11 +79,11 @@ final class ClaudeTicketChat implements TicketChat
         ];
     }
 
-    private function send(string $content, string $system): Message
+    private function send(string $content, string $system, ClaudeUsageTag $tag): Message
     {
         try {
             $client = new Client(
-                apiKey: Cast::string(config('services.anthropic.key')),
+                apiKey: ClaudeKey::for($tag->organizationId) ?? '',
                 requestOptions: RequestOptions::with(maxRetries: 0, transporter: $this->transporter),
                 // Tracing can export message content, and the ticket must not leave this request.
                 openTelemetry: false,
