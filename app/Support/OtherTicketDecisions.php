@@ -78,6 +78,9 @@ final class OtherTicketDecisions
      */
     public static function decisions(string $description): ?string
     {
+        // Text from Azure DevOps or a Windows browser can end lines in \r\n, which $ in the heading does not match.
+        $description = str_replace("\r\n", "\n", $description);
+
         if (preg_match(self::HEADING, $description, $match, PREG_OFFSET_CAPTURE) !== 1) {
             return null;
         }
