@@ -20,6 +20,7 @@ use App\Http\Controllers\NoteController;
 use App\Http\Controllers\NoteTicketsController;
 use App\Http\Controllers\NotificationController;
 use App\Http\Controllers\OrganizationController;
+use App\Http\Controllers\ProjectAgentAutoStartController;
 use App\Http\Controllers\ProjectAgentRunController;
 use App\Http\Controllers\ProjectAzureSyncController;
 use App\Http\Controllers\ProjectDocsSyncController;
@@ -62,6 +63,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
         ->name('projects.docs-sync.update');
     Route::post('projects/{project:key}/agent-runs', [ProjectAgentRunController::class, 'store'])->middleware('throttle:readiness-checks')->name('projects.agent-runs.store');
     Route::put('projects/{project:key}/readiness-auto', [ProjectReadinessController::class, 'update'])->name('projects.readiness-auto.update');
+    Route::put('projects/{project:key}/agent-auto-start', [ProjectAgentAutoStartController::class, 'update'])->name('projects.agent-auto-start.update');
     Route::post('projects/{project:key}/docs-sync/run', [ProjectDocsSyncController::class, 'run'])
         ->name('projects.docs-sync.run');
 

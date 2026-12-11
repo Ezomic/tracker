@@ -13,6 +13,8 @@ $archive = Schedule::command('issues:archive-done')->hourly();
 $recurring = Schedule::command('issues:spawn-recurring')->hourly();
 $docs = Schedule::command('docs:sync')->dailyAt('03:00');
 $azure = Schedule::command('azure:sync')->everyFiveMinutes()->withoutOverlapping();
+$autoStart = Schedule::command('agents:start-ready')->everyFiveMinutes()->withoutOverlapping();
+$overview = Schedule::command('overview:daily')->dailyAt('07:00')->timezone('Europe/Amsterdam');
 
 if (($adminEmail = config('tracker.admin_email')) !== null) {
     $backup->emailOutputOnFailure($adminEmail);
@@ -20,4 +22,6 @@ if (($adminEmail = config('tracker.admin_email')) !== null) {
     $recurring->emailOutputOnFailure($adminEmail);
     $docs->emailOutputOnFailure($adminEmail);
     $azure->emailOutputOnFailure($adminEmail);
+    $autoStart->emailOutputOnFailure($adminEmail);
+    $overview->emailOutputOnFailure($adminEmail);
 }

@@ -516,6 +516,10 @@ class IssueController extends Controller
             'agent' => $project !== null && $integrations->agent($project) && $user->can('update', $project) ? [
                 'repository' => $project->agentRepository(),
                 'startable' => $startable->startable($project)->count(),
+                'autoStart' => [
+                    'enabled' => $project->agent_auto_start,
+                    'maxRunning' => $project->agent_max_running,
+                ],
             ] : null,
         ]);
     }

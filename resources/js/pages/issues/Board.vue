@@ -10,6 +10,7 @@ import {
 import { computed, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { toast } from 'vue-sonner';
+import AgentAutoStartSwitch from '@/components/AgentAutoStartSwitch.vue';
 import DevProgressBadge from '@/components/DevProgressBadge.vue';
 import EpicPanel from '@/components/EpicPanel.vue';
 import IssueViewToggle from '@/components/IssueViewToggle.vue';
@@ -96,7 +97,11 @@ const props = defineProps<{
         paused: boolean;
     } | null;
     notes: BoardNote[];
-    agent: { repository: string; startable: number } | null;
+    agent: {
+        repository: string;
+        startable: number;
+        autoStart: { enabled: boolean; maxRunning: number };
+    } | null;
 }>();
 
 function toggleReadinessAuto(value: boolean) {
@@ -492,6 +497,12 @@ function onDrop(event: DragEvent, column: BoardColumn) {
                 />
                 {{ $t('board.showArchived') }}
             </Label>
+            <AgentAutoStartSwitch
+                v-if="project && agent"
+                :project-key="project.key"
+                :enabled="agent.autoStart.enabled"
+                :max-running="agent.autoStart.maxRunning"
+            />
             <StartStartableButton
                 v-if="project && agent"
                 :project-key="project.key"

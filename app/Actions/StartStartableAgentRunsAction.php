@@ -22,16 +22,23 @@ class StartStartableAgentRunsAction
      * of its plan that can start now, else in the given one. One failing
      * ticket does not stop the rest.
      *
+     * Started by itself (auto), it takes the most urgent first, skips tickets
+     * whose check is out of date, and stops after the given number.
+     *
      * @return array{started: list<string>, failed: list<string>}
      */
-    public function handle(Project $project, User $user, string $repository): array
+    public function handle(Project $project, User $user, string $repository, ?int $limit = null, bool $auto = false): array
     {
         $started = [];
         $failed = [];
 
         // One at a time, as the single-ticket button loads it: starting a run
         // reaches relations (watchers, epic, comments) a batch load would miss.
-        foreach ($this->startable($project)->modelKeys() as $id) {
+        foreach ($this->startable($project, $auto)->modelKeys() as $id) {
+            if ($limit !== null && count($started) >= $limit) {
+                break;
+            }
+
             $issue = Issue::query()->findOrFail($id);
 
             try {
@@ -54,9 +61,9 @@ class StartStartableAgentRunsAction
      *
      * @return Collection<int, Issue>
      */
-    public function startable(Project $project): Collection
+    public function startable(Project $project, bool $auto = false): Collection
     {
-        return $project->issues()
+        $issues = $project->issues()
             ->where('status', IssueStatus::Backlog)
             ->notArchived()
             ->whereDoesntHave('children')
@@ -65,7 +72,15 @@ class StartStartableAgentRunsAction
             ->with('openBlockers')
             ->get()
             ->filter(fn (Issue $issue): bool => $issue->openBlockers->isEmpty()
-                && ($issue->readiness['can_start'] ?? $issue->readiness['ready'] ?? false))
-            ->values();
+                && ($issue->readiness['can_start'] ?? $issue->readiness['ready'] ?? false)
+                // Started by itself, a ticket must be checked as it reads now.
+                && (! $auto || ! $issue->readinessOutdated()));
+
+        return $auto
+            ? $issues->sortBy(fn (Issue $issue): int => self::URGENCY[$issue->priority->value], SORT_NUMERIC)->values()
+            : $issues->values();
     }
+
+    /** Most urgent first; within one priority the board order stays. */
+    private const array URGENCY = ['urgent' => 0, 'high' => 1, 'medium' => 2, 'low' => 3, 'none' => 4];
 }
