@@ -18,6 +18,8 @@ type StartFields = Pick<
     | 'blockedBy'
 >;
 
+type ScoreFields = StartFields & Pick<BoardIssue, 'readinessScore'>;
+
 export function startStatus(issue: StartFields): StartStatus {
     if (
         issue.status !== 'backlog' ||
@@ -56,6 +58,20 @@ export function byStartStatus<T extends StartFields>(issues: T[]): T[] {
     return issues
         .map((issue, index) => ({ issue, index }))
         .sort((a, b) => rank(a.issue) - rank(b.issue) || a.index - b.index)
+        .map(({ issue }) => issue);
+}
+
+/**
+ * The first lane: the highest readiness score first, cards without a score
+ * (never checked, or checked before scores) last. Equal scores keep the start
+ * order, then the lane's own order.
+ */
+export function byReadinessScore<T extends ScoreFields>(issues: T[]): T[] {
+    const score = (issue: T): number => issue.readinessScore ?? -1;
+
+    return byStartStatus(issues)
+        .map((issue, index) => ({ issue, index }))
+        .sort((a, b) => score(b.issue) - score(a.issue) || a.index - b.index)
         .map(({ issue }) => issue);
 }
 

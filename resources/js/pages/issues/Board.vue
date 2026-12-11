@@ -53,7 +53,12 @@ import {
     summarizeEpics,
 } from '@/lib/epics';
 import { assigneePerson } from '@/lib/issuePeople';
-import { byStartStatus, cannotStart, startStatus } from '@/lib/startStatus';
+import {
+    byReadinessScore,
+    byStartStatus,
+    cannotStart,
+    startStatus,
+} from '@/lib/startStatus';
 import { matchesTicket, ticketFromQuery } from '@/lib/ticketFilter';
 import {
     board,
@@ -285,13 +290,16 @@ function hoverStyle(issue: BoardIssue): Record<string, string> {
 const issuesByColumn = computed(() => {
     const grouped = new Map<string, BoardIssue[]>();
 
-    for (const column of columns.value) {
-        // Startable backlog cards lead; the rest keep their order below them.
+    columns.value.forEach((column, index) => {
+        const lane = cards.value.filter(column.match);
+
+        // The first lane by readiness, the most ready on top; the others lead
+        // with startable cards and keep their order below them.
         grouped.set(
             column.key,
-            byStartStatus(cards.value.filter(column.match)),
+            index === 0 ? byReadinessScore(lane) : byStartStatus(lane),
         );
-    }
+    });
 
     return grouped;
 });
