@@ -271,7 +271,11 @@
             "started": "Gestart, nog geen commits",
             "committed": "Commits gepusht, nog geen pull request",
             "pullRequest": "Pull request open"
-        }
+        },
+        "autoStart": "Claude start zelf",
+        "autoStartHelp": "Elke 5 minuten start Claude op tickets die kunnen starten en op geen ander ticket wachten, de meest urgente eerst, op jouw naam, tot er zoveel tegelijk gebouwd worden.",
+        "autoStartMax": "Hoogstens zoveel tegelijk",
+        "autoStartAtOnce": "{count} tegelijk"
     },
     "savedViews": {
         "label": "Weergaven",

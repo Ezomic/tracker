@@ -271,7 +271,11 @@
             "started": "Started, no commits yet",
             "committed": "Commits pushed, no pull request yet",
             "pullRequest": "Pull request open"
-        }
+        },
+        "autoStart": "Claude starts by itself",
+        "autoStartHelp": "Every 5 minutes Claude starts on tickets that can start and wait on no other ticket, most urgent first, in your name, until this many are being built at once.",
+        "autoStartMax": "At most this many at once",
+        "autoStartAtOnce": "{count} at once"
     },
     "savedViews": {
         "label": "Views",

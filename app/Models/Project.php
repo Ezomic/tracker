@@ -35,6 +35,9 @@ use Illuminate\Support\Carbon;
  * @property int $next_number
  * @property Carbon|null $archived_at
  * @property bool $readiness_auto
+ * @property bool $agent_auto_start
+ * @property int|null $agent_auto_start_by
+ * @property int $agent_max_running
  * @property string|null $agent_repo
  * @property bool $claude_enabled
  * @property string|null $claude_context
@@ -340,6 +343,8 @@ class Project extends Model
             'github_repos' => 'array',
             'archived_at' => 'datetime',
             'readiness_auto' => 'boolean',
+            'agent_auto_start' => 'boolean',
+            'agent_max_running' => 'integer',
             'claude_enabled' => 'boolean',
         ];
     }
