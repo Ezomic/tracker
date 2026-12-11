@@ -38,6 +38,7 @@ use Illuminate\Support\Str;
  * @property string $title
  * @property string $slug
  * @property string|null $description
+ * @property string|null $technical
  * @property IssueType $type
  * @property int|null $template_id
  * @property string|null $source
@@ -66,7 +67,7 @@ use Illuminate\Support\Str;
  */
 // owner_id is deliberately not fillable: it is stamped once, at creation.
 #[ObservedBy([IssueObserver::class])]
-#[Fillable(['title', 'description', 'type', 'priority', 'parent_id', 'assignee_id', 'assignee_name', 'reporter_name'])]
+#[Fillable(['title', 'description', 'technical', 'type', 'priority', 'parent_id', 'assignee_id', 'assignee_name', 'reporter_name'])]
 class Issue extends Model
 {
     /** @use HasFactory<IssueFactory> */
@@ -308,6 +309,14 @@ class Issue extends Model
     }
 
     /**
+     * @return HasMany<IssueChatMessage, $this>
+     */
+    public function chatMessages(): HasMany
+    {
+        return $this->hasMany(IssueChatMessage::class);
+    }
+
+    /**
      * @return HasMany<Commit, $this>
      */
     public function commits(): HasMany
@@ -424,13 +433,20 @@ class Issue extends Model
 
     public function readinessFingerprint(): string
     {
-        return sha1((string) json_encode([
+        $read = [
             $this->title,
             $this->description,
             $this->comments()->orderBy('id')->pluck('body')->all(),
             // Queried, not the relation: callers often have the issue without its project.
             Project::query()->whereKey($this->project_id)->value('claude_context'),
-        ]));
+        ];
+
+        // Only when there is one, so checks from before the technical part stay current.
+        if (($this->technical ?? '') !== '') {
+            $read[] = $this->technical;
+        }
+
+        return sha1((string) json_encode($read));
     }
 
     /**

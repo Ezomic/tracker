@@ -33,6 +33,7 @@ use App\Models\AzureSync;
 use App\Models\Comment;
 use App\Models\Commit;
 use App\Models\Issue;
+use App\Models\IssueChatMessage;
 use App\Models\IssueDescriptionRevision;
 use App\Models\IssueLink;
 use App\Models\IssueTemplate;
@@ -221,6 +222,7 @@ class IssueController extends Controller
             'attachments' => $this->serializeAttachments($this->currentUser($request), $issue),
             'azureBoardOptions' => $issue->azure_board === null ? [] : array_values(AzureSync::pushingFor($issue->project_id)?->teamsByArea() ?? []),
             'readiness' => $epic ? null : $this->serializeReadiness($issue),
+            'chat' => $epic ? [] : $this->serializeChat($issue),
             'descriptionRevisions' => $issue->descriptionRevisions()->with('user')->latest('id')->limit(30)->get()
                 ->map(fn (IssueDescriptionRevision $revision): array => [
                     'id' => $revision->id,
@@ -239,6 +241,45 @@ class IssueController extends Controller
                 ? $issue->project->agentRepositories()
                 : [],
         ]);
+    }
+
+    /** What the build did, shown between the messages in the AI tab's chat. */
+    private const array CHAT_EVENTS = ['agent_started', 'agent_finished', 'pr_opened', 'pr_merged', 'linked'];
+
+    /**
+     * The ticket's chat with Claude, with what the build did in between, in
+     * order: the latest 100 messages and the events since the first of them.
+     *
+     * @return list<array<string, mixed>>
+     */
+    private function serializeChat(Issue $issue): array
+    {
+        $messages = $issue->chatMessages()->with('user')->latest('id')->limit(100)->get()->reverse()
+            ->map(fn (IssueChatMessage $message): array => [
+                'id' => "message-{$message->id}",
+                'messageId' => $message->id,
+                'kind' => 'message',
+                'role' => $message->role,
+                'author' => $message->user?->name,
+                'body' => $message->body,
+                'changed' => array_keys($message->change ?? []),
+                'undone' => $message->undone_at !== null,
+                'createdAt' => $message->created_at->toIso8601String(),
+            ]);
+
+        $events = $issue->activities
+            ->filter(fn (Activity $activity): bool => in_array($activity->type, self::CHAT_EVENTS, true)
+                && ($activity->type !== 'linked' || ($activity->data['relation'] ?? null) === IssueRelation::BlockedBy->value))
+            ->map(fn (Activity $activity): array => [
+                'id' => "event-{$activity->id}",
+                'kind' => 'event',
+                'type' => $activity->type,
+                'data' => $activity->data,
+                'author' => $activity->user?->name,
+                'createdAt' => $activity->created_at->toIso8601String(),
+            ]);
+
+        return array_values($messages->concat($events)->sortBy('createdAt')->all());
     }
 
     /**
@@ -807,6 +848,7 @@ class IssueController extends Controller
             'identifier' => $issue->identifier,
             'title' => $issue->title,
             'description' => $issue->description,
+            'technical' => $issue->technical,
             'type' => $issue->type->value,
             'template' => $issue->relationLoaded('template') && $issue->template !== null
                 ? ['name' => $issue->template->name]

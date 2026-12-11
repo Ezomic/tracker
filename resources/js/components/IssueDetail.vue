@@ -5,6 +5,7 @@ import {
     ArchiveRestore,
     Bot,
     Check,
+    ChevronRight,
     Eye,
     EyeOff,
     ExternalLink,
@@ -23,6 +24,7 @@ import AgentPanel from '@/components/AgentPanel.vue';
 import AgentProgress from '@/components/AgentProgress.vue';
 import AgentRunList from '@/components/AgentRunList.vue';
 import AutoTextarea from '@/components/AutoTextarea.vue';
+import ChatThread from '@/components/ChatThread.vue';
 import DescriptionHistory from '@/components/DescriptionHistory.vue';
 import InputError from '@/components/InputError.vue';
 import IssueAttachments from '@/components/IssueAttachments.vue';
@@ -30,9 +32,14 @@ import IssuePropertyBar from '@/components/IssuePropertyBar.vue';
 import LabelBadge from '@/components/LabelBadge.vue';
 import MarkdownEditor from '@/components/MarkdownEditor.vue';
 import PullRequestList from '@/components/PullRequestList.vue';
-import ReadinessPanel from '@/components/ReadinessPanel.vue';
+import ReadinessStatus from '@/components/ReadinessStatus.vue';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
+import {
+    Collapsible,
+    CollapsibleContent,
+    CollapsibleTrigger,
+} from '@/components/ui/collapsible';
 import {
     Dialog,
     DialogClose,
@@ -61,6 +68,8 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { getInitials } from '@/composables/useInitials';
 import { openBlockers } from '@/lib/agentContext';
 import { azureAttachmentId } from '@/lib/azureImages';
+import type { GapAnswer, TicketPart } from '@/lib/chatThread';
+import { byPart } from '@/lib/chatThread';
 import { keepDescription, requestImprovement } from '@/lib/issueImprove';
 import {
     assigneeChoice,
@@ -94,6 +103,7 @@ import {
     store as checkReadiness,
 } from '@/routes/issues/readiness';
 import type {
+    ChatItem,
     DescriptionRevision,
     EpicOption,
     Issue,
@@ -120,6 +130,7 @@ const props = defineProps<{
     canCheckReadiness?: boolean;
     agentRepository?: string | null;
     agentRepositories?: string[];
+    chat?: ChatItem[];
     descriptionRevisions?: DescriptionRevision[];
 }>();
 
@@ -161,6 +172,7 @@ watch(tab, (value) => {
 const form = reactive({
     title: props.issue.title,
     description: props.issue.description ?? '',
+    technical: props.issue.technical ?? '',
     type: props.issue.type,
     priority: props.issue.priority,
     // "" and "unassigned" stand in for null; the request normalises both back.
@@ -198,6 +210,7 @@ const save = useDebounceFn(() => {
         {
             title: form.title,
             description: form.description,
+            technical: form.technical,
             type: form.type,
             priority: form.priority,
             parent_id: form.parentId,
@@ -224,6 +237,26 @@ const save = useDebounceFn(() => {
 
 watch(form, save);
 
+// A reply in the AI tab's chat can change the ticket on the server: take the
+// new text, unless the person is typing in that field (their text differs
+// from what the page had before).
+watch(
+    () => props.issue.description,
+    (now, before) => {
+        if (form.description === (before ?? '')) {
+            form.description = now ?? '';
+        }
+    },
+);
+watch(
+    () => props.issue.technical,
+    (now, before) => {
+        if (form.technical === (before ?? '')) {
+            form.technical = now ?? '';
+        }
+    },
+);
+
 // The current text is kept as a version first, so this step can be undone
 // from the history. Saved at once rather than on the autosave debounce, so a
 // readiness check that follows reads the new text.
@@ -243,40 +276,55 @@ function descriptionImage(src: string): string {
 // The run building the ticket now: its title and description stay as they are.
 const building = computed(() => props.issue.activeAgentRun ?? null);
 const answering = ref(false);
+// Shown open when there is something in it; the developer's part, so out of the way otherwise.
+const technicalOpen = ref((props.issue.technical ?? '').trim() !== '');
 const answerError = ref<string | null>(null);
 
-async function addAnswers(answers: ReadinessAnswer[]): Promise<void> {
+function addAnswers(answers: ReadinessAnswer[]): Promise<void> {
+    return addGapAnswers(
+        answers.map((answer) => ({ ...answer, part: 'description' })),
+    );
+}
+
+// Each answer goes in its part of the ticket: technical ones in the technical
+// part, the rest in the description.
+async function addGapAnswers(answers: GapAnswer[]): Promise<void> {
     if (answering.value) {
         return;
     }
 
     answering.value = true;
     answerError.value = null;
-    const sent = form.description;
-    const result = await requestImprovement(
-        foldAnswers({ issue: props.issue.identifier }).url,
-        { description: sent, answers },
-    );
-    answering.value = false;
+    const updates: Partial<Record<TicketPart, string>> = {};
 
-    if ('error' in result) {
-        answerError.value = result.error ?? t('readiness.foldFailed');
-    }
-
-    const folded =
-        'description' in result && form.description === sent
-            ? result.description
-            : null;
-    const description =
-        folded ??
-        withDecisions(
-            form.description,
-            t('readiness.decisionsHeading'),
-            answers,
+    for (const [part, list] of byPart(answers)) {
+        const sent = form[part];
+        const result = await requestImprovement(
+            foldAnswers({ issue: props.issue.identifier }).url,
+            { description: sent, answers: list },
         );
 
-    if (description !== form.description) {
-        void replaceDescription(description, 'before_answers', true);
+        if ('error' in result) {
+            answerError.value = result.error ?? t('readiness.foldFailed');
+        }
+
+        const folded =
+            'description' in result && form[part] === sent
+                ? result.description
+                : null;
+        const text =
+            folded ??
+            withDecisions(form[part], t('readiness.decisionsHeading'), list);
+
+        if (text !== form[part]) {
+            updates[part] = text;
+        }
+    }
+
+    answering.value = false;
+
+    if (Object.keys(updates).length > 0) {
+        void replaceParts(updates, 'before_answers', true);
 
         return;
     }
@@ -288,22 +336,37 @@ async function addAnswers(answers: ReadinessAnswer[]): Promise<void> {
     );
 }
 
-async function replaceDescription(
+function replaceDescription(
     description: string,
     reason: 'before_improve' | 'before_restore' | 'before_answers',
     recheck = false,
 ): Promise<void> {
-    await keepDescription(
-        storeRevision({ issue: props.issue.identifier }).url,
-        reason,
-    );
-    form.description = description;
+    return replaceParts({ description }, reason, recheck);
+}
+
+async function replaceParts(
+    updates: Partial<Record<TicketPart, string>>,
+    reason: 'before_improve' | 'before_restore' | 'before_answers',
+    recheck = false,
+): Promise<void> {
+    if (updates.description !== undefined) {
+        await keepDescription(
+            storeRevision({ issue: props.issue.identifier }).url,
+            reason,
+        );
+        form.description = updates.description;
+    }
+
+    if (updates.technical !== undefined) {
+        form.technical = updates.technical;
+    }
 
     router.patch(
         update({ issue: props.issue.identifier }).url,
         {
             title: form.title,
             description: form.description,
+            technical: form.technical,
             type: form.type,
             priority: form.priority,
             parent_id: form.parentId,
@@ -552,6 +615,8 @@ function describeActivity(
             return t('activity.renamed', { title: data.to });
         case 'description_edited':
             return t('activity.descriptionEdited');
+        case 'technical_edited':
+            return t('activity.technicalEdited');
         case 'parent_changed':
             return data.to
                 ? t('activity.parentSet', { parent: data.to })
@@ -794,6 +859,49 @@ const statusDot: Record<Issue['status'], string> = {
                         </p>
                         <InputError :message="errors.description" />
                     </div>
+
+                    <Collapsible
+                        v-model:open="technicalOpen"
+                        class="grid gap-1.5"
+                    >
+                        <CollapsibleTrigger
+                            class="flex items-center gap-1 justify-self-start text-xs text-muted-foreground hover:text-foreground"
+                        >
+                            <ChevronRight
+                                class="size-3.5 transition-transform"
+                                :class="{ 'rotate-90': technicalOpen }"
+                            />
+                            {{ $t('issue.technical') }}
+                            <span
+                                v-if="
+                                    !technicalOpen &&
+                                    form.technical.trim() !== ''
+                                "
+                                class="text-muted-foreground"
+                            >
+                                · {{ $t('issue.technicalFilled') }}
+                            </span>
+                        </CollapsibleTrigger>
+                        <CollapsibleContent class="grid gap-1.5">
+                            <p class="text-xs text-muted-foreground">
+                                {{ $t('issue.technicalHelp') }}
+                            </p>
+                            <MarkdownEditor
+                                v-model="form.technical"
+                                name="technical"
+                                :rows="3"
+                                :placeholder="$t('issue.technicalPlaceholder')"
+                                :initial-mode="
+                                    form.technical.trim() === ''
+                                        ? 'write'
+                                        : 'preview'
+                                "
+                                :image-url="descriptionImage"
+                                :readonly="building !== null"
+                            />
+                            <InputError :message="errors.technical" />
+                        </CollapsibleContent>
+                    </Collapsible>
 
                     <div
                         v-if="issue.children.length > 0"
@@ -1397,41 +1505,64 @@ const statusDot: Record<Issue['status'], string> = {
         </TabsContent>
 
         <TabsContent v-if="aiAvailable" value="ai">
-            <div
-                class="mx-auto flex w-full max-w-3xl flex-col gap-6 p-4 lg:p-6"
-            >
+            <div class="mx-auto grid w-full max-w-6xl gap-4 p-4 lg:p-6">
                 <AgentProgress
                     v-if="building !== null"
                     :key="building.url"
                     :identifier="issue.identifier"
                     :run="building"
                 />
-                <ReadinessPanel
-                    v-if="showReadiness"
-                    :identifier="issue.identifier"
-                    :readiness="readiness ?? null"
-                    :can-check="canCheckReadiness ?? false"
-                    :can-link="canArchive"
-                    :description="form.description"
-                    :answering="answering"
-                    :answer-error="answerError"
-                    :locked="building !== null"
-                    @improved="
-                        (text) =>
-                            replaceDescription(text, 'before_improve', true)
-                    "
-                    @answered="addAnswers"
-                />
-                <AgentPanel
-                    v-if="showAgent && agentRepository"
-                    :identifier="issue.identifier"
-                    :repository="agentRepository"
-                    :repositories="agentRepositories ?? [agentRepository]"
-                    :readiness="readiness ?? null"
-                    :can-draft="canCheckReadiness ?? false"
-                    :blockers="openBlockers(issue.links)"
-                    :busy="building !== null"
-                />
+                <div
+                    class="grid items-start gap-4 lg:grid-cols-[minmax(0,18rem)_minmax(0,1fr)]"
+                >
+                    <div class="grid content-start gap-4">
+                        <ReadinessStatus
+                            v-if="showReadiness"
+                            :identifier="issue.identifier"
+                            :readiness="readiness ?? null"
+                            :can-check="canCheckReadiness ?? false"
+                            :blockers="openBlockers(issue.links)"
+                            :description="form.description"
+                            :locked="building !== null"
+                            @improved="
+                                (text) =>
+                                    replaceDescription(
+                                        text,
+                                        'before_improve',
+                                        true,
+                                    )
+                            "
+                        />
+                        <AgentPanel
+                            v-if="showAgent && agentRepository"
+                            :identifier="issue.identifier"
+                            :repository="agentRepository"
+                            :repositories="
+                                agentRepositories ?? [agentRepository]
+                            "
+                            :readiness="readiness ?? null"
+                            :can-draft="canCheckReadiness ?? false"
+                            :blockers="openBlockers(issue.links)"
+                            :busy="building !== null"
+                        />
+                    </div>
+                    <ChatThread
+                        v-if="showReadiness"
+                        :identifier="issue.identifier"
+                        :items="chat ?? []"
+                        :readiness="readiness ?? null"
+                        :can-chat="canCheckReadiness ?? false"
+                        :locked="building !== null"
+                        :answering="answering"
+                        :answer-error="answerError"
+                        :can-split="
+                            form.description.trim() !== '' &&
+                            form.technical.trim() === ''
+                        "
+                        @answered="addGapAnswers"
+                        @answered-old="addAnswers"
+                    />
+                </div>
             </div>
         </TabsContent>
     </Tabs>

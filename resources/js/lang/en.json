@@ -384,7 +384,11 @@
         "attachFile": "Attach file",
         "attaching": "Uploading…",
         "noAttachments": "No attachments yet.",
-        "removeAttachment": "Remove {name}"
+        "removeAttachment": "Remove {name}",
+        "technical": "Technical",
+        "technicalFilled": "filled in",
+        "technicalHelp": "How to build it, for the developer and the dev agent: data, API, fields, repositories, what to check in the code. The description above says what and why, for everyone.",
+        "technicalPlaceholder": "Tables and fields, API shape, which repositories, what to check in the code…"
     },
     "newIssue": {
         "title": "New issue",
@@ -473,7 +477,8 @@
         "reasons": {
             "before_improve": "Before Claude's rewrite",
             "before_restore": "Before a restore",
-            "before_answers": "Before answers were added"
+            "before_answers": "Before answers were added",
+            "before_chat": "Before a change from the chat"
         }
     },
     "improve": {
@@ -535,7 +540,10 @@
         "answersAdded": "Working the answers into the ticket. A new check follows.",
         "decisionsHeading": "Decisions",
         "planFirst": "Built in {repositories}",
-        "planThen": "then {repository} once {after} is built"
+        "planThen": "then {repository} once {after} is built",
+        "blocked": "Blocked",
+        "blockedBy": "Waits on",
+        "clearCount": "{clear} of {total} clear"
     },
     "activity": {
         "title": "Activity",
@@ -577,7 +585,8 @@
         "committed": "committed",
         "someone": "Someone",
         "edited": "edited",
-        "save": "Save"
+        "save": "Save",
+        "technicalEdited": "edited the technical part"
     },
     "projects": {
         "title": "Projects",
@@ -1027,5 +1036,47 @@
         "setStatus": "Set status",
         "setPriority": "Set priority",
         "archive": "Archive"
+    },
+    "chat": {
+        "placeholder": "Ask Claude about this ticket, or ask for a change",
+        "send": "Send",
+        "thinking": "Claude is thinking…",
+        "working": "Claude is working the answer into the ticket…",
+        "checked": "Checked {date}",
+        "noGaps": "Nothing is missing: this ticket can be built as it is.",
+        "suggested": "Suggested:",
+        "toAdd": "To add:",
+        "accept": "Accept",
+        "addToTicket": "Add to the ticket",
+        "answerYourself": "Answer yourself",
+        "ownAnswer": "Your answer",
+        "addAnswer": "Add answer",
+        "added": "Added to the ticket",
+        "linked": "Linked as blocker",
+        "linkBlocker": "Link {issue} as blocker",
+        "changed": "Changed the {parts}.",
+        "undone": "Undid the change to the {parts}.",
+        "undo": "Undo",
+        "formerMember": "A former member",
+        "split": "Split into description and technical",
+        "splitMessage": "Split this ticket: keep what and why in the description, and move how to build it into the technical part.",
+        "lockedHelp": "Claude is building this ticket: you can ask questions, but changes wait until the build is done.",
+        "parts": {
+            "description": "description",
+            "technical": "technical part"
+        },
+        "kinds": {
+            "domain": "for the product owner",
+            "technical": "for the developer"
+        },
+        "events": {
+            "started": "Dev agent started",
+            "startedIn": "Dev agent started in {repository}",
+            "finished": "Dev agent finished",
+            "failed": "Dev agent stopped without a result",
+            "prOpened": "Pull request #{number} opened",
+            "prMerged": "Pull request #{number} merged",
+            "linked": "Linked as blocked by {issue}"
+        }
     }
 }

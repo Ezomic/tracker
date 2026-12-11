@@ -57,6 +57,7 @@ class UpdateIssueRequest extends FormRequest
             'type' => ['required', Rule::enum(IssueType::class)],
             'priority' => ['required', Rule::enum(IssuePriority::class)],
             'description' => ['nullable', 'string', $unchanged],
+            'technical' => ['sometimes', 'nullable', 'string', $unchanged],
             'parent_id' => [
                 'nullable',
                 'integer',

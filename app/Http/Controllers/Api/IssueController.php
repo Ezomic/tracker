@@ -554,6 +554,7 @@ class IssueController extends Controller
             'number' => $issue->number,
             'title' => $issue->title,
             'description' => $issue->description,
+            'technical' => $issue->technical,
             'type' => $issue->type->value,
             'priority' => $issue->priority->value,
             // Deprecated, sunsets 2026-09-30: read workflow_state instead.

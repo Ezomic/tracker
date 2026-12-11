@@ -64,8 +64,12 @@ class IssueObserver
             IssueSearch::index($issue);
         }
 
-        if ($issue->wasChanged(['title', 'description'])) {
+        if ($issue->wasChanged(['title', 'description', 'technical'])) {
             app(QueueReadinessCheckAction::class)->handle($issue);
+        }
+
+        if ($issue->wasChanged('technical')) {
+            $issue->recordActivityCollapsing('technical_edited');
         }
 
         if ($issue->wasChanged('status')) {

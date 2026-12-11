@@ -7,6 +7,7 @@ import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
 import { index } from '@/routes/issues';
 import type {
+    ChatItem,
     DescriptionRevision,
     EpicOption,
     Issue,
@@ -32,6 +33,7 @@ const props = defineProps<{
     canCheckReadiness: boolean;
     agentRepository: string | null;
     agentRepositories: string[];
+    chat?: ChatItem[];
     descriptionRevisions: DescriptionRevision[];
 }>();
 

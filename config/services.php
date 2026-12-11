@@ -56,6 +56,8 @@ return [
         'key' => env('ANTHROPIC_API_KEY'),
         'model' => env('ANTHROPIC_MODEL') ?: 'claude-opus-5-5',
         'readiness_model' => env('ANTHROPIC_READINESS_MODEL') ?: 'claude-haiku-5-5',
+        // Replies in a ticket's chat on the AI tab: many short calls, so a cheaper model than rewrites.
+        'chat_model' => env('ANTHROPIC_CHAT_MODEL') ?: 'claude-sonnet-5-5',
     ],
 
 ];

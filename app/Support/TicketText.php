@@ -19,6 +19,10 @@ final class TicketText
     {
         $parts = ["# {$issue->identifier} {$issue->title}", $issue->description ?: '(no description)'];
 
+        if (($issue->technical ?? '') !== '') {
+            $parts[] = "## Technical\n\n{$issue->technical}";
+        }
+
         if ($issue->parent !== null) {
             $parts[] = "## Parent epic: {$issue->parent->title}\n\n".($issue->parent->description ?: '(no description)');
         }
