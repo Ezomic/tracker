@@ -5,6 +5,13 @@ declare(strict_types=1);
 use App\Enums\OrganizationRole;
 use App\Models\Organization;
 use App\Models\User;
+use App\Support\ClaudeKey;
+use Illuminate\Support\Facades\DB;
+
+beforeEach(function () {
+    // The server's key, which every organization may use while none is trusted.
+    config()->set('services.anthropic.key', 'sk-ant-server');
+});
 
 it('starts every organization with drafting off', function () {
     $organization = Organization::factory()->create();
@@ -23,6 +30,8 @@ it('shows the organization settings to owners and admins', function (Organizatio
             ->where('organization', [
                 'name' => $organization->name,
                 'aiDraftingEnabled' => true,
+                'anthropicKeyEnding' => null,
+                'usesServerKey' => true,
             ]));
 })->with([OrganizationRole::Owner, OrganizationRole::Admin]);
 
@@ -83,7 +92,6 @@ it('requires a yes or no', function (mixed $value) {
 
     expect($organization->refresh()->ai_drafting_enabled)->toBeFalse();
 })->with([
-    'missing' => [null],
     'not a boolean' => ['yes please'],
     'a list' => [[true]],
 ]);
@@ -118,4 +126,64 @@ it('requires a signed-in user', function () {
     $this->patch('/settings/organization', ['ai_drafting_enabled' => true])->assertRedirect('/login');
 
     expect(User::count())->toBe(0);
+});
+
+it('keeps the organization\'s own key encrypted, never sends it to the page, and shows its last four characters', function () {
+    [$organization, $user] = organizationWith();
+
+    $this->actingAs($user)->patch('/settings/organization', ['anthropic_api_key' => ' sk-ant-api03-secret-abcd '])->assertSessionHasNoErrors();
+
+    $stored = DB::table('organizations')->where('id', $organization->id)->value('anthropic_api_key');
+    expect($organization->refresh()->anthropic_api_key)->toBe('sk-ant-api03-secret-abcd')
+        ->and($stored)->not->toContain('secret')
+        ->and($organization->toArray())->not->toHaveKey('anthropic_api_key');
+
+    $response = $this->get('/settings/organization')->assertInertia(fn ($page) => $page
+        ->where('organization.anthropicKeyEnding', 'abcd')
+        ->where('organization.usesServerKey', false));
+    expect($response->getContent())->not->toContain('secret');
+});
+
+it('only takes something that looks like an Anthropic key', function (mixed $key) {
+    [$organization, $user] = organizationWith();
+
+    $this->actingAs($user)->patch('/settings/organization', ['anthropic_api_key' => $key])->assertSessionHasErrors('anthropic_api_key');
+
+    expect($organization->refresh()->anthropic_api_key)->toBeNull();
+})->with([['sk-openai-123'], [['sk-ant-x']], ['sk-ant-'.str_repeat('a', 300)]]);
+
+it('refuses to switch Claude on for an organization without a key, and says to add one', function () {
+    [$organization, $user] = organizationWith();
+    [$trusted] = organizationWith();
+    trustForDocsSync($trusted);
+
+    $this->actingAs($user)->patch('/settings/organization', ['ai_drafting_enabled' => true])
+        ->assertSessionHasErrors(['ai_drafting_enabled' => 'Add your Anthropic API key first: Claude runs on your own key.']);
+
+    expect($organization->refresh()->ai_drafting_enabled)->toBeFalse();
+
+    $this->patch('/settings/organization', ['anthropic_api_key' => 'sk-ant-own-wxyz'])->assertSessionHasNoErrors();
+    $this->patch('/settings/organization', ['ai_drafting_enabled' => true])->assertSessionHasNoErrors();
+
+    expect($organization->refresh()->ai_drafting_enabled)->toBeTrue();
+});
+
+it('switches Claude off when the key it ran on is removed', function () {
+    [$organization, $user] = organizationWith();
+    trustForDocsSync();
+    $organization->forceFill(['anthropic_api_key' => 'sk-ant-own', 'ai_drafting_enabled' => true])->save();
+
+    $this->actingAs($user)->patch('/settings/organization', ['anthropic_api_key' => null])->assertSessionHasNoErrors();
+
+    expect($organization->refresh()->only(['anthropic_api_key', 'ai_drafting_enabled']))->toBe(['anthropic_api_key' => null, 'ai_drafting_enabled' => false]);
+});
+
+it('keeps Claude on when the key is removed but the server\'s key may be used', function () {
+    [$organization, $user] = organizationWith();
+    $organization->forceFill(['anthropic_api_key' => 'sk-ant-own', 'ai_drafting_enabled' => true])->save();
+
+    $this->actingAs($user)->patch('/settings/organization', ['anthropic_api_key' => null])->assertSessionHasNoErrors();
+
+    expect($organization->refresh()->ai_drafting_enabled)->toBeTrue()
+        ->and(ClaudeKey::usesServerKey($organization))->toBeTrue();
 });

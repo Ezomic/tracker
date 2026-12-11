@@ -80,7 +80,14 @@
         "title": "Organisatie",
         "description": "Instellingen voor {name}",
         "aiDrafting": "Claude gebruiken voor opstellen en controles",
-        "aiDraftingHelp": "Staat Claude toe in deze organisatie. Zet het per project aan in de instellingen van het project: alleen daar komen Opstellen uit tekst, de controle Klaar om te bouwen? en de andere Claude-knoppen. De geplakte tekst of het ticket gaat hiervoor naar Anthropic; de geplakte tekst wordt niet bewaard."
+        "aiDraftingHelp": "Staat Claude toe in deze organisatie. Zet het per project aan in de instellingen van het project: alleen daar komen Opstellen uit tekst, de controle Klaar om te bouwen? en de andere Claude-knoppen. De geplakte tekst of het ticket gaat hiervoor naar Anthropic; de geplakte tekst wordt niet bewaard.",
+        "anthropicKey": "Anthropic API-sleutel",
+        "anthropicKeyHelp": "Claude draait op de eigen Anthropic-sleutel van je organisatie, dus het gebruik komt op je eigen Anthropic-account. Maak een sleutel op console.anthropic.com en plak hem hier. Hij wordt versleuteld opgeslagen en nooit meer getoond.",
+        "anthropicKeyServer": "Claude draait op de sleutel van deze server. Voeg een eigen sleutel toe om het gebruik op je eigen Anthropic-account te laten komen.",
+        "anthropicKeyEnding": "Er is een sleutel opgeslagen die eindigt op …{ending}.",
+        "saveKey": "Sleutel opslaan",
+        "replaceKey": "Sleutel vervangen",
+        "removeKey": "Sleutel verwijderen"
     },
     "projectTypes": {
         "title": "Projecttypes",

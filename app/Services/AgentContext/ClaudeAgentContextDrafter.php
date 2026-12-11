@@ -12,6 +12,7 @@ use Anthropic\Messages\TextBlock;
 use Anthropic\RequestOptions;
 use App\Actions\RecordClaudeUsageAction;
 use App\Support\Cast;
+use App\Support\ClaudeKey;
 use App\Support\ClaudeUsageTag;
 use App\Support\ReadinessCriteria;
 use GuzzleHttp\Client as Guzzle;
@@ -56,7 +57,7 @@ final class ClaudeAgentContextDrafter implements AgentContextDrafter
 
     public function draft(string $ticket, ClaudeUsageTag $tag): array
     {
-        $message = $this->send($ticket);
+        $message = $this->send($ticket, $tag);
         app(RecordClaudeUsageAction::class)->handle($tag, $message->model, $message->usage->inputTokens, $message->usage->outputTokens);
         $usage = [
             'model' => $message->model,
@@ -80,11 +81,11 @@ final class ClaudeAgentContextDrafter implements AgentContextDrafter
         return ['context' => trim($context), 'criteria' => ReadinessCriteria::from($answer['criteria'])];
     }
 
-    private function send(string $content): Message
+    private function send(string $content, ClaudeUsageTag $tag): Message
     {
         try {
             $client = new Client(
-                apiKey: Cast::string(config('services.anthropic.key')),
+                apiKey: ClaudeKey::for($tag->organizationId) ?? '',
                 requestOptions: RequestOptions::with(maxRetries: 0, transporter: $this->transporter),
                 // Tracing can export message content, and the ticket must not leave this request.
                 openTelemetry: false,

@@ -80,7 +80,14 @@
         "title": "Organization",
         "description": "Settings for {name}",
         "aiDrafting": "Use Claude for drafting and readiness checks",
-        "aiDraftingHelp": "Allows Claude in this organization. Turn it on per project in the project's settings: only there does it add Draft from text, the Ready to build? check and the other Claude buttons. The pasted text or the ticket is sent to Anthropic for this; the pasted text is not stored."
+        "aiDraftingHelp": "Allows Claude in this organization. Turn it on per project in the project's settings: only there does it add Draft from text, the Ready to build? check and the other Claude buttons. The pasted text or the ticket is sent to Anthropic for this; the pasted text is not stored.",
+        "anthropicKey": "Anthropic API key",
+        "anthropicKeyHelp": "Claude runs on your organization's own Anthropic key, so its use is billed to your Anthropic account. Create a key at console.anthropic.com and paste it here. It is stored encrypted and never shown again.",
+        "anthropicKeyServer": "Claude runs on this server's key. Add a key of your own to bill your Anthropic account instead.",
+        "anthropicKeyEnding": "A key ending in …{ending} is saved.",
+        "saveKey": "Save key",
+        "replaceKey": "Replace key",
+        "removeKey": "Remove key"
     },
     "projectTypes": {
         "title": "Project types",

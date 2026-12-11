@@ -16,6 +16,7 @@ use App\Enums\IssueType;
 use App\Models\IssueTemplate;
 use App\Models\Project;
 use App\Support\Cast;
+use App\Support\ClaudeKey;
 use App\Support\ClaudeUsageTag;
 use Closure;
 use GuzzleHttp\Client as Guzzle;
@@ -52,7 +53,7 @@ final class ClaudeIssueDrafter implements IssueDrafter
 
     public function draft(string $text, Project $project, Collection $templates, ?IssueTemplate $template): array
     {
-        $message = $this->send($text, fn (): string => $this->instructions($project, $templates, $template));
+        $message = $this->send($text, fn (): string => $this->instructions($project, $templates, $template), $project->organization_id);
         $tag = ClaudeUsageTag::for(ClaudeUsageTag::DRAFTING, $project);
         app(RecordClaudeUsageAction::class)->handle($tag, $message->model, $message->usage->inputTokens, $message->usage->outputTokens);
         $usage = [
@@ -79,12 +80,12 @@ final class ClaudeIssueDrafter implements IssueDrafter
     /**
      * @param  Closure(): string  $instructions
      */
-    private function send(string $text, Closure $instructions): Message
+    private function send(string $text, Closure $instructions, ?int $organizationId): Message
     {
         // Everything is built inside the try: anything that escapes is reported along with the request input.
         try {
             $client = new Client(
-                apiKey: Cast::string(config('services.anthropic.key')),
+                apiKey: ClaudeKey::for($organizationId) ?? '',
                 requestOptions: RequestOptions::with(maxRetries: 0, transporter: $this->transporter),
                 // Tracing can export message content, and the pasted text must not leave this request.
                 openTelemetry: false,

@@ -14,6 +14,7 @@ use Anthropic\Messages\TextBlockParam;
 use Anthropic\RequestOptions;
 use App\Actions\RecordClaudeUsageAction;
 use App\Support\Cast;
+use App\Support\ClaudeKey;
 use App\Support\ClaudeUsageTag;
 use App\Support\TicketImages;
 use GuzzleHttp\Client as Guzzle;
@@ -65,14 +66,14 @@ final class ClaudeTicketImprover implements TicketImprover
 
     public function improve(string $ticket, ClaudeUsageTag $tag, array $images = []): string
     {
-        return $this->description($this->send(TicketImages::content($ticket, $images), self::INSTRUCTIONS), $tag);
+        return $this->description($this->send(TicketImages::content($ticket, $images), self::INSTRUCTIONS, $tag), $tag);
     }
 
     public function fold(string $ticket, array $answers, ClaudeUsageTag $tag): string
     {
         $lines = array_map(fn (array $item): string => "- **{$item['question']}** {$item['answer']}", $answers);
 
-        return $this->description($this->send("<ticket>\n{$ticket}\n</ticket>\n\n<accepted_answers>\n".implode("\n", $lines)."\n</accepted_answers>", self::FOLD_INSTRUCTIONS), $tag);
+        return $this->description($this->send("<ticket>\n{$ticket}\n</ticket>\n\n<accepted_answers>\n".implode("\n", $lines)."\n</accepted_answers>", self::FOLD_INSTRUCTIONS, $tag), $tag);
     }
 
     private function description(Message $message, ClaudeUsageTag $tag): string
@@ -103,11 +104,11 @@ final class ClaudeTicketImprover implements TicketImprover
     /**
      * @param  string|list<ImageBlockParam|TextBlockParam>  $content
      */
-    private function send(string|array $content, string $system): Message
+    private function send(string|array $content, string $system, ClaudeUsageTag $tag): Message
     {
         try {
             $client = new Client(
-                apiKey: Cast::string(config('services.anthropic.key')),
+                apiKey: ClaudeKey::for($tag->organizationId) ?? '',
                 requestOptions: RequestOptions::with(maxRetries: 0, transporter: $this->transporter),
                 // Tracing can export message content, and the ticket must not leave this request.
                 openTelemetry: false,

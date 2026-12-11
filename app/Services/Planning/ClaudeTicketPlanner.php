@@ -14,6 +14,7 @@ use App\Actions\RecordClaudeUsageAction;
 use App\Enums\IssuePriority;
 use App\Enums\IssueType;
 use App\Support\Cast;
+use App\Support\ClaudeKey;
 use App\Support\ClaudeUsageTag;
 use GuzzleHttp\Client as Guzzle;
 use Illuminate\Container\Attributes\Give;
@@ -48,7 +49,7 @@ final class ClaudeTicketPlanner implements TicketPlanner
 
     public function plan(string $note, string $context, ClaudeUsageTag $tag): array
     {
-        $message = $this->send($note, $context);
+        $message = $this->send($note, $context, $tag);
         app(RecordClaudeUsageAction::class)->handle($tag, $message->model, $message->usage->inputTokens, $message->usage->outputTokens);
         $usage = [
             'model' => $message->model,
@@ -71,11 +72,11 @@ final class ClaudeTicketPlanner implements TicketPlanner
         return array_values($answer['tickets']);
     }
 
-    private function send(string $note, string $context): Message
+    private function send(string $note, string $context, ClaudeUsageTag $tag): Message
     {
         try {
             $client = new Client(
-                apiKey: Cast::string(config('services.anthropic.key')),
+                apiKey: ClaudeKey::for($tag->organizationId) ?? '',
                 requestOptions: RequestOptions::with(maxRetries: 0, transporter: $this->transporter),
                 // Tracing can export message content, and the note must not leave this request.
                 openTelemetry: false,

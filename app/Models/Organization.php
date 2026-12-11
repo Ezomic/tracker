@@ -8,6 +8,7 @@ use App\Enums\OrganizationRole;
 use App\Support\Cast;
 use Database\Factories\OrganizationFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Attributes\Hidden;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -20,8 +21,10 @@ use Illuminate\Database\Eloquent\Relations\Pivot;
  * @property string $name
  * @property string $slug
  * @property bool $ai_drafting_enabled
+ * @property string|null $anthropic_api_key
  */
 #[Fillable(['name', 'slug', 'ai_drafting_enabled'])]
+#[Hidden(['anthropic_api_key'])]
 class Organization extends Model
 {
     /** @use HasFactory<OrganizationFactory> */
@@ -34,6 +37,7 @@ class Organization extends Model
     {
         return [
             'ai_drafting_enabled' => 'boolean',
+            'anthropic_api_key' => 'encrypted',
         ];
     }
 
