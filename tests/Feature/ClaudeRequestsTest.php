@@ -159,6 +159,8 @@ it('asks for a run context with the exact schema, reads past a thinking block, a
         ->and($body['system'])->toContain('Never for data that comes from a record or an account')
         ->and($body['system'])->toContain('Never move a criterion or decision of the ticket to a later ticket')
         ->and($body['system'])->toContain('counts as existing or part of this ticket only when the project context or the ticket says so')
+        ->and($body['system'])->toContain('The same holds for how existing code behaves or what uses something')
+        ->and($body['system'])->toContain('add an assumption to use the nearest value on that scale, naming the ticket that fixed it')
         ->and($body['system'])->toContain(ReadinessCriteria::CHECKLIST)
         ->and(ClaudeUsage::query()->count())->toBe(1);
     Log::shouldHaveReceived('info')->with('Run context drafted with Claude.', ['model' => 'claude-opus-5-5', 'input_tokens' => 120, 'output_tokens' => 30]);
