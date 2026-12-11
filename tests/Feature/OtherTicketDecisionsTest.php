@@ -106,6 +106,7 @@ it('reads only the decisions, up to the next heading of the same level, at any l
     expect(OtherTicketDecisions::decisions("# Goal\n\nX.\n\n### Decisions:\n\n- A.\n#### Detail\n- B.\n\n### Next\n\n- Not this."))->toBe("- A.\n#### Detail\n- B.")
         ->and(OtherTicketDecisions::decisions("## beslissingen\n- C.\n# Top\n- Not this."))->toBe('- C.')
         ->and(OtherTicketDecisions::decisions("## Decisions\n- D."))->toBe('- D.')
+        ->and(OtherTicketDecisions::decisions("```\n## Decisions\n```\n- Not this.\n\n## Decisions\n\n- H.\n```sh\n# a comment\n## Not a heading\n```\n- I.\n\n## Next\n\n- Not this."))->toBe("- H.\n```sh\n# a comment\n## Not a heading\n```\n- I.")
         ->and(OtherTicketDecisions::decisions("Text.\r\n\r\n## Beslissingen\r\n\r\n- F.\r\n- G.\r\n\r\n## Next\r\n- Not this."))->toBe("- F.\n- G.")
         ->and(OtherTicketDecisions::decisions('Decisions are made below.'))->toBeNull()
         ->and(OtherTicketDecisions::decisions("## Decisions made\n- E."))->toBeNull();

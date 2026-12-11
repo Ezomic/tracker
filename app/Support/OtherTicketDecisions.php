@@ -26,7 +26,10 @@ final class OtherTicketDecisions
     private const int MAX_CHARS = 1200;
 
     /** A heading named Decisions (Beslissingen in Dutch), at any level. */
-    private const string HEADING = '/^(#{1,6})[ \t]*(?:Decisions|Beslissingen)[ \t]*:?[ \t]*$/imu';
+    private const string HEADING = '/^(#{1,6})[ \t]*(?:Decisions|Beslissingen)[ \t]*:?[ \t]*$/iu';
+
+    /** The opening or closing line of a fenced code block. */
+    private const string FENCE = '/^[ \t]*(?:```|~~~)/';
 
     /** A size in px, rem or pt, a radius, or a hex colour (a short one needs a letter, so #337 stays a pull request): a decision that may fix a scale or palette. */
     private const string DESIGN_VALUE = '/\d\s?(?:px|rem|pt)\b|\bradi(?:us|i)\b|#[0-9a-f]{6}\b|#(?=\d*[a-f])[0-9a-f]{3}\b/iu';
@@ -81,14 +84,28 @@ final class OtherTicketDecisions
         // Text from Azure DevOps or a Windows browser can end lines in \r\n, which $ in the heading does not match.
         $description = str_replace("\r\n", "\n", $description);
 
-        if (preg_match(self::HEADING, $description, $match, PREG_OFFSET_CAPTURE) !== 1) {
-            return null;
+        $level = null;
+        $fenced = false;
+        $kept = [];
+
+        foreach (explode("\n", $description) as $line) {
+            // A line starting with # inside a code block is code, not a heading.
+            if (preg_match(self::FENCE, $line) === 1) {
+                $fenced = ! $fenced;
+            } elseif (! $fenced && $level === null) {
+                $level = preg_match(self::HEADING, $line, $heading) === 1 ? strlen($heading[1]) : null;
+
+                continue;
+            } elseif (! $fenced && preg_match('/^(#{1,6})[ \t]/', $line, $heading) === 1 && strlen($heading[1]) <= $level) {
+                break;
+            }
+
+            if ($level !== null) {
+                $kept[] = $line;
+            }
         }
 
-        $level = strlen($match[1][0]);
-        $rest = substr($description, $match[0][1] + strlen($match[0][0]));
-        $parts = preg_split('/^#{1,'.$level.'}[ \t]/m', $rest, 2) ?: [$rest];
-        $text = trim($parts[0]);
+        $text = trim(implode("\n", $kept));
 
         if ($text === '') {
             return null;
