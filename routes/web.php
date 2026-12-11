@@ -9,6 +9,7 @@ use App\Http\Controllers\IssueAgentContextController;
 use App\Http\Controllers\IssueAgentController;
 use App\Http\Controllers\IssueAgentProgressController;
 use App\Http\Controllers\IssueAzureImageController;
+use App\Http\Controllers\IssueChatController;
 use App\Http\Controllers\IssueController;
 use App\Http\Controllers\IssueDraftController;
 use App\Http\Controllers\IssueImproveController;
@@ -109,6 +110,8 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::post('issues/{issue:identifier}/agent/context', IssueAgentContextController::class)->middleware('throttle:agent-context-drafts')->name('issues.agent.context');
     Route::post('issues/{issue:identifier}/readiness/comment', [IssueReadinessController::class, 'comment'])->name('issues.readiness.comment');
     Route::post('issues/{issue:identifier}/readiness/answers', IssueReadinessAnswersController::class)->middleware('throttle:issue-drafts')->name('issues.readiness.answers');
+    Route::post('issues/{issue:identifier}/chat', [IssueChatController::class, 'store'])->middleware('throttle:issue-chat')->name('issues.chat.store');
+    Route::post('issues/{issue:identifier}/chat/{message}/undo', [IssueChatController::class, 'undo'])->name('issues.chat.undo');
 
     Route::post('issues/{issue:identifier}/comments', [CommentController::class, 'store'])->name('issues.comments.store');
     Route::patch('issues/{issue:identifier}/comments/{comment}', [CommentController::class, 'update'])->name('issues.comments.update');

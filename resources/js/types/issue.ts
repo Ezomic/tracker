@@ -73,7 +73,12 @@ export interface DescriptionRevision {
     id: number;
     /** The description as it was before the change. */
     description: string;
-    reason: 'before_improve' | 'before_restore' | null;
+    reason:
+        | 'before_improve'
+        | 'before_restore'
+        | 'before_answers'
+        | 'before_chat'
+        | null;
     createdAt: string;
     user: string | null;
 }
@@ -126,6 +131,8 @@ export interface Issue {
     identifier: string;
     title: string;
     description: string | null;
+    /** How to build it, for the developer; the description says what and why. */
+    technical: string | null;
     type: 'feature' | 'fix';
     template: { name: string } | null;
     priority: 'none' | 'low' | 'medium' | 'high' | 'urgent';
@@ -271,3 +278,34 @@ export interface IssueTemplate {
     nextRunAt: string | null;
     targetProjectId: number | null;
 }
+
+/** A message in a ticket's chat with Claude on the AI tab. */
+export interface ChatMessage {
+    id: string;
+    messageId: number;
+    kind: 'message';
+    role: 'person' | 'claude';
+    author: string | null;
+    body: string;
+    /** The ticket parts a reply of Claude's changed. */
+    changed: ('description' | 'technical')[];
+    undone: boolean;
+    createdAt: string;
+}
+
+/** What the build did, shown between the chat's messages. */
+export interface ChatEvent {
+    id: string;
+    kind: 'event';
+    type:
+        | 'agent_started'
+        | 'agent_finished'
+        | 'pr_opened'
+        | 'pr_merged'
+        | 'linked';
+    data: Record<string, unknown> | null;
+    author: string | null;
+    createdAt: string;
+}
+
+export type ChatItem = ChatMessage | ChatEvent;

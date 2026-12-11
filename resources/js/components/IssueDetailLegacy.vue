@@ -109,6 +109,8 @@ function describeActivity(
             return t('activity.renamed', { title: data.to });
         case 'description_edited':
             return t('activity.descriptionEdited');
+        case 'technical_edited':
+            return t('activity.technicalEdited');
         case 'parent_changed':
             return data.to
                 ? t('activity.parentSet', { parent: data.to })

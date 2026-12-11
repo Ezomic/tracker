@@ -22,6 +22,8 @@ final readonly class ClaudeUsageTag
 
     public const string AGENT_CONTEXT = 'agent_context';
 
+    public const string CHAT = 'chat';
+
     public function __construct(
         public string $feature,
         public ?int $projectId,

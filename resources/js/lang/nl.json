@@ -384,7 +384,11 @@
         "attachFile": "Bestand toevoegen",
         "attaching": "Uploaden…",
         "noAttachments": "Nog geen bijlagen.",
-        "removeAttachment": "{name} verwijderen"
+        "removeAttachment": "{name} verwijderen",
+        "technical": "Technisch",
+        "technicalFilled": "ingevuld",
+        "technicalHelp": "Hoe het gebouwd wordt, voor de developer en de dev agent: data, API, velden, repositories, wat er in de code te controleren is. De omschrijving hierboven zegt wat en waarom, voor iedereen.",
+        "technicalPlaceholder": "Tabellen en velden, vorm van de API, welke repositories, wat te controleren in de code…"
     },
     "newIssue": {
         "title": "Nieuw ticket",
@@ -473,7 +477,8 @@
         "reasons": {
             "before_improve": "Vóór de herschrijving door Claude",
             "before_restore": "Vóór een terugzetting",
-            "before_answers": "Vóór het toevoegen van antwoorden"
+            "before_answers": "Vóór het toevoegen van antwoorden",
+            "before_chat": "Voor een wijziging uit de chat"
         }
     },
     "improve": {
@@ -535,7 +540,10 @@
         "answersAdded": "De antwoorden worden in het ticket verwerkt. Daarna volgt een nieuwe check.",
         "decisionsHeading": "Beslissingen",
         "planFirst": "Gebouwd in {repositories}",
-        "planThen": "daarna {repository} zodra {after} gebouwd is"
+        "planThen": "daarna {repository} zodra {after} gebouwd is",
+        "blocked": "Geblokkeerd",
+        "blockedBy": "Wacht op",
+        "clearCount": "{clear} van {total} duidelijk"
     },
     "activity": {
         "title": "Activiteit",
@@ -577,7 +585,8 @@
         "committed": "committe",
         "someone": "Iemand",
         "edited": "bewerkt",
-        "save": "Opslaan"
+        "save": "Opslaan",
+        "technicalEdited": "heeft het technische deel bewerkt"
     },
     "projects": {
         "title": "Projecten",
@@ -1027,5 +1036,47 @@
         "setStatus": "Status instellen",
         "setPriority": "Prioriteit instellen",
         "archive": "Archiveren"
+    },
+    "chat": {
+        "placeholder": "Vraag Claude iets over dit ticket, of vraag om een wijziging",
+        "send": "Versturen",
+        "thinking": "Claude denkt na…",
+        "working": "Claude verwerkt het antwoord in het ticket…",
+        "checked": "Gecontroleerd {date}",
+        "noGaps": "Er ontbreekt niets: dit ticket kan zo gebouwd worden.",
+        "suggested": "Voorstel:",
+        "toAdd": "Toe te voegen:",
+        "accept": "Accepteren",
+        "addToTicket": "Toevoegen aan het ticket",
+        "answerYourself": "Zelf antwoorden",
+        "ownAnswer": "Jouw antwoord",
+        "addAnswer": "Antwoord toevoegen",
+        "added": "Toegevoegd aan het ticket",
+        "linked": "Gekoppeld als blokkade",
+        "linkBlocker": "{issue} koppelen als blokkade",
+        "changed": "Heeft de {parts} aangepast.",
+        "undone": "Wijziging aan de {parts} ongedaan gemaakt.",
+        "undo": "Ongedaan maken",
+        "formerMember": "Een voormalig lid",
+        "split": "Splitsen in omschrijving en technisch",
+        "splitMessage": "Splits dit ticket: houd wat en waarom in de omschrijving, en zet hoe het gebouwd wordt in het technische deel.",
+        "lockedHelp": "Claude bouwt dit ticket: je kunt vragen stellen, maar wijzigingen wachten tot de build klaar is.",
+        "parts": {
+            "description": "omschrijving",
+            "technical": "technische deel"
+        },
+        "kinds": {
+            "domain": "voor de product owner",
+            "technical": "voor de developer"
+        },
+        "events": {
+            "started": "Dev agent gestart",
+            "startedIn": "Dev agent gestart in {repository}",
+            "finished": "Dev agent klaar",
+            "failed": "Dev agent gestopt zonder resultaat",
+            "prOpened": "Pull request #{number} geopend",
+            "prMerged": "Pull request #{number} samengevoegd",
+            "linked": "Gekoppeld als geblokkeerd door {issue}"
+        }
     }
 }

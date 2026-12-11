@@ -61,6 +61,7 @@ class UpdateIssueApiRequest extends FormRequest
         return [
             'title' => ['sometimes', 'string', 'max:255', $unchanged],
             'description' => ['sometimes', 'nullable', 'string', $unchanged],
+            'technical' => ['sometimes', 'nullable', 'string', $unchanged],
             'type' => ['sometimes', Rule::enum(IssueType::class)],
             'priority' => ['sometimes', Rule::enum(IssuePriority::class)],
             'assignee' => [

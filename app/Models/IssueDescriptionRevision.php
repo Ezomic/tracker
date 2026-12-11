@@ -34,6 +34,9 @@ class IssueDescriptionRevision extends Model
     /** Kept before accepted answers to the readiness questions are added. */
     public const string BEFORE_ANSWERS = 'before_answers';
 
+    /** Kept before a reply in the AI tab's chat changes the text. */
+    public const string BEFORE_CHAT = 'before_chat';
+
     /**
      * @return BelongsTo<Issue, $this>
      */
