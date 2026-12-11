@@ -194,3 +194,36 @@ it('shows a re-check of an unchanged ticket both its previous check and the deci
         ->toContain('- consistency: met')
         ->and($issue->fresh()->readiness['criteria']['consistency'])->toBe('partial');
 });
+
+it('puts decisions that hold design values before the same epic and recent ones, but after linked or named tickets', function () {
+    [$project, $issue, $epic] = decisionsProject();
+    decidedTicket($project, 'PB-48', '- Text 12/13/14/16/20/24/28/32px, radius 8/12/16/24px.', ['updated_at' => now()->subDays(30)]);
+    decidedTicket($project, 'PB-50', '- Ink #011434.', ['updated_at' => now()->subDays(40)]);
+    decidedTicket($project, 'PB-11', '- Recent.', ['updated_at' => now()->subDay()]);
+
+    foreach (range(20, 25) as $number) {
+        decidedTicket($project, "PB-{$number}", "- Sibling {$number}.", ['parent_id' => $epic->id, 'updated_at' => now()->subDays($number - 18)]);
+    }
+
+    decidedTicket($project, 'PB-13', '- Named.', ['updated_at' => now()->subDays(60)]);
+    $issue->forceFill(['description' => 'Like PB-13.'])->saveQuietly();
+
+    preg_match_all('/^### (PB-\d+)/m', (string) OtherTicketDecisions::section($issue->fresh()), $order);
+
+    expect($order[1])->toBe(['PB-13', 'PB-48', 'PB-50', 'PB-20', 'PB-21', 'PB-22']);
+});
+
+it('tells design values from other numbers', function (string $decisions, bool $design) {
+    expect(OtherTicketDecisions::holdsDesignValues($decisions))->toBe($design);
+})->with([
+    ['Heading 28px.', true],
+    ['Spacing 1.5 rem.', true],
+    ['Radius stays.', true],
+    ['Radii 8 and 12.', true],
+    ['Border #D9E5E1.', true],
+    ['Text #fff.', true],
+    ['Merged in #337.', false],
+    ['See #12345.', false],
+    ['Up to 20 items, 3 pixels of slack.', false],
+    ['Use the app.css file.', false],
+]);

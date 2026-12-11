@@ -20,39 +20,55 @@ final class OtherTicketDecisions
     private const int LIMIT = 6;
 
     /** How many recently changed tickets to look through for a Decisions section. */
-    private const int CANDIDATES = 40;
+    private const int CANDIDATES = 100;
 
     private const int MAX_CHARS = 1200;
 
     /** A heading named Decisions (Beslissingen in Dutch), at any level. */
     private const string HEADING = '/^(#{1,6})[ \t]*(?:Decisions|Beslissingen)[ \t]*:?[ \t]*$/imu';
 
+    /** A size in px, rem or pt, a radius, or a hex colour (a short one needs a letter, so #337 stays a pull request): a decision that may fix a scale or palette. */
+    private const string DESIGN_VALUE = '/\d\s?(?:px|rem|pt)\b|\bradi(?:us|i)\b|#[0-9a-f]{6}\b|#(?=\d*[a-f])[0-9a-f]{3}\b/iu';
+
     public const string TITLE = '## Decisions in other tickets of this project';
 
     /**
      * The section, or null when no other ticket in the project has decisions.
-     * Tickets this one links to or names come first, then those under the
-     * same epic, then the most recently changed.
+     * Tickets this one links to or names come first, then those whose
+     * decisions hold design values (a scale or palette applies to every
+     * ticket, wherever it was decided), then those under the same epic, then
+     * the most recently changed.
      */
     public static function section(Issue $issue): ?string
     {
-        $blocks = [];
+        $related = array_map(fn (array $item): int => $item['issue']->id, RelatedTickets::for($issue));
+        $found = [];
 
-        foreach (self::candidates($issue) as $other) {
+        foreach (self::candidates($issue, $related) as $other) {
             $decisions = self::decisions((string) $other->description);
 
-            if ($decisions === null) {
-                continue;
-            }
-
-            $blocks[] = "### {$other->identifier} {$other->title} ({$other->status->value})\n\n{$decisions}";
-
-            if (count($blocks) === self::LIMIT) {
-                break;
+            if ($decisions !== null) {
+                $found[] = ['issue' => $other, 'decisions' => $decisions, 'rank' => self::rank($issue, $other, $decisions, $related)];
             }
         }
 
+        // usort is stable: within a rank the most recently changed stays first.
+        usort($found, fn (array $a, array $b): int => $a['rank'] <=> $b['rank']);
+
+        $blocks = array_map(
+            fn (array $item): string => "### {$item['issue']->identifier} {$item['issue']->title} ({$item['issue']->status->value})\n\n{$item['decisions']}",
+            array_slice($found, 0, self::LIMIT),
+        );
+
         return $blocks === [] ? null : self::TITLE."\n\n".implode("\n\n", $blocks);
+    }
+
+    /**
+     * Whether decisions name a size, radius or colour.
+     */
+    public static function holdsDesignValues(string $decisions): bool
+    {
+        return preg_match(self::DESIGN_VALUE, $decisions) === 1;
     }
 
     /**
@@ -78,22 +94,30 @@ final class OtherTicketDecisions
     }
 
     /**
+     * @param  list<int>  $related
+     */
+    private static function rank(Issue $issue, Issue $other, string $decisions, array $related): int
+    {
+        return match (true) {
+            in_array($other->id, $related, true) => 0,
+            self::holdsDesignValues($decisions) => 1,
+            $issue->parent_id !== null && $other->parent_id === $issue->parent_id => 2,
+            default => 3,
+        };
+    }
+
+    /**
+     * The related tickets, then the most recently changed, each once.
+     *
+     * @param  list<int>  $related
      * @return Collection<int, Issue>
      */
-    private static function candidates(Issue $issue): Collection
+    private static function candidates(Issue $issue, array $related): Collection
     {
-        $related = array_map(fn (array $item): int => $item['issue']->id, RelatedTickets::for($issue));
-
-        $found = self::withDecisions($issue)->whereIn('id', $related)->get()
+        return self::withDecisions($issue)->whereIn('id', $related)->orderByDesc('updated_at')->orderByDesc('id')->get()
             ->concat(self::withDecisions($issue)->orderByDesc('updated_at')->orderByDesc('id')->limit(self::CANDIDATES)->get())
-            ->unique('id');
-
-        // A stable sort: within each group the order above (most recent first) holds.
-        return $found->sortBy(fn (Issue $other): int => match (true) {
-            in_array($other->id, $related, true) => 0,
-            $issue->parent_id !== null && $other->parent_id === $issue->parent_id => 1,
-            default => 2,
-        })->values();
+            ->unique('id')
+            ->values();
     }
 
     /**
