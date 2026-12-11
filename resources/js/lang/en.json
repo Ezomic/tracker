@@ -285,7 +285,9 @@
         "azureConflict": "{identifier} changed in Azure Boards too; Azure's version was kept",
         "justNow": "just now",
         "minutesAgo": "{count}m ago",
-        "hoursAgo": "{count}h ago"
+        "hoursAgo": "{count}h ago",
+        "statusChanged": "{actor} changed the status of {identifier}",
+        "updated": "{actor} updated {identifier}"
     },
     "portal": {
         "label": "Apps",

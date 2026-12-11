@@ -285,7 +285,9 @@
         "azureConflict": "{identifier} is ook in Azure Boards gewijzigd; de versie uit Azure is aangehouden",
         "justNow": "zojuist",
         "minutesAgo": "{count} min geleden",
-        "hoursAgo": "{count} u geleden"
+        "hoursAgo": "{count} u geleden",
+        "statusChanged": "{actor} wijzigde de status van {identifier}",
+        "updated": "{actor} wijzigde {identifier}"
     },
     "portal": {
         "label": "Apps",

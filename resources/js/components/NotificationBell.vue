@@ -9,6 +9,7 @@ import {
     DropdownMenuContent,
     DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
+import { notificationKey } from '@/lib/notifications';
 import { show as showIssue } from '@/routes/issues';
 import { read, readAll } from '@/routes/notifications';
 import type { AppNotification } from '@/types';
@@ -21,15 +22,8 @@ const notifications = computed<AppNotification[]>(
 );
 const unread = computed<number>(() => page.props.unreadNotificationsCount ?? 0);
 
-const messageKey: Record<AppNotification['data']['type'], string> = {
-    issue_assigned: 'notifications.assigned',
-    comment_mention: 'notifications.mentioned',
-    issue_commented: 'notifications.commented',
-    azure_conflict: 'notifications.azureConflict',
-};
-
 function describe(notification: AppNotification): string {
-    return t(messageKey[notification.data.type], {
+    return t(notificationKey(notification.data.type), {
         actor: notification.data.actorName,
         identifier: notification.data.issueIdentifier,
     });
