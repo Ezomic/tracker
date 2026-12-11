@@ -35,7 +35,11 @@ class DraftAgentContextAction
      */
     public function handle(Issue $issue, string $repository): array
     {
-        $decisions = OtherTicketDecisions::section($issue);
+        $blocks = OtherTicketDecisions::blocks($issue);
+        $decisions = OtherTicketDecisions::render($blocks);
+        // Keyed on what is picked, not the order: editing another ticket reorders by recency.
+        $keyed = $blocks;
+        ksort($keyed);
         $key = sha1(json_encode([
             $issue->id,
             $issue->readinessFingerprint(),
@@ -43,7 +47,7 @@ class DraftAgentContextAction
             // The ticket text carries the parent epic, which the fingerprint leaves out.
             $issue->parent === null ? null : [$issue->parent->title, $issue->parent->description],
             // And the decisions of other tickets, which change without this one changing.
-            $decisions,
+            $keyed,
             $repository,
             ClaudeAgentContextDrafter::VERSION,
         ], JSON_THROW_ON_ERROR));

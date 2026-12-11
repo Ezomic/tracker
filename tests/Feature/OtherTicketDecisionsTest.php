@@ -254,3 +254,18 @@ it('quotes every ticket when the owner and assignee see the whole project', func
 
     expect(OtherTicketDecisions::section($issue->fresh()))->toContain('### PB-48');
 });
+
+it('serves the same run context when another ticket changes only in ways that reorder the decisions', function () {
+    [$project, $issue] = decisionsProject();
+    $older = decidedTicket($project, 'PB-10', '- Old.', ['updated_at' => now()->subDays(9)]);
+    decidedTicket($project, 'PB-11', '- Recent.', ['updated_at' => now()->subDay()]);
+    $drafter = new FakeAgentContextDrafter('- Go.');
+    app()->instance(AgentContextDrafter::class, $drafter);
+
+    app(DraftAgentContextAction::class)->handle($issue->fresh(), 'Ezomic/app');
+    $older->forceFill(['description' => "Other text.\n\n## Beslissingen\n\n- Old.", 'updated_at' => now()])->saveQuietly();
+    app(DraftAgentContextAction::class)->handle($issue->fresh(), 'Ezomic/app');
+
+    expect($drafter->tickets)->toHaveCount(1)
+        ->and(strpos($drafter->tickets[0], '### PB-11'))->toBeLessThan(strpos($drafter->tickets[0], '### PB-10') ?: 0);
+});

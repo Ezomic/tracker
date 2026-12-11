@@ -45,6 +45,16 @@ final class OtherTicketDecisions
      */
     public static function section(Issue $issue): ?string
     {
+        return self::render(self::blocks($issue));
+    }
+
+    /**
+     * The picked tickets' decisions, in the order shown, by identifier.
+     *
+     * @return array<string, string>
+     */
+    public static function blocks(Issue $issue): array
+    {
         $related = array_map(fn (array $item): int => $item['issue']->id, RelatedTickets::for($issue));
         $found = [];
 
@@ -59,10 +69,22 @@ final class OtherTicketDecisions
         // usort is stable: within a rank the most recently changed stays first.
         usort($found, fn (array $a, array $b): int => $a['rank'] <=> $b['rank']);
 
-        $blocks = array_map(
-            fn (array $item): string => "### {$item['issue']->identifier} {$item['issue']->title} ({$item['issue']->status->value})\n\n{$item['decisions']}",
-            array_slice($found, 0, self::LIMIT),
-        );
+        $blocks = [];
+
+        foreach (array_slice($found, 0, self::LIMIT) as $item) {
+            $blocks[$item['issue']->identifier] = "### {$item['issue']->identifier} {$item['issue']->title} ({$item['issue']->status->value})\n\n{$item['decisions']}";
+        }
+
+        return $blocks;
+    }
+
+    /**
+     * The section for the given blocks, or null when there are none.
+     *
+     * @param  array<string, string>  $blocks
+     */
+    public static function render(array $blocks): ?string
+    {
 
         return $blocks === [] ? null : self::TITLE."\n\n".implode("\n\n", $blocks);
     }
