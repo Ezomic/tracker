@@ -1,0 +1,112 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Support;
+
+use App\Models\Issue;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Collection;
+
+/**
+ * The Decisions sections of other tickets in the same project, so a check or
+ * a rewrite can see what they fixed (a type or radius scale, a palette) and
+ * notice when this ticket gives a value that does not fit. Only that section
+ * of each ticket, a few tickets, each cut short: enough to compare against,
+ * small enough not to crowd out the ticket itself.
+ */
+final class OtherTicketDecisions
+{
+    private const int LIMIT = 6;
+
+    /** How many recently changed tickets to look through for a Decisions section. */
+    private const int CANDIDATES = 40;
+
+    private const int MAX_CHARS = 1200;
+
+    /** A heading named Decisions (Beslissingen in Dutch), at any level. */
+    private const string HEADING = '/^(#{1,6})[ \t]*(?:Decisions|Beslissingen)[ \t]*:?[ \t]*$/imu';
+
+    public const string TITLE = '## Decisions in other tickets of this project';
+
+    /**
+     * The section, or null when no other ticket in the project has decisions.
+     * Tickets this one links to or names come first, then those under the
+     * same epic, then the most recently changed.
+     */
+    public static function section(Issue $issue): ?string
+    {
+        $blocks = [];
+
+        foreach (self::candidates($issue) as $other) {
+            $decisions = self::decisions((string) $other->description);
+
+            if ($decisions === null) {
+                continue;
+            }
+
+            $blocks[] = "### {$other->identifier} {$other->title} ({$other->status->value})\n\n{$decisions}";
+
+            if (count($blocks) === self::LIMIT) {
+                break;
+            }
+        }
+
+        return $blocks === [] ? null : self::TITLE."\n\n".implode("\n\n", $blocks);
+    }
+
+    /**
+     * The text under the Decisions heading, up to the next heading of the
+     * same or a higher level, cut to size; null when there is none.
+     */
+    public static function decisions(string $description): ?string
+    {
+        if (preg_match(self::HEADING, $description, $match, PREG_OFFSET_CAPTURE) !== 1) {
+            return null;
+        }
+
+        $level = strlen($match[1][0]);
+        $rest = substr($description, $match[0][1] + strlen($match[0][0]));
+        $parts = preg_split('/^#{1,'.$level.'}[ \t]/m', $rest, 2) ?: [$rest];
+        $text = trim($parts[0]);
+
+        if ($text === '') {
+            return null;
+        }
+
+        return mb_strlen($text) > self::MAX_CHARS ? rtrim(mb_substr($text, 0, self::MAX_CHARS)).' …' : $text;
+    }
+
+    /**
+     * @return Collection<int, Issue>
+     */
+    private static function candidates(Issue $issue): Collection
+    {
+        $related = array_map(fn (array $item): int => $item['issue']->id, RelatedTickets::for($issue));
+
+        $found = self::withDecisions($issue)->whereIn('id', $related)->get()
+            ->concat(self::withDecisions($issue)->orderByDesc('updated_at')->orderByDesc('id')->limit(self::CANDIDATES)->get())
+            ->unique('id');
+
+        // A stable sort: within each group the order above (most recent first) holds.
+        return $found->sortBy(fn (Issue $other): int => match (true) {
+            in_array($other->id, $related, true) => 0,
+            $issue->parent_id !== null && $other->parent_id === $issue->parent_id => 1,
+            default => 2,
+        })->values();
+    }
+
+    /**
+     * @return Builder<Issue>
+     */
+    private static function withDecisions(Issue $issue): Builder
+    {
+        return Issue::query()
+            ->where('project_id', $issue->project_id)
+            ->whereKeyNot($issue->id)
+            ->notArchived()
+            ->where(fn (Builder $query) => $query
+                ->where('description', 'like', '%Decisions%')
+                ->orWhere('description', 'like', '%Beslissingen%'));
+    }
+}
