@@ -20,6 +20,20 @@ export interface IssueComment {
 
 export type ReadinessRating = 'met' | 'partial' | 'missing' | 'n/a';
 
+/** One thing that keeps a checklist point from met. */
+export interface ReadinessGap {
+    criterion: string;
+    problem: string;
+    /** The question that settles it; '' when it needs no answer. */
+    question: string;
+    /** The likely answer to the question, or without one the text to add; '' when there is no basis. */
+    suggestion: string;
+    kind: 'technical' | 'domain' | '';
+    repository: string;
+    /** The ticket that must be built first; '' when it waits on none. */
+    waits_on: string;
+}
+
 export interface IssueReadiness {
     ready: boolean;
     /** Enough to begin: goal and result clear, nothing wholly missing. */
@@ -29,6 +43,8 @@ export interface IssueReadiness {
     /** The checklist ratings; null for checks from before the checklist. */
     criteria: Record<string, ReadinessRating> | null;
     summary: string;
+    /** What keeps it from ready, each once; null for checks from before gaps. */
+    gaps: ReadinessGap[] | null;
     missing: string[];
     questions: string[];
     /** Claude's likely answer per question, at the same position; '' when it had no basis. */

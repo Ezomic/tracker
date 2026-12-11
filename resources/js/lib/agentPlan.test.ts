@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import type { PlanStep } from './agentPlan';
-import { planSteps, repositoryName, waitsOn } from './agentPlan';
+import {
+    listed,
+    planOrder,
+    planSteps,
+    repositoryName,
+    waitsOn,
+} from './agentPlan';
 
 const step = (
     repository: string,
@@ -79,5 +85,39 @@ describe('repositoryName', () => {
 
     it('keeps a name without an owner', () => {
         expect(repositoryName('app')).toBe('app');
+    });
+});
+
+describe('planOrder', () => {
+    it('starts every repository at once without steps', () => {
+        expect(planOrder(['acme/app'], [])).toEqual({
+            first: ['app'],
+            then: [],
+        });
+    });
+
+    it('puts the ones that wait after the ones they wait on', () => {
+        expect(
+            planOrder(
+                ['acme/app', 'acme/admin', 'acme/infra'],
+                [
+                    step('acme/app', 'now'),
+                    step('acme/admin', 'waiting', ['acme/app']),
+                    step('acme/infra', 'now'),
+                ],
+            ),
+        ).toEqual({
+            first: ['app', 'infra'],
+            then: [{ repository: 'admin', after: ['app'] }],
+        });
+    });
+});
+
+describe('listed', () => {
+    it('joins names into one phrase', () => {
+        expect(listed([], 'and')).toBe('');
+        expect(listed(['a'], 'and')).toBe('a');
+        expect(listed(['a', 'b'], 'and')).toBe('a and b');
+        expect(listed(['a', 'b', 'c'], 'and')).toBe('a, b and c');
     });
 });

@@ -498,8 +498,6 @@
         "dependsOnHelp": "Koppel ze als blokkade, zodat het bord en de agent het ook zien.",
         "linkBlocker": "Geblokkeerd door",
         "canStart": "Kan starten",
-        "canStartHelp": "Het doel is duidelijk en er ontbreekt niets wat de schrijver moet beslissen. De dev agent kan beginnen: hij bouwt met de voorgestelde antwoorden hieronder en noemt die, en zijn eigen keuzes voor foutgevallen, in zijn pull request.",
-        "repositories": "Gebouwd in {repositories}, in deze volgorde: de volgende begint als de pull request ervoor is samengevoegd.",
         "criteria": {
             "goal": "Doel",
             "result": "Verwacht resultaat",
@@ -535,7 +533,9 @@
         "accepted": "Geaccepteerd",
         "addAnswers": "{n} antwoord aan het ticket toevoegen | {n} antwoorden aan het ticket toevoegen",
         "answersAdded": "De antwoorden worden in het ticket verwerkt. Daarna volgt een nieuwe check.",
-        "decisionsHeading": "Beslissingen"
+        "decisionsHeading": "Beslissingen",
+        "planFirst": "Gebouwd in {repositories}",
+        "planThen": "daarna {repository} zodra {after} gebouwd is"
     },
     "activity": {
         "title": "Activiteit",

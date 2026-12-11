@@ -88,15 +88,22 @@ it('asks for a readiness verdict with the exact schema, and records and logs the
             'type' => 'object',
             'properties' => [
                 'criteria' => ['type' => 'object', 'properties' => array_fill_keys($keys, $rating), 'required' => $keys, 'additionalProperties' => false],
-                'summary' => ['type' => 'string'], 'missing' => $list, 'questions' => $list, 'suggestions' => $list,
-                'question_kinds' => ['type' => 'array', 'items' => ['type' => 'string', 'enum' => ['technical', 'domain']]],
-                'question_repositories' => $list,
-                'advice' => ['type' => 'object', 'properties' => array_fill_keys($keys, ['type' => 'string']), 'required' => $keys, 'additionalProperties' => false],
+                'summary' => ['type' => 'string'],
+                'gaps' => ['type' => 'array', 'items' => [
+                    'type' => 'object',
+                    'properties' => [
+                        'criterion' => ['type' => 'string', 'enum' => $keys],
+                        'problem' => ['type' => 'string'], 'question' => ['type' => 'string'], 'suggestion' => ['type' => 'string'],
+                        'kind' => ['type' => 'string', 'enum' => ['technical', 'domain']],
+                        'repository' => ['type' => 'string'], 'waits_on' => ['type' => 'string'],
+                    ],
+                    'required' => ['criterion', 'problem', 'question', 'suggestion', 'kind', 'repository', 'waits_on'],
+                    'additionalProperties' => false,
+                ]],
                 'repositories' => $list,
                 'repository_needs' => ['type' => 'array', 'items' => $list],
-                'depends_on' => $list,
             ],
-            'required' => ['criteria', 'summary', 'missing', 'questions', 'suggestions', 'question_kinds', 'question_repositories', 'advice', 'repositories', 'repository_needs', 'depends_on'],
+            'required' => ['criteria', 'summary', 'gaps', 'repositories', 'repository_needs'],
             'additionalProperties' => false,
         ])
         ->and(ClaudeUsage::query()->sole()->only(['feature', 'input_tokens', 'output_tokens']))->toBe(['feature' => 'readiness', 'input_tokens' => 120, 'output_tokens' => 30]);
