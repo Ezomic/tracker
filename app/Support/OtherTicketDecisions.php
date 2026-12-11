@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Support;
 
 use App\Models\Issue;
+use App\Models\User;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 
@@ -125,12 +126,35 @@ final class OtherTicketDecisions
      */
     private static function withDecisions(Issue $issue): Builder
     {
-        return Issue::query()
+        $query = Issue::query()
             ->where('project_id', $issue->project_id)
             ->whereKeyNot($issue->id)
             ->notArchived()
             ->where(fn (Builder $query) => $query
                 ->where('description', 'like', '%Decisions%')
                 ->orWhere('description', 'like', '%Beslissingen%'));
+
+        // The verdict and draft are shown to whoever sees this ticket. A member
+        // who sees only their own issues may be among them as its owner or
+        // assignee, so only tickets that member may see are quoted.
+        foreach (self::restrictedViewers($issue) as $viewer) {
+            $query->visibleTo($viewer);
+        }
+
+        return $query;
+    }
+
+    /**
+     * The ticket's owner and assignee that see only their own issues in its project.
+     *
+     * @return list<User>
+     */
+    private static function restrictedViewers(Issue $issue): array
+    {
+        $ids = array_unique(array_filter([$issue->owner_id, $issue->assignee_id]));
+
+        return array_values(User::query()->whereKey($ids)->get()
+            ->filter(fn (User $user): bool => $issue->project->restrictsToOwnIssues($user))
+            ->all());
     }
 }

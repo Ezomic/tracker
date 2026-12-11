@@ -7,6 +7,7 @@ use App\Actions\DraftAgentContextAction;
 use App\Actions\ImproveIssueAction;
 use App\Enums\IssueStatus;
 use App\Enums\OrganizationRole;
+use App\Enums\ProjectLevel;
 use App\Models\Issue;
 use App\Models\Project;
 use App\Services\AgentContext\AgentContextDrafter;
@@ -227,3 +228,27 @@ it('tells design values from other numbers', function (string $decisions, bool $
     ['Up to 20 items, 3 pixels of slack.', false],
     ['Use the app.css file.', false],
 ]);
+
+it('quotes only tickets a member who sees only their own issues may see, when that member owns or is assigned this one', function () {
+    [$project, $issue] = decisionsProject();
+    $restricted = member($project, ProjectLevel::Write);
+    $project->members()->updateExistingPivot($restricted->id, ['own_issues_only' => true]);
+    $issue->forceFill(['assignee_id' => $restricted->id])->saveQuietly();
+    decidedTicket($project, 'PB-48', '- Radius 8/12/16/24px.');
+    $own = decidedTicket($project, 'PB-50', '- Their own.');
+    $own->forceFill(['owner_id' => $restricted->id])->saveQuietly();
+    decidedTicket($project, 'PB-51', '- Assigned to them.', ['assignee_id' => $restricted->id]);
+
+    preg_match_all('/^### (PB-\d+)/m', (string) OtherTicketDecisions::section($issue->fresh()), $order);
+
+    expect($order[1])->toBe(['PB-51', 'PB-50']);
+});
+
+it('quotes every ticket when the owner and assignee see the whole project', function () {
+    [$project, $issue] = decisionsProject();
+    $open = member($project, ProjectLevel::Write);
+    $issue->forceFill(['assignee_id' => $open->id])->saveQuietly();
+    decidedTicket($project, 'PB-48', '- Radius 8/12/16/24px.');
+
+    expect(OtherTicketDecisions::section($issue->fresh()))->toContain('### PB-48');
+});
