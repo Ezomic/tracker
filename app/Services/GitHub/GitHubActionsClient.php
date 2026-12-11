@@ -64,6 +64,17 @@ class GitHubActionsClient
      */
     public function artifactFile(string $repository, int $runId, string $artifact, string $file, int $maxBytes): ?string
     {
+        $archive = $this->artifactArchive($repository, $runId, $artifact);
+
+        return $archive === null ? null : $this->readFromZip($archive, $file, $maxBytes);
+    }
+
+    /**
+     * The zip of an artifact of a run, or null when the run left no such
+     * artifact, it is too large, or GitHub cannot be read.
+     */
+    public function artifactArchive(string $repository, int $runId, string $artifact): ?string
+    {
         try {
             $list = $this->send(fn (PendingRequest $http): Response => $http->get(
                 $this->url($repository, "/actions/runs/{$runId}/artifacts"),
@@ -82,7 +93,118 @@ class GitHubActionsClient
             return null;
         }
 
-        return $archive->successful() ? $this->readFromZip($archive->body(), $file, $maxBytes) : null;
+        return $archive->successful() && strlen($archive->body()) <= self::ARTIFACT_MAX_BYTES ? $archive->body() : null;
+    }
+
+    /**
+     * The workflow runs on a commit, or null when GitHub cannot be read.
+     *
+     * @return list<array{id: int, path: string, status: string, conclusion: string|null}>|null
+     */
+    public function runsForCommit(string $repository, string $sha): ?array
+    {
+        try {
+            $response = $this->send(fn (PendingRequest $http): Response => $http->get(
+                $this->url($repository, '/actions/runs'),
+                ['head_sha' => $sha, 'per_page' => 50],
+            ));
+        } catch (AgentRunFailed) {
+            return null;
+        }
+
+        $runs = $response->successful() ? $response->json('workflow_runs') : null;
+
+        if (! is_array($runs)) {
+            return null;
+        }
+
+        return array_values(array_map(fn (array $run): array => [
+            'id' => is_int($run['id'] ?? null) ? $run['id'] : 0,
+            'path' => self::text($run, 'path'),
+            'status' => self::text($run, 'status'),
+            'conclusion' => self::nullableText($run, 'conclusion'),
+        ], array_filter($runs, is_array(...))));
+    }
+
+    /**
+     * The newest successful run of a workflow on the default branch, or null.
+     */
+    public function latestSuccessfulRun(string $repository, string $workflowPath): ?int
+    {
+        try {
+            $branch = $this->defaultBranch($repository);
+            $response = $this->send(fn (PendingRequest $http): Response => $http->get(
+                $this->url($repository, '/actions/workflows/'.rawurlencode(basename($workflowPath)).'/runs'),
+                ['branch' => $branch, 'status' => 'success', 'per_page' => 1],
+            ));
+        } catch (AgentRunFailed) {
+            return null;
+        }
+
+        $id = $response->successful() ? $response->json('workflow_runs.0.id') : null;
+
+        return is_int($id) ? $id : null;
+    }
+
+    /**
+     * The files a pull request changes, with their added and removed lines,
+     * or null when GitHub cannot be read.
+     *
+     * @return list<array{filename: string, changes: int}>|null
+     */
+    public function pullRequestFiles(string $repository, int $number): ?array
+    {
+        $files = [];
+
+        try {
+            for ($page = 1; $page <= 3; $page++) {
+                $response = $this->send(fn (PendingRequest $http): Response => $http->get(
+                    $this->url($repository, "/pulls/{$number}/files"),
+                    ['per_page' => 100, 'page' => $page],
+                ));
+                $rows = $response->successful() ? $response->json() : null;
+
+                if (! is_array($rows)) {
+                    return null;
+                }
+
+                foreach (array_filter($rows, is_array(...)) as $row) {
+                    $files[] = ['filename' => self::text($row, 'filename'), 'changes' => is_int($row['changes'] ?? null) ? $row['changes'] : 0];
+                }
+
+                if (count($rows) < 100) {
+                    break;
+                }
+            }
+        } catch (AgentRunFailed) {
+            return null;
+        }
+
+        return $files;
+    }
+
+    /**
+     * Merge a pull request at the commit that was checked. Null when it is
+     * merged, else why not, in GitHub's words.
+     */
+    public function merge(string $repository, int $number, string $sha): ?string
+    {
+        try {
+            $response = $this->send(fn (PendingRequest $http): Response => $http->put(
+                $this->url($repository, "/pulls/{$number}/merge"),
+                ['sha' => $sha, 'merge_method' => 'merge'],
+            ));
+        } catch (AgentRunFailed) {
+            return 'GitHub could not be reached.';
+        }
+
+        if ($response->successful()) {
+            return null;
+        }
+
+        $message = $response->json('message');
+
+        return is_string($message) && $message !== '' ? mb_substr($message, 0, 250) : "GitHub refused it ({$response->status()}).";
     }
 
     /**

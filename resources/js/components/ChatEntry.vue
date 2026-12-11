@@ -1,5 +1,12 @@
 <script setup lang="ts">
-import { GitPullRequest, Link2, Sparkles, Undo2, Wrench } from '@lucide/vue';
+import {
+    Check,
+    GitPullRequest,
+    Link2,
+    Sparkles,
+    Undo2,
+    Wrench,
+} from '@lucide/vue';
 import { useI18n } from 'vue-i18n';
 import MarkdownContent from '@/components/MarkdownContent.vue';
 import { Button } from '@/components/ui/button';
@@ -8,6 +15,12 @@ import type { ChatEvent, ChatItem } from '@/types';
 
 defineProps<{
     item: ChatItem;
+    /** Show the pull request's state and the approve button under this message. */
+    showPullRequest?: boolean;
+    /** May approve the pull request. */
+    canApprove?: boolean;
+    /** The approval is being sent. */
+    approving?: boolean;
     /** May undo a change Claude made. */
     canUndo: boolean;
     /** Something else is being sent: wait. */
@@ -16,9 +29,13 @@ defineProps<{
     undoing: boolean;
 }>();
 
-defineEmits<{ undo: [messageId: number] }>();
+defineEmits<{ undo: [messageId: number]; approve: [pullRequestId: number] }>();
 
 const { t } = useI18n();
+
+function repositoryName(repository: string): string {
+    return repository.slice(repository.lastIndexOf('/') + 1);
+}
 
 function time(iso: string): string {
     return new Date(iso).toLocaleString(undefined, {
@@ -95,6 +112,74 @@ function changedText(parts: string[]): string {
         </span>
         <div class="grid min-w-0 gap-1 text-sm">
             <MarkdownContent :source="item.body" />
+            <div
+                v-if="showPullRequest && item.pullRequest"
+                class="grid gap-1.5 rounded-md border border-border px-2.5 py-2 text-xs"
+                data-test="chat-pull-request"
+            >
+                <a
+                    :href="item.pullRequest.url"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    class="flex items-center gap-1.5 font-medium hover:underline"
+                >
+                    <GitPullRequest class="size-3.5" />
+                    #{{ item.pullRequest.number }} ·
+                    {{ repositoryName(item.pullRequest.repository) }}
+                </a>
+                <p class="text-muted-foreground">
+                    {{
+                        $t(
+                            `chat.pullRequest.checks.${item.pullRequest.checks ?? 'pending'}`,
+                        )
+                    }}
+                </p>
+                <p
+                    v-if="item.pullRequest.risk.length > 0"
+                    class="text-amber-700 dark:text-amber-400"
+                >
+                    {{
+                        $t('chat.pullRequest.needsYou', {
+                            reasons: item.pullRequest.risk
+                                .map((reason) =>
+                                    $t(`chat.pullRequest.risk.${reason}`),
+                                )
+                                .join(', '),
+                        })
+                    }}
+                </p>
+                <p v-else class="text-muted-foreground">
+                    {{ $t('chat.pullRequest.plain') }}
+                </p>
+                <p
+                    v-if="item.pullRequest.state === 'merged'"
+                    class="flex items-center gap-1 text-emerald-600 dark:text-emerald-400"
+                >
+                    <Check class="size-3" />
+                    {{ $t('chat.pullRequest.merged') }}
+                </p>
+                <p
+                    v-else-if="item.pullRequest.approvedBy"
+                    class="text-emerald-600 dark:text-emerald-400"
+                >
+                    {{
+                        $t('chat.pullRequest.approved', {
+                            name: item.pullRequest.approvedBy,
+                        })
+                    }}
+                </p>
+                <Button
+                    v-else-if="canApprove && item.pullRequest.state === 'open'"
+                    size="sm"
+                    class="h-7 justify-self-start text-xs"
+                    :disabled="approving"
+                    @click="$emit('approve', item.pullRequest.id)"
+                >
+                    <Spinner v-if="approving" />
+                    <Check v-else class="size-3" />
+                    {{ $t('chat.pullRequest.approve') }}
+                </Button>
+            </div>
             <p
                 v-if="item.changed.length > 0"
                 class="flex flex-wrap items-center gap-2 text-xs text-muted-foreground"

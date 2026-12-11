@@ -16,6 +16,7 @@ class UpdateAgentAutoStartRequest extends FormRequest
         return [
             'enabled' => ['required', 'boolean'],
             'max_running' => ['sometimes', 'integer', 'min:1', 'max:5'],
+            'auto_merge' => ['sometimes', 'boolean'],
         ];
     }
 }

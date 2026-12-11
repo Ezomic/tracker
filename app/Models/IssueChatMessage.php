@@ -21,11 +21,13 @@ use Illuminate\Support\Carbon;
  * @property string $body
  * @property array<string, array{before: string|null, after: string}>|null $change
  * @property Carbon|null $undone_at
+ * @property int|null $pull_request_id
+ * @property-read PullRequest|null $pullRequest
  * @property Carbon $created_at
  * @property-read Issue $issue
  * @property-read User|null $user
  */
-#[Fillable(['issue_id', 'user_id', 'role', 'body', 'change'])]
+#[Fillable(['issue_id', 'user_id', 'role', 'body', 'change', 'pull_request_id'])]
 class IssueChatMessage extends Model
 {
     public const string PERSON = 'person';
@@ -49,6 +51,14 @@ class IssueChatMessage extends Model
     public function user(): BelongsTo
     {
         return $this->belongsTo(User::class);
+    }
+
+    /**
+     * @return BelongsTo<PullRequest, $this>
+     */
+    public function pullRequest(): BelongsTo
+    {
+        return $this->belongsTo(PullRequest::class);
     }
 
     protected function casts(): array

@@ -10,6 +10,7 @@ use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Support\Carbon;
 
 /**
  * A GitHub pull request for a ticket, kept up to date by the webhook. A ticket
@@ -22,9 +23,19 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property string $url
  * @property string|null $title
  * @property PullRequestState|null $state
+ * @property string|null $head_sha
+ * @property string|null $body
+ * @property string|null $checks
+ * @property list<string>|null $risk
+ * @property int|null $approved_by
+ * @property Carbon|null $approved_at
+ * @property Carbon|null $summarized_at
+ * @property Carbon|null $screenshots_at
+ * @property string|null $merge_error
+ * @property-read User|null $approver
  * @property-read Issue $issue
  */
-#[Fillable(['issue_id', 'repository', 'number', 'url', 'title', 'state'])]
+#[Fillable(['issue_id', 'repository', 'number', 'url', 'title', 'state', 'head_sha', 'body'])]
 class PullRequest extends Model
 {
     /** @use HasFactory<PullRequestFactory> */
@@ -36,6 +47,20 @@ class PullRequest extends Model
     public function issue(): BelongsTo
     {
         return $this->belongsTo(Issue::class);
+    }
+
+    /**
+     * @return BelongsTo<User, $this>
+     */
+    public function approver(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'approved_by');
+    }
+
+    /** Open for review: not a draft, not closed or merged. */
+    public function isOpen(): bool
+    {
+        return $this->state === PullRequestState::Open;
     }
 
     /**
@@ -57,6 +82,10 @@ class PullRequest extends Model
         return [
             'number' => 'integer',
             'state' => PullRequestState::class,
+            'risk' => 'array',
+            'approved_at' => 'datetime',
+            'summarized_at' => 'datetime',
+            'screenshots_at' => 'datetime',
         ];
     }
 }

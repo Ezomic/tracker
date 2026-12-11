@@ -28,6 +28,7 @@ use App\Http\Controllers\ProjectMemberController;
 use App\Http\Controllers\ProjectReadinessController;
 use App\Http\Controllers\ProjectsController;
 use App\Http\Controllers\ProjectWebhookController;
+use App\Http\Controllers\PullRequestApprovalController;
 use App\Http\Controllers\SavedViewController;
 use Illuminate\Support\Facades\Route;
 
@@ -114,6 +115,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::post('issues/{issue:identifier}/readiness/answers', IssueReadinessAnswersController::class)->middleware('throttle:issue-drafts')->name('issues.readiness.answers');
     Route::post('issues/{issue:identifier}/chat', [IssueChatController::class, 'store'])->middleware('throttle:issue-chat')->name('issues.chat.store');
     Route::post('issues/{issue:identifier}/chat/{message}/undo', [IssueChatController::class, 'undo'])->name('issues.chat.undo');
+    Route::post('issues/{issue:identifier}/pull-requests/{pullRequest}/approve', [PullRequestApprovalController::class, 'store'])->name('issues.pull-requests.approve');
 
     Route::post('issues/{issue:identifier}/comments', [CommentController::class, 'store'])->name('issues.comments.store');
     Route::patch('issues/{issue:identifier}/comments/{comment}', [CommentController::class, 'update'])->name('issues.comments.update');

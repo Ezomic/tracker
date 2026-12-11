@@ -38,6 +38,7 @@ use Illuminate\Support\Carbon;
  * @property bool $agent_auto_start
  * @property int|null $agent_auto_start_by
  * @property int $agent_max_running
+ * @property bool $auto_merge_low_risk
  * @property string|null $agent_repo
  * @property bool $claude_enabled
  * @property string|null $claude_context
@@ -345,6 +346,7 @@ class Project extends Model
             'readiness_auto' => 'boolean',
             'agent_auto_start' => 'boolean',
             'agent_max_running' => 'integer',
+            'auto_merge_low_risk' => 'boolean',
             'claude_enabled' => 'boolean',
         ];
     }

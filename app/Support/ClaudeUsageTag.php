@@ -24,6 +24,8 @@ final readonly class ClaudeUsageTag
 
     public const string CHAT = 'chat';
 
+    public const string REVIEW = 'review';
+
     public function __construct(
         public string $feature,
         public ?int $projectId,

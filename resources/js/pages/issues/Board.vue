@@ -101,6 +101,7 @@ const props = defineProps<{
         repository: string;
         startable: number;
         autoStart: { enabled: boolean; maxRunning: number };
+        autoMerge: boolean;
     } | null;
 }>();
 
@@ -502,6 +503,7 @@ function onDrop(event: DragEvent, column: BoardColumn) {
                 :project-key="project.key"
                 :enabled="agent.autoStart.enabled"
                 :max-running="agent.autoStart.maxRunning"
+                :auto-merge="agent.autoMerge"
             />
             <StartStartableButton
                 v-if="project && agent"
