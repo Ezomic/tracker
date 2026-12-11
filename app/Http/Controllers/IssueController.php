@@ -207,6 +207,7 @@ class IssueController extends Controller
             'commits' => fn (Relation $query) => $query->orderBy('committed_at')->orderBy('id'),
         ]);
         $issue->loadWatchers($this->currentUser($request));
+        $epic = $issue->isEpic();
 
         return Inertia::render('issues/Show', [
             'issue' => $this->serialize($issue),
@@ -219,7 +220,7 @@ class IssueController extends Controller
             'currentUserId' => $this->currentUser($request)->id,
             'attachments' => $this->serializeAttachments($this->currentUser($request), $issue),
             'azureBoardOptions' => $issue->azure_board === null ? [] : array_values(AzureSync::pushingFor($issue->project_id)?->teamsByArea() ?? []),
-            'readiness' => $this->serializeReadiness($issue),
+            'readiness' => $epic ? null : $this->serializeReadiness($issue),
             'descriptionRevisions' => $issue->descriptionRevisions()->with('user')->latest('id')->limit(30)->get()
                 ->map(fn (IssueDescriptionRevision $revision): array => [
                     'id' => $revision->id,
@@ -228,9 +229,10 @@ class IssueController extends Controller
                     'createdAt' => $revision->created_at->toIso8601String(),
                     'user' => $revision->user?->name,
                 ])->all(),
-            'canCheckReadiness' => $this->currentUser($request)->can('update', $issue)
+            'canCheckReadiness' => ! $epic && $this->currentUser($request)->can('update', $issue)
                 && $integrations->claude($issue->project),
-            'agentRepository' => $this->currentUser($request)->can('update', $issue->project) && $integrations->agent($issue->project)
+            // Claude builds an epic's sub-issues, never the epic itself.
+            'agentRepository' => ! $epic && $this->currentUser($request)->can('update', $issue->project) && $integrations->agent($issue->project)
                 ? $issue->nextAgentRepository() ?? $issue->project->agentRepository()
                 : null,
             'agentRepositories' => $this->currentUser($request)->can('update', $issue->project) && $integrations->agent($issue->project)
@@ -794,6 +796,10 @@ class IssueController extends Controller
     {
         $repoBase = $this->githubRepoBase($issue);
 
+        $children = $issue->children_count
+            ?? ($issue->relationLoaded('children') ? $issue->children->count() : 0);
+        $epic = $children > 0;
+
         return [
             'id' => $issue->id,
             'identifier' => $issue->identifier,
@@ -859,9 +865,10 @@ class IssueController extends Controller
             'archivedAt' => $issue->archived_at?->toIso8601String(),
             'archiveReason' => $issue->archive_reason,
             'azureBoard' => $issue->azure_board,
-            'ready' => $issue->readiness['ready'] ?? null,
-            'readinessScore' => $issue->readiness['score'] ?? null,
-            'readinessCanStart' => $issue->readiness['can_start'] ?? $issue->readiness['ready'] ?? null,
+            // An epic is never checked: an older check on it is not shown.
+            'ready' => $epic ? null : $issue->readiness['ready'] ?? null,
+            'readinessScore' => $epic ? null : $issue->readiness['score'] ?? null,
+            'readinessCanStart' => $epic ? null : $issue->readiness['can_start'] ?? $issue->readiness['ready'] ?? null,
             // Only where the blockers were loaded (the board), so other pages send null.
             'blockedBy' => $issue->relationLoaded('openBlockers')
                 ? $issue->openBlockers->map(fn (Issue $blocker): string => $blocker->identifier)->values()->all()
@@ -870,8 +877,7 @@ class IssueController extends Controller
             'devProgress' => $issue->getAttribute('commits_count') === null
                 ? null
                 : DevProgress::percent($issue->status, Cast::int($issue->getAttribute('commits_count')), $issue->github_pr_url),
-            'childrenCount' => $issue->children_count
-                ?? ($issue->relationLoaded('children') ? $issue->children->count() : 0),
+            'childrenCount' => $children,
             'childrenDoneCount' => Cast::int($issue->getAttribute('children_done_count') ?? 0),
             'parent' => $issue->relationLoaded('parent') && $issue->parent !== null ? [
                 'id' => $issue->parent->id,

@@ -24,6 +24,10 @@ class IssueAgentController extends Controller
 
         abort_unless($integrations->agent($issue->project), 403);
 
+        if ($issue->isEpic()) {
+            return back()->withErrors(['agent' => __('Claude does not build an epic: start it on its sub-issues.')]);
+        }
+
         // Any linked repository may be picked for this run. Without a pick Claude
         // follows the ticket's plan: every repository that can start now, side
         // by side; else where the plan goes on, or the project's choice.

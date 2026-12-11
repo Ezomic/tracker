@@ -316,9 +316,14 @@ class Issue extends Model
     }
 
     /**
-     * What a readiness check reads, hashed: a check is out of date once this
-     * differs from the one stored with it.
+     * An epic is split into sub-issues, which are built one by one: it is
+     * never checked for readiness and Claude never builds it itself.
      */
+    public function isEpic(): bool
+    {
+        return $this->children()->exists();
+    }
+
     /**
      * The repositories Claude builds this ticket in, in order: what the last
      * readiness check named among the project's, else the project's default.

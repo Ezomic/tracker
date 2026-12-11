@@ -96,6 +96,7 @@ class CheckIssueReadinessJob implements ShouldBeUniqueUntilProcessing, ShouldQue
         return $issue->project->readiness_auto
             && $issue->archived_at === null
             && $issue->status !== IssueStatus::Done
+            && ! $issue->isEpic()
             && $integrations->claude($issue->project);
     }
 

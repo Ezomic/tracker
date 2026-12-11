@@ -2,13 +2,17 @@
 
 declare(strict_types=1);
 
+use App\Actions\CheckIssueReadinessAction;
 use App\Enums\OrganizationRole;
 use App\Enums\ProjectLevel;
+use App\Jobs\CheckIssueReadinessJob;
 use App\Models\Issue;
 use App\Models\Project;
 use App\Models\User;
+use App\Services\Integrations;
 use App\Services\Readiness\ReadinessChecker;
 use App\Services\Readiness\ReadinessCheckFailed;
+use Illuminate\Support\Facades\Queue;
 use Inertia\Testing\AssertableInertia;
 use Tests\Fakes\FakeReadinessChecker;
 
@@ -349,4 +353,42 @@ it('posts nothing when the check had no questions', function () {
     $this->post("/issues/{$issue->identifier}/readiness/comment")->assertRedirect();
 
     expect($issue->comments()->count())->toBe(0);
+});
+
+it('never checks an epic: not by hand, not on its own, and it shows no older check', function () {
+    [$user, $epic, $project] = readinessTicket();
+    $project->forceFill(['readiness_auto' => true])->save();
+    Issue::factory()->create(['project_id' => $project->id, 'parent_id' => $epic->id]);
+    $epic->forceFill(['readiness' => [
+        'ready' => true, 'can_start' => true, 'score' => 90, 'summary' => 'Old.', 'missing' => [], 'questions' => [],
+        'fingerprint' => 'old', 'checked_at' => now()->toIso8601String(), 'checked_by' => null, 'posted' => false,
+    ]])->saveQuietly();
+    $checker = fakeReadiness(['criteria' => readinessCriteria(), 'summary' => 'Clear.', 'missing' => [], 'questions' => []]);
+    Queue::fake();
+
+    $this->actingAs($user)->post("/issues/{$epic->identifier}/readiness")
+        ->assertSessionHasErrors(['readiness' => 'An epic is not checked: check its sub-issues.']);
+    $epic->refresh()->update(['description' => 'Split into parts.']);
+
+    expect($checker->tickets)->toBe([])
+        ->and($epic->refresh()->readiness['summary'])->toBe('Old.');
+    Queue::assertNotPushed(CheckIssueReadinessJob::class, fn (CheckIssueReadinessJob $job) => $job->issue->is($epic));
+    $this->actingAs($user)->get("/issues/{$epic->identifier}")->assertInertia(fn (AssertableInertia $page) => $page
+        ->where('readiness', null)
+        ->where('canCheckReadiness', false));
+    $this->actingAs($user)->get("/{$project->key}/board")->assertInertia(fn (AssertableInertia $page) => $page
+        ->where('issues', fn ($issues) => collect($issues)->firstWhere('identifier', $epic->identifier)['readinessScore'] === null
+            && collect($issues)->firstWhere('identifier', $epic->identifier)['ready'] === null));
+});
+
+it('runs the queued check of a ticket that became an epic meanwhile not at all', function () {
+    [, $epic, $project] = readinessTicket();
+    $project->forceFill(['readiness_auto' => true])->save();
+    Issue::factory()->create(['project_id' => $project->id, 'parent_id' => $epic->id]);
+    $checker = fakeReadiness(['criteria' => readinessCriteria(), 'summary' => 'Clear.', 'missing' => [], 'questions' => []]);
+
+    (new CheckIssueReadinessJob($epic, 0))->handle(app(CheckIssueReadinessAction::class), app(Integrations::class));
+
+    expect($checker->tickets)->toBe([])
+        ->and($epic->refresh()->readiness)->toBeNull();
 });

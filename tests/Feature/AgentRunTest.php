@@ -377,3 +377,17 @@ it('offers starting every startable ticket only to project admins when Claude ca
 
     Http::assertNothingSent();
 });
+
+it('never starts Claude on an epic, and offers no build there', function () {
+    [$user, $project, $epic] = agentProject();
+    Issue::factory()->create(['project_id' => $project->id, 'parent_id' => $epic->id]);
+    Http::fake();
+
+    $this->actingAs($user)->post("/issues/{$epic->identifier}/agent")
+        ->assertSessionHasErrors(['agent' => 'Claude does not build an epic: start it on its sub-issues.']);
+
+    Http::assertNothingSent();
+    expect($epic->refresh()->status)->toBe(IssueStatus::Backlog);
+    $this->actingAs($user)->get("/issues/{$epic->identifier}")->assertInertia(fn (AssertableInertia $page) => $page
+        ->where('agentRepository', null));
+});
