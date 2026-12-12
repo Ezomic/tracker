@@ -131,7 +131,7 @@ class PushIssueToAzureAction
         // A create whose answer got lost (a timeout, a failed save here) already made the
         // item; adopt it so a retry makes no duplicate. A create is all or nothing in Azure.
         $item = $this->createdEarlier($sync, $client, $issue)
-            ?? $client->create($issue->children()->exists() ? 'Epic' : 'Task', $operations);
+            ?? $client->create($this->typeFor($client, $issue, $parent), $operations);
 
         $issue->forceFill([
             'source' => AzureSync::SOURCE,
@@ -307,6 +307,22 @@ class PushIssueToAzureAction
         };
 
         return [['op' => 'add', 'path' => "/fields/{$path}", 'value' => $value]];
+    }
+
+    /**
+     * The type a new item gets, following the Basic process the boards use
+     * (Epic, then Issue, then Task). The board shows Issues as cards and a
+     * Task only under its Issue, so an item becomes a Task only below an Issue.
+     */
+    private function typeFor(AzureBoardsClient $client, Issue $issue, ?int $parent): string
+    {
+        if ($issue->children()->exists()) {
+            return 'Epic';
+        }
+
+        $parentType = $parent === null ? null : $client->workItem($parent)?->type;
+
+        return $parentType === 'Issue' ? 'Task' : 'Issue';
     }
 
     /** A Task that just became a parent turns into an Epic, as on the board. */

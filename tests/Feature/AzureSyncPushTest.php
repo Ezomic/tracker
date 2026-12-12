@@ -56,7 +56,7 @@ beforeEach(function () {
 });
 
 describe('new issues', function () {
-    it('creates a Task on the default board', function () {
+    it('creates an Issue on the default board, which the board shows as a card', function () {
         $project = pushingProject();
 
         $issue = Issue::factory()->for($project)->create(['title' => 'Nieuw', 'description' => '**Vet** genoeg', 'status' => IssueStatus::InReview]);
@@ -65,7 +65,7 @@ describe('new issues', function () {
         $item = $this->azure->items[(int) $issue->external_ref];
 
         expect($this->azure->writes)->toHaveCount(1)
-            ->and($this->azure->writes[0]['type'])->toBe('Task')
+            ->and($this->azure->writes[0]['type'])->toBe('Issue')
             ->and($item['title'])->toBe('Nieuw')
             ->and($item['area'])->toBe('Product\\Control center')
             ->and($item['state'])->toBe('Doing')
@@ -102,8 +102,34 @@ describe('new issues', function () {
         expect($item['parent'])->toBe(4)
             ->and($item['area'])->toBe('Product\\Website')
             ->and($child->azure_board)->toBe('Website')
+            ->and($item['type'])->toBe('Issue')
             ->and($this->azure->items[4]['type'])->toBe('Epic')
             ->and($parent->refresh()->azure_rev)->toBe($this->azure->items[4]['rev']);
+    });
+
+    it('files a child of an Issue as a Task, and leaves the Issue as it is', function () {
+        $this->azure->add(4, 'Ouder', ['type' => 'Issue']);
+        $project = pushingProject();
+        pullFrom($project);
+        $parent = workItemIssue($project, 4);
+
+        $child = Issue::factory()->for($project)->create(['parent_id' => $parent->id]);
+
+        expect($this->azure->items[(int) $child->refresh()->external_ref]['type'])->toBe('Task')
+            ->and($this->azure->items[(int) $child->external_ref]['parent'])->toBe(4)
+            ->and($this->azure->items[4]['type'])->toBe('Issue');
+    });
+
+    it('files a child of an Epic as an Issue', function () {
+        $this->azure->add(4, 'Ouder', ['type' => 'Epic']);
+        $project = pushingProject();
+        pullFrom($project);
+        $parent = workItemIssue($project, 4);
+
+        $child = Issue::factory()->for($project)->create(['parent_id' => $parent->id]);
+
+        expect($this->azure->items[(int) $child->refresh()->external_ref]['type'])->toBe('Issue')
+            ->and($this->azure->items[4]['type'])->toBe('Epic');
     });
 
     it('creates a parent that is not in Azure yet first, as an Epic', function () {
