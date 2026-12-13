@@ -76,6 +76,7 @@ class ProjectsController extends Controller
                         'githubRepos' => $project->github_repos ?? [],
                         'productionUrl' => $project->production_url,
                         'agentRepo' => $project->agent_repo,
+                        'hasGithubToken' => filled($project->github_token),
                         'claudeEnabled' => $project->claude_enabled,
                         'claudeContext' => $project->claude_context,
                         'archiveAfterDays' => $project->archive_after_days,
@@ -102,12 +103,13 @@ class ProjectsController extends Controller
     {
         $this->authorize('update', $project);
 
-        $attributes = $request->validated();
+        $attributes = $request->projectAttributes();
         $selectsType = array_key_exists('project_type_id', $attributes);
         $typeId = ($attributes['project_type_id'] ?? null) === null ? null : Cast::int($attributes['project_type_id']);
         unset($attributes['project_type_id']);
 
         $project->update($attributes);
+        $request->applyGithubToken($project);
 
         // New shared facts can answer what the checks asked, so check again.
         if ($project->wasChanged('claude_context') && $project->readiness_auto) {

@@ -53,6 +53,9 @@ class UpdateProjectRequest extends FormRequest
             'agent_repo' => ['nullable', 'string', Rule::in($this->linkedRepos($project))],
             'claude_enabled' => ['sometimes', 'boolean'],
             'claude_context' => ['sometimes', 'nullable', 'string', 'max:20000'],
+            // Write-only: a blank field keeps the stored token, the clear flag removes it.
+            'github_token' => ['sometimes', 'nullable', 'string', 'max:255'],
+            'github_token_clear' => ['sometimes', 'boolean'],
             'category_id' => [
                 'nullable',
                 'integer',
@@ -67,5 +70,33 @@ class UpdateProjectRequest extends FormRequest
                 ? ['prohibited']
                 : ['required', 'string', 'regex:/^[A-Z]{2,10}$/', 'unique:projects,key,'.$project->id],
         ];
+    }
+
+    /**
+     * The validated project fields, without the write-only token ones.
+     *
+     * @return array<string, mixed>
+     */
+    public function projectAttributes(): array
+    {
+        $attributes = $this->validated();
+        unset($attributes['github_token'], $attributes['github_token_clear']);
+
+        return $attributes;
+    }
+
+    /**
+     * Store a newly given GitHub token, or remove the stored one when asked.
+     * A blank field leaves it as it is: the token is never sent back to fill it.
+     */
+    public function applyGithubToken(Project $project): void
+    {
+        $token = $this->validated('github_token');
+
+        if (is_string($token) && trim($token) !== '') {
+            $project->forceFill(['github_token' => trim($token)])->save();
+        } elseif ($this->boolean('github_token_clear')) {
+            $project->forceFill(['github_token' => null])->save();
+        }
     }
 }

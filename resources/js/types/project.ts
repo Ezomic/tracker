@@ -85,6 +85,7 @@ export interface Project {
     githubRepos: string[];
     /** The linked repo Claude works in, or null. */
     agentRepo?: string | null;
+    hasGithubToken?: boolean;
     claudeEnabled?: boolean;
     /** Shared facts every Claude check in this project reads. */
     claudeContext?: string | null;
