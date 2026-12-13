@@ -110,6 +110,38 @@ const claudeContext = ref(props.project.claudeContext ?? '');
                     <InputError :message="errors.github_repos" />
                 </div>
 
+                <div class="grid gap-2">
+                    <Label :for="`github-token-${project.id}`">{{
+                        $t('projects.githubToken')
+                    }}</Label>
+                    <Input
+                        :id="`github-token-${project.id}`"
+                        name="github_token"
+                        type="password"
+                        autocomplete="off"
+                        :placeholder="
+                            project.hasGithubToken
+                                ? $t('projects.githubTokenStored')
+                                : ''
+                        "
+                    />
+                    <label
+                        v-if="project.hasGithubToken"
+                        class="flex items-center gap-2 text-sm"
+                    >
+                        <input
+                            type="checkbox"
+                            name="github_token_clear"
+                            value="1"
+                        />
+                        {{ $t('projects.githubTokenClear') }}
+                    </label>
+                    <p class="text-xs text-muted-foreground">
+                        {{ $t('projects.githubTokenHelp') }}
+                    </p>
+                    <InputError :message="errors.github_token" />
+                </div>
+
                 <div
                     v-if="page.props.currentOrganization?.aiDrafting"
                     class="flex items-start gap-3"

@@ -45,7 +45,17 @@ class ApplyGithubPullRequestEventAction
         // forBranch found the issue, so the repository is a linked one's name.
         $repository = strtolower(Cast::string(data_get($payload, 'repository.full_name')));
 
+        $number = data_get($payload, 'pull_request.number');
+        $before = is_int($number)
+            ? PullRequest::query()->where('repository', $repository)->where('number', $number)->first()?->state
+            : null;
+
         $this->record($issue, $repository, $payload);
+
+        // GitHub redelivered the merge, or the poller saw it first: it was handled once.
+        if ($action === 'closed' && $merged === true && $before === PullRequestState::Merged) {
+            return;
+        }
 
         if (in_array($action, ['opened', 'reopened'], true)) {
             // A ticket Claude builds in several repositories goes to review
@@ -88,6 +98,36 @@ class ApplyGithubPullRequestEventAction
             }
 
             $this->moveTo($issue, IssueStatus::Done);
+        }
+    }
+
+    /**
+     * Only attach a pull request to its ticket and keep its state, without
+     * acting on it: no move, no run, no review. For pull requests that were
+     * already there before the tracker could see them. The ticket's link is
+     * set only when it has none.
+     *
+     * @param  array<string, mixed>  $payload
+     */
+    public function link(array $payload): void
+    {
+        $issue = GithubIssueLookup::forBranch(
+            data_get($payload, 'pull_request.head.ref'),
+            data_get($payload, 'repository.full_name'),
+        );
+
+        if ($issue === null) {
+            return;
+        }
+
+        // Without an action, recording starts no review.
+        unset($payload['action']);
+        $this->record($issue, strtolower(Cast::string(data_get($payload, 'repository.full_name'))), $payload);
+
+        $url = data_get($payload, 'pull_request.html_url');
+
+        if ($issue->github_pr_url === null && is_string($url)) {
+            $issue->forceFill(['github_pr_url' => $url])->save();
         }
     }
 

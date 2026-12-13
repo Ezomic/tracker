@@ -51,7 +51,8 @@ class ProjectController extends Controller
     {
         $this->authorize('update', $project);
 
-        $project->update($request->validated());
+        $project->update($request->projectAttributes());
+        $request->applyGithubToken($project);
 
         return response()->json($this->payload($project->refresh()));
     }
@@ -88,6 +89,8 @@ class ProjectController extends Controller
             'color' => $project->color,
             'categoryId' => $project->category_id,
             'githubRepos' => $project->github_repos ?? [],
+            // Whether a token is stored; the token itself is never returned.
+            'hasGithubToken' => filled($project->github_token),
             'productionUrl' => $project->production_url,
             'archiveAfterDays' => $project->archive_after_days,
             'archivedAt' => $project->archived_at?->toIso8601String(),

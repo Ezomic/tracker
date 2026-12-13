@@ -7,8 +7,10 @@ namespace App\Models;
 use App\Enums\OrganizationRole;
 use App\Enums\ProjectLevel;
 use App\Support\Cast;
+use App\Support\TrustedOrganization;
 use Database\Factories\ProjectFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Attributes\Hidden;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -42,7 +44,9 @@ use Illuminate\Support\Carbon;
  * @property string|null $agent_repo
  * @property bool $claude_enabled
  * @property string|null $claude_context
+ * @property string|null $github_token
  */
+#[Hidden(['github_token'])]
 #[Fillable(['key', 'name', 'description', 'color', 'github_repos', 'production_url', 'archive_after_days', 'stale_after_days', 'category_id', 'agent_repo', 'claude_enabled', 'claude_context'])]
 class Project extends Model
 {
@@ -287,6 +291,22 @@ class Project extends Model
     }
 
     /**
+     * The token that reads the project's repositories on GitHub: its own, or
+     * the instance's agent token for the trusted organization. Null when
+     * neither may be used.
+     */
+    public function githubReadToken(): ?string
+    {
+        if (filled($this->github_token)) {
+            return $this->github_token;
+        }
+
+        $shared = config('services.github.agent_token');
+
+        return is_string($shared) && trim($shared) !== '' && TrustedOrganization::owns($this) ? $shared : null;
+    }
+
+    /**
      * The linked repositories as lowercase `owner/repo`, whether they were
      * entered that way or as a GitHub URL.
      *
@@ -348,6 +368,7 @@ class Project extends Model
             'agent_max_running' => 'integer',
             'auto_merge_low_risk' => 'boolean',
             'claude_enabled' => 'boolean',
+            'github_token' => 'encrypted',
         ];
     }
 
