@@ -8,6 +8,7 @@ use App\Enums\IssueType;
 use App\Enums\OrganizationRole;
 use App\Enums\PullRequestState;
 use App\Models\GithubPullRequestPoll;
+use App\Models\Project;
 use App\Models\PullRequest;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\DB;
@@ -287,7 +288,178 @@ it('logs a repository it cannot read once, not on every poll', function () {
     $this->githubStatus = 200;
     pollPullRequests();
     pollPullRequests();
+    pollPullRequests();
 
     Log::shouldHaveReceived('info')->once()->withArgs(fn (string $message) => str_contains($message, 'can be polled again'));
     expect(GithubPullRequestPoll::query()->sole()->error)->toBeNull();
+});
+
+/**
+ * Poll once with nothing on GitHub, so later polls act on what changes.
+ */
+function startPolling(): void
+{
+    pollPullRequests();
+    test()->travel(10)->minutes();
+}
+
+it('keeps what GitHub says about the pull request', function () {
+    $pull = polledPull($this->issue->branch_name);
+    $pull['draft'] = true;
+    $this->pulls = [$pull];
+
+    pollPullRequests();
+
+    expect(PullRequest::query()->sole())
+        ->title->toBe('Restless dead deck')
+        ->body->toBe('Adds the deck.')
+        ->head_sha->toBe('abc123')
+        ->state->toBe(PullRequestState::Draft)
+        ->url->toBe('https://github.com/Kami662/CastleAttack/pull/46');
+});
+
+it('starts the next poll at the newest update it saw', function () {
+    $newest = now()->subMinutes(20)->startOfSecond();
+    $this->pulls = [
+        polledPull($this->issue->branch_name, updated: $newest->toIso8601String(), number: 47),
+        polledPull($this->issue->branch_name, updated: now()->subHours(2)->toIso8601String(), number: 46),
+    ];
+
+    pollPullRequests();
+
+    expect(GithubPullRequestPoll::query()->sole()->polled_until->equalTo($newest))->toBeTrue()
+        ->and(PullRequest::query()->count())->toBe(2);
+});
+
+it('reads a repository linked twice only once', function () {
+    $this->project->forceFill(['github_repos' => [POLLED_REPO, 'https://github.com/'.POLLED_REPO]])->save();
+
+    pollPullRequests();
+
+    Http::assertSentCount(1);
+});
+
+it('links the ticket to the newest of its new pull requests', function () {
+    startPolling();
+    $this->pulls = [
+        polledPull($this->issue->branch_name, updated: now()->subMinutes(4)->toIso8601String(), number: 48, created: now()->subMinutes(5)->toIso8601String()),
+        polledPull($this->issue->branch_name, updated: now()->subMinutes(8)->toIso8601String(), number: 47, created: now()->subMinutes(9)->toIso8601String()),
+    ];
+
+    pollPullRequests();
+
+    expect($this->issue->fresh()->github_pr_url)->toBe('https://github.com/Kami662/CastleAttack/pull/48')
+        ->and(PullRequest::query()->count())->toBe(2);
+});
+
+it('still links its own ticket after a pull request for another organization', function () {
+    [$other, $owner] = organizationWith(OrganizationRole::Owner);
+    $elsewhere = projectInOrganization($other, $owner, ['key' => 'ELSE', 'github_repos' => [POLLED_REPO]]);
+    $foreign = (new CreateIssueAction)->handle($elsewhere, 'Not theirs', IssueType::Feature);
+    $this->pulls = [
+        polledPull($this->issue->branch_name, updated: now()->subMinutes(30)->toIso8601String(), number: 2),
+        polledPull($foreign->branch_name, updated: now()->subHours(2)->toIso8601String(), number: 1),
+    ];
+
+    pollPullRequests();
+
+    expect(PullRequest::query()->sole()->number)->toBe(2);
+});
+
+it('links pull requests for a project outside any organization', function () {
+    $loose = Project::factory()->create(['key' => 'SOLO', 'organization_id' => null, 'github_repos' => [POLLED_REPO]]);
+    $loose->forceFill(['github_token' => 'ghp-solo'])->save();
+    $this->project->forceFill(['github_token' => null])->save();
+    $issue = (new CreateIssueAction)->handle($loose, 'Solo work', IssueType::Feature);
+    $this->pulls = [polledPull($issue->branch_name, number: 5), polledPull($this->issue->branch_name, number: 6)];
+
+    pollPullRequests();
+
+    expect(PullRequest::query()->sole())->number->toBe(5)->issue_id->toBe($issue->id);
+});
+
+it('only links an old pull request a later poll comes across', function () {
+    $this->issue->forceFill(['status' => IssueStatus::InProgress])->save();
+    startPolling();
+    $this->pulls = [polledPull($this->issue->branch_name, 'closed', now()->subMinutes(5)->toIso8601String(), now()->subMinutes(5)->toIso8601String(), created: now()->subMonth()->toIso8601String())];
+
+    pollPullRequests();
+
+    expect($this->issue->fresh())
+        ->status->toBe(IssueStatus::InProgress)
+        ->github_pr_url->toBe('https://github.com/Kami662/CastleAttack/pull/46');
+});
+
+it('records a new pull request closed without merging, and moves nothing', function () {
+    startPolling();
+    $this->pulls = [polledPull($this->issue->branch_name, 'closed', now()->subMinutes(5)->toIso8601String(), created: now()->subMinutes(6)->toIso8601String())];
+
+    pollPullRequests();
+
+    expect(PullRequest::query()->sole()->state)->toBe(PullRequestState::Closed)
+        ->and($this->issue->fresh()->status)->toBe(IssueStatus::Backlog)
+        ->and($this->issue->activities()->whereIn('type', ['pr_opened', 'pr_merged'])->exists())->toBeFalse();
+});
+
+it('acts on a change of state the way the webhook does', function (string $was, array $now, ?string $activity, PullRequestState $stored) {
+    $this->pulls = [array_merge(polledPull($this->issue->branch_name), ['state' => $was === 'closed' ? 'closed' : 'open', 'draft' => $was === 'draft'])];
+    pollPullRequests();
+    $this->travel(10)->minutes();
+
+    $this->pulls = [array_merge(polledPull($this->issue->branch_name, updated: now()->subMinutes(5)->toIso8601String()), $now)];
+    pollPullRequests();
+
+    expect(PullRequest::query()->sole()->state)->toBe($stored)
+        ->and($this->issue->activities()->whereIn('type', ['pr_opened', 'pr_merged'])->value('type'))->toBe($activity);
+})->with([
+    'reopened' => ['closed', ['state' => 'open'], 'pr_opened', PullRequestState::Open],
+    'ready for review' => ['draft', ['draft' => false], null, PullRequestState::Open],
+    'back to draft' => ['open', ['draft' => true], null, PullRequestState::Draft],
+    'closed' => ['open', ['state' => 'closed'], null, PullRequestState::Closed],
+]);
+
+it('keeps a new commit on the pull request without acting on it', function () {
+    $this->pulls = [polledPull($this->issue->branch_name)];
+    pollPullRequests();
+    $this->travel(10)->minutes();
+
+    $this->pulls = [array_merge(polledPull($this->issue->branch_name, updated: now()->subMinutes(5)->toIso8601String()), ['head' => ['ref' => $this->issue->branch_name, 'sha' => 'def456']])];
+    pollPullRequests();
+
+    expect(PullRequest::query()->sole()->head_sha)->toBe('def456')
+        ->and($this->issue->fresh()->status)->toBe(IssueStatus::Backlog);
+});
+
+it('keeps a new title on the pull request', function () {
+    $this->pulls = [polledPull($this->issue->branch_name)];
+    pollPullRequests();
+    $this->travel(10)->minutes();
+
+    $this->pulls = [array_merge(polledPull($this->issue->branch_name, updated: now()->subMinutes(5)->toIso8601String()), ['title' => 'Restless dead deck, part two'])];
+    pollPullRequests();
+
+    expect(PullRequest::query()->sole()->title)->toBe('Restless dead deck, part two');
+});
+
+it('does not act on a merge of a pull request whose state was never known', function () {
+    $this->pulls = [polledPull($this->issue->branch_name)];
+    pollPullRequests();
+    PullRequest::query()->update(['state' => null]);
+    $this->travel(10)->minutes();
+
+    $this->pulls = [polledPull($this->issue->branch_name, 'closed', now()->subMinutes(5)->toIso8601String(), now()->subMinutes(5)->toIso8601String())];
+    pollPullRequests();
+
+    expect($this->issue->fresh()->status)->toBe(IssueStatus::Backlog)
+        ->and(PullRequest::query()->sole()->state)->toBe(PullRequestState::Merged);
+});
+
+it('skips a pull request GitHub gives no update time for', function () {
+    $pull = polledPull($this->issue->branch_name);
+    $pull['updated_at'] = null;
+    $this->pulls = [$pull];
+
+    pollPullRequests();
+
+    expect(PullRequest::query()->count())->toBe(0);
 });

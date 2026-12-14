@@ -102,11 +102,11 @@ class PollGithubPullRequestsAction
             $until = $until === null || $updated->greaterThan($until) ? $updated : $until;
         }
 
-        // A repository with no pull requests yet: start from now, so its first one is acted on.
         if ($poll->error !== null) {
             Log::info("The pull requests of {$repository} for project {$project->key} can be polled again.");
         }
 
+        // A repository with no pull requests yet: start from now, so its first one is acted on.
         $poll->fill(['polled_until' => $until ?? now()->subSeconds(self::SETTLE_SECONDS), 'error' => null])->save();
     }
 
