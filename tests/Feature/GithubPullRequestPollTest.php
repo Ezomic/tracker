@@ -12,6 +12,7 @@ use App\Models\PullRequest;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Log;
 
 const POLLED_REPO = 'Kami662/CastleAttack';
 
@@ -267,4 +268,26 @@ it('handles a merge GitHub delivers twice only once', function () {
 
     expect($this->issue->fresh()->status)->toBe(IssueStatus::InProgress)
         ->and($this->issue->activities()->where('type', 'pr_merged')->count())->toBe(1);
+});
+
+it('logs a repository it cannot read once, not on every poll', function () {
+    Log::spy();
+    $this->githubStatus = 404;
+
+    pollPullRequests();
+    pollPullRequests();
+    pollPullRequests();
+
+    Log::shouldHaveReceived('warning')->once()->withArgs(fn (string $message) => str_contains($message, 'kami662/castleattack') && str_contains($message, 'repository_not_found'));
+
+    $this->githubStatus = 401;
+    pollPullRequests();
+    Log::shouldHaveReceived('warning')->twice();
+
+    $this->githubStatus = 200;
+    pollPullRequests();
+    pollPullRequests();
+
+    Log::shouldHaveReceived('info')->once()->withArgs(fn (string $message) => str_contains($message, 'can be polled again'));
+    expect(GithubPullRequestPoll::query()->sole()->error)->toBeNull();
 });
