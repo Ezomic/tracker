@@ -66,8 +66,12 @@ class PollGithubPullRequestsAction
                 $first ? self::FIRST_POLL_PAGES : self::LATER_POLL_PAGES,
             );
         } catch (PullRequestPollFailed $failure) {
+            // Logged once when it starts failing or fails for another reason, not on every poll.
+            if ($poll->error !== $failure->getMessage()) {
+                Log::warning("Could not poll the pull requests of {$repository} for project {$project->key}: {$failure->getMessage()}");
+            }
+
             $poll->fill(['error' => $failure->getMessage()])->save();
-            Log::warning("Could not poll the pull requests of {$repository} for project {$project->key}: {$failure->getMessage()}");
 
             return;
         }
@@ -96,6 +100,10 @@ class PollGithubPullRequestsAction
             }
 
             $until = $until === null || $updated->greaterThan($until) ? $updated : $until;
+        }
+
+        if ($poll->error !== null) {
+            Log::info("The pull requests of {$repository} for project {$project->key} can be polled again.");
         }
 
         // A repository with no pull requests yet: start from now, so its first one is acted on.
