@@ -54,12 +54,7 @@ import {
     summarizeEpics,
 } from '@/lib/epics';
 import { assigneePerson } from '@/lib/issuePeople';
-import {
-    byReadinessScore,
-    byStartStatus,
-    cannotStart,
-    startStatus,
-} from '@/lib/startStatus';
+import { cannotStart, groupStart, startStatus } from '@/lib/startStatus';
 import { matchesTicket, ticketFromQuery } from '@/lib/ticketFilter';
 import {
     board,
@@ -293,18 +288,13 @@ function hoverStyle(issue: BoardIssue): Record<string, string> {
         : {};
 }
 
+// The server sends the lanes in order: the backlog leads with what Claude can
+// start, as auto-start takes it (App\Support\BacklogOrder).
 const issuesByColumn = computed(() => {
     const grouped = new Map<string, BoardIssue[]>();
 
-    columns.value.forEach((column, index) => {
-        const lane = cards.value.filter(column.match);
-
-        // The first lane by readiness, the most ready on top; the others lead
-        // with startable cards and keep their order below them.
-        grouped.set(
-            column.key,
-            index === 0 ? byReadinessScore(lane) : byStartStatus(lane),
-        );
+    columns.value.forEach((column) => {
+        grouped.set(column.key, cards.value.filter(column.match));
     });
 
     return grouped;
@@ -618,148 +608,170 @@ function onDrop(event: DragEvent, column: BoardColumn) {
                             dragOverKey === column.key ? 'bg-accent/40' : ''
                         "
                     >
-                        <Link
-                            v-for="issue in issuesByColumn.get(column.key)"
+                        <template
+                            v-for="(issue, index) in issuesByColumn.get(
+                                column.key,
+                            ) ?? []"
                             :key="issue.identifier"
-                            :href="show({ issue: issue.identifier })"
-                            draggable="true"
-                            class="group flex cursor-grab flex-col gap-2 overflow-hidden rounded-lg border bg-card p-3 text-sm shadow-xs transition-all hover:-translate-y-px hover:shadow-md active:cursor-grabbing"
-                            :class="[
-                                draggingId === issue.identifier
-                                    ? 'border-primary opacity-60'
-                                    : 'border-sidebar-border/70 dark:border-sidebar-border',
-                                issue.archivedAt ? 'opacity-60' : '',
-                                cannotStart(issue)
-                                    ? 'opacity-55 hover:opacity-100'
-                                    : '',
-                                hoverClass(issue),
-                            ]"
-                            :style="hoverStyle(issue)"
-                            @dragstart="onDragStart($event, issue)"
-                            @dragend="onDragEnd"
-                            @dragover="onCardDragOver($event, issue)"
                         >
-                            <div
-                                class="flex flex-wrap items-center gap-x-2 gap-y-1"
-                            >
-                                <PriorityBars :priority="issue.priority" />
-                                <span
-                                    class="font-mono text-xs text-muted-foreground"
-                                >
-                                    {{ issue.identifier }}
-                                </span>
-                                <DevProgressBadge
-                                    v-if="issue.devProgress != null"
-                                    :percent="issue.devProgress"
-                                />
-                                <ReadinessBadge
-                                    v-else-if="
-                                        issue.ready != null &&
-                                        (startStatus(issue) === null ||
-                                            issue.readinessScore != null)
-                                    "
-                                    :ready="issue.ready"
-                                    :score="issue.readinessScore ?? null"
-                                    :can-start="
-                                        startStatus(issue) === null &&
-                                        (issue.readinessCanStart ?? false)
-                                    "
-                                />
-                                <Badge
-                                    v-if="issue.originatingReport"
-                                    variant="secondary"
-                                    class="ml-auto h-5 px-1.5 text-[10px] font-normal"
-                                    :title="
-                                        $t('issue.filedBy', {
-                                            source: issue.originatingReport
-                                                .label,
-                                        })
-                                    "
-                                >
-                                    {{ issue.originatingReport.label }}
-                                </Badge>
-                                <Badge
-                                    variant="outline"
-                                    class="h-5 px-1.5 text-[10px] font-normal"
-                                    :class="{
-                                        'ml-auto': !issue.originatingReport,
-                                    }"
-                                >
-                                    {{ $t(`issueType.${issue.type}`) }}
-                                </Badge>
-                            </div>
-
-                            <span
-                                v-if="isOnBoard(issue.parent)"
-                                class="inline-flex max-w-full items-center gap-1.5 self-start rounded-full border px-2 py-0.5 text-[11px] font-medium text-foreground/80"
-                                :style="{
-                                    backgroundColor: `${epicColor(issue.parent.id)}1f`,
-                                    borderColor: `${epicColor(issue.parent.id)}59`,
-                                }"
-                                :title="`${issue.parent.identifier} · ${issue.parent.title}`"
-                            >
-                                <span
-                                    class="size-1.5 shrink-0 rounded-full"
-                                    :style="{
-                                        backgroundColor: epicColor(
-                                            issue.parent.id,
-                                        ),
-                                    }"
-                                />
-                                <span class="truncate">{{
-                                    issue.parent.title
-                                }}</span>
-                            </span>
-
-                            <span
-                                class="line-clamp-2 font-medium tracking-tight"
-                            >
-                                {{ issue.title }}
-                            </span>
-
-                            <StartStatusChip
-                                v-if="startStatus(issue)"
-                                :status="startStatus(issue)!"
-                                :blocked-by="issue.blockedBy"
-                            />
-
-                            <div
-                                v-if="issue.labels.length"
-                                class="flex flex-wrap items-center gap-1"
-                            >
-                                <LabelBadge
-                                    v-for="label in issue.labels"
-                                    :key="label.id"
-                                    :name="label.name"
-                                    :color="label.color"
-                                />
-                            </div>
-
                             <p
-                                v-if="issue.archivedAt && issue.archiveReason"
-                                class="line-clamp-2 text-xs text-muted-foreground"
+                                v-if="
+                                    groupStart(
+                                        issuesByColumn.get(column.key) ?? [],
+                                        index,
+                                    ) !== null
+                                "
+                                class="px-1 pt-1 text-[11px] font-medium text-muted-foreground"
                             >
-                                {{ issue.archiveReason }}
+                                {{
+                                    $t(
+                                        `board.backlogGroups.${groupStart(issuesByColumn.get(column.key) ?? [], index)}`,
+                                    )
+                                }}
                             </p>
-
-                            <div
-                                v-if="hasMeta(issue)"
-                                class="flex items-center gap-2 pt-0.5"
+                            <Link
+                                :href="show({ issue: issue.identifier })"
+                                draggable="true"
+                                class="group flex cursor-grab flex-col gap-2 overflow-hidden rounded-lg border bg-card p-3 text-sm shadow-xs transition-all hover:-translate-y-px hover:shadow-md active:cursor-grabbing"
+                                :class="[
+                                    draggingId === issue.identifier
+                                        ? 'border-primary opacity-60'
+                                        : 'border-sidebar-border/70 dark:border-sidebar-border',
+                                    issue.archivedAt ? 'opacity-60' : '',
+                                    cannotStart(issue)
+                                        ? 'opacity-55 hover:opacity-100'
+                                        : '',
+                                    hoverClass(issue),
+                                ]"
+                                :style="hoverStyle(issue)"
+                                @dragstart="onDragStart($event, issue)"
+                                @dragend="onDragEnd"
+                                @dragover="onCardDragOver($event, issue)"
                             >
-                                <PersonAvatar
-                                    v-if="assigneePerson(issue)"
-                                    :person="assigneePerson(issue)!"
+                                <div
+                                    class="flex flex-wrap items-center gap-x-2 gap-y-1"
+                                >
+                                    <PriorityBars :priority="issue.priority" />
+                                    <span
+                                        class="font-mono text-xs text-muted-foreground"
+                                    >
+                                        {{ issue.identifier }}
+                                    </span>
+                                    <DevProgressBadge
+                                        v-if="issue.devProgress != null"
+                                        :percent="issue.devProgress"
+                                    />
+                                    <ReadinessBadge
+                                        v-else-if="
+                                            issue.ready != null &&
+                                            (startStatus(issue) === null ||
+                                                issue.readinessScore != null)
+                                        "
+                                        :ready="issue.ready"
+                                        :score="issue.readinessScore ?? null"
+                                        :can-start="
+                                            startStatus(issue) === null &&
+                                            (issue.readinessCanStart ?? false)
+                                        "
+                                    />
+                                    <Badge
+                                        v-if="issue.originatingReport"
+                                        variant="secondary"
+                                        class="ml-auto h-5 px-1.5 text-[10px] font-normal"
+                                        :title="
+                                            $t('issue.filedBy', {
+                                                source: issue.originatingReport
+                                                    .label,
+                                            })
+                                        "
+                                    >
+                                        {{ issue.originatingReport.label }}
+                                    </Badge>
+                                    <Badge
+                                        variant="outline"
+                                        class="h-5 px-1.5 text-[10px] font-normal"
+                                        :class="{
+                                            'ml-auto': !issue.originatingReport,
+                                        }"
+                                    >
+                                        {{ $t(`issueType.${issue.type}`) }}
+                                    </Badge>
+                                </div>
+
+                                <span
+                                    v-if="isOnBoard(issue.parent)"
+                                    class="inline-flex max-w-full items-center gap-1.5 self-start rounded-full border px-2 py-0.5 text-[11px] font-medium text-foreground/80"
+                                    :style="{
+                                        backgroundColor: `${epicColor(issue.parent.id)}1f`,
+                                        borderColor: `${epicColor(issue.parent.id)}59`,
+                                    }"
+                                    :title="`${issue.parent.identifier} · ${issue.parent.title}`"
+                                >
+                                    <span
+                                        class="size-1.5 shrink-0 rounded-full"
+                                        :style="{
+                                            backgroundColor: epicColor(
+                                                issue.parent.id,
+                                            ),
+                                        }"
+                                    />
+                                    <span class="truncate">{{
+                                        issue.parent.title
+                                    }}</span>
+                                </span>
+
+                                <span
+                                    class="line-clamp-2 font-medium tracking-tight"
+                                >
+                                    {{ issue.title }}
+                                </span>
+
+                                <StartStatusChip
+                                    v-if="startStatus(issue)"
+                                    :status="startStatus(issue)!"
+                                    :blocked-by="issue.blockedBy"
                                 />
 
-                                <Badge
-                                    v-if="issue.archivedAt"
-                                    variant="secondary"
-                                    class="h-5 px-1.5 text-[10px] font-normal"
+                                <div
+                                    v-if="issue.labels.length"
+                                    class="flex flex-wrap items-center gap-1"
                                 >
-                                    {{ $t('issue.archived') }}
-                                </Badge>
-                            </div>
-                        </Link>
+                                    <LabelBadge
+                                        v-for="label in issue.labels"
+                                        :key="label.id"
+                                        :name="label.name"
+                                        :color="label.color"
+                                    />
+                                </div>
+
+                                <p
+                                    v-if="
+                                        issue.archivedAt && issue.archiveReason
+                                    "
+                                    class="line-clamp-2 text-xs text-muted-foreground"
+                                >
+                                    {{ issue.archiveReason }}
+                                </p>
+
+                                <div
+                                    v-if="hasMeta(issue)"
+                                    class="flex items-center gap-2 pt-0.5"
+                                >
+                                    <PersonAvatar
+                                        v-if="assigneePerson(issue)"
+                                        :person="assigneePerson(issue)!"
+                                    />
+
+                                    <Badge
+                                        v-if="issue.archivedAt"
+                                        variant="secondary"
+                                        class="h-5 px-1.5 text-[10px] font-normal"
+                                    >
+                                        {{ $t('issue.archived') }}
+                                    </Badge>
+                                </div>
+                            </Link>
+                        </template>
 
                         <p
                             v-if="issuesByColumn.get(column.key)?.length === 0"

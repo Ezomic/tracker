@@ -266,6 +266,11 @@
         "addedToEpic": "{issue} added to {epic}",
         "removedFromEpic": "{issue} removed from {epic}",
         "undo": "Undo",
+        "backlogGroups": {
+            "0": "Can start",
+            "1": "Not ready yet",
+            "2": "Waiting on another ticket"
+        },
         "devProgress": "{percent}% through development",
         "devStage": {
             "started": "Started, no commits yet",

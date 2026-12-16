@@ -187,6 +187,11 @@ export interface Issue {
     readinessCanStart?: boolean | null;
     /** On the board only: the tickets this one waits on that are not done. */
     blockedBy?: string[] | null;
+    /**
+     * On the board only, for backlog tickets: 0 Claude can start it, 1 not
+     * ready yet, 2 waiting on another ticket. The lane comes sorted by it.
+     */
+    backlogGroup?: 0 | 1 | 2 | null;
     /** In Progress only, on the board: 10 started, 40 committed, 70 pull request. */
     devProgress?: number | null;
     childrenCount: number;

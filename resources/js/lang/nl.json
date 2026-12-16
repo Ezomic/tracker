@@ -266,6 +266,11 @@
         "addedToEpic": "{issue} toegevoegd aan {epic}",
         "removedFromEpic": "{issue} verwijderd uit {epic}",
         "undo": "Ongedaan maken",
+        "backlogGroups": {
+            "0": "Kan starten",
+            "1": "Nog niet klaar",
+            "2": "Wacht op een ander ticket"
+        },
         "devProgress": "{percent}% van de ontwikkeling",
         "devStage": {
             "started": "Gestart, nog geen commits",
