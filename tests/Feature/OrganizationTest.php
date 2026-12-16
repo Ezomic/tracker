@@ -42,6 +42,30 @@ it('switches the current organization and remembers it', function () {
         ->assertInertia(fn ($page) => $page->where('currentOrganization.name', 'Beta'));
 });
 
+it('opens the organization picked last in a new session, after the old one expired', function () {
+    [, $user] = orgWithOwner('Zeta');
+    $alpha = Organization::factory()->create(['name' => 'Alpha']);
+    $alpha->members()->attach($user->id, ['role' => OrganizationRole::Member->value]);
+
+    $this->actingAs($user)->put("/organizations/{$user->organizations()->where('name', 'Zeta')->value('slug')}/switch");
+    expect($user->refresh()->last_organization_id)->not->toBeNull();
+
+    $this->flushSession();
+    $this->actingAs($user)->get('/dashboard')
+        ->assertInertia(fn ($page) => $page->where('currentOrganization.name', 'Zeta'));
+});
+
+it('ignores the organization picked last once the user left it', function () {
+    [$zeta, $user] = orgWithOwner('Zeta');
+    $alpha = Organization::factory()->create(['name' => 'Alpha']);
+    $alpha->members()->attach($user->id, ['role' => OrganizationRole::Member->value]);
+    $user->forceFill(['last_organization_id' => $zeta->id])->save();
+    $zeta->members()->detach($user->id);
+
+    $this->actingAs($user)->get('/dashboard')
+        ->assertInertia(fn ($page) => $page->where('currentOrganization.name', 'Alpha'));
+});
+
 it('forbids switching to an organization you do not belong to', function () {
     [, $user] = orgWithOwner();
     $theirs = Organization::factory()->create(['name' => 'Theirs']);
