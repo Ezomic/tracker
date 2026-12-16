@@ -50,6 +50,7 @@ use App\Services\CurrentOrganization;
 use App\Services\Integrations;
 use App\Support\AgentPlan;
 use App\Support\AgentRuns;
+use App\Support\BacklogOrder;
 use App\Support\Cast;
 use App\Support\DevProgress;
 use App\Support\IssueSearch;
@@ -500,14 +501,19 @@ class IssueController extends Controller
                 ->when($project?->id, fn (Builder $query, int $projectId) => $query->where('project_id', $projectId))
                 // Position first, then creation date as the tiebreak so lanes
                 // that have never been reordered look exactly as they did.
-                ->orderBy('board_position')
-                ->latest()
+                ->inBoardOrder()
                 ->get()
+                // The backlog leads with what Claude can start, as auto-start
+                // takes it; the other lanes keep the board order.
+                ->pipe(BacklogOrder::sort(...))
                 // A parent filtered off the board is marked without naming it,
                 // so the card can refuse drops that Undo would get wrong.
-                ->map(fn (Issue $issue): array => $issue->parent_id !== null && $issue->parent === null
-                    ? [...$this->serialize($issue), 'parent' => ['offBoard' => true]]
-                    : $this->serialize($issue)),
+                ->map(fn (Issue $issue): array => [
+                    ...$this->serialize($issue),
+                    ...($issue->parent_id !== null && $issue->parent === null ? ['parent' => ['offBoard' => true]] : []),
+                    // The group the backlog lane sorts it in, for its divider.
+                    'backlogGroup' => $issue->status === IssueStatus::Backlog ? BacklogOrder::group($issue) : null,
+                ]),
             'project' => $project === null ? null : [
                 'key' => $project->key,
                 'name' => $project->name,

@@ -532,6 +532,19 @@ class Issue extends Model
     }
 
     /**
+     * The board's order: position first, then the newest, so lanes that were
+     * never reordered show the latest ticket on top. Auto-start reads the
+     * backlog in this order too.
+     *
+     * @param  Builder<Issue>  $query
+     * @return Builder<Issue>
+     */
+    public function scopeInBoardOrder(Builder $query): Builder
+    {
+        return $query->orderBy('board_position')->latest()->orderByDesc('issues.id');
+    }
+
+    /**
      * @param  Builder<Issue>  $query
      * @return Builder<Issue>
      */

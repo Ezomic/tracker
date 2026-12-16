@@ -18,8 +18,6 @@ type StartFields = Pick<
     | 'blockedBy'
 >;
 
-type ScoreFields = StartFields & Pick<BoardIssue, 'readinessScore'>;
-
 export function startStatus(issue: StartFields): StartStatus {
     if (
         issue.status !== 'backlog' ||
@@ -40,39 +38,20 @@ export function startStatus(issue: StartFields): StartStatus {
     return issue.ready || issue.readinessCanStart ? 'start' : 'info';
 }
 
-// Startable cards first, then the ones waiting on an answer from the writer,
-// then the ones the question does not apply to, and blocked ones last: those
-// can only move once another ticket does.
-const START_ORDER: Record<string, number> = {
-    start: 0,
-    info: 1,
-    none: 2,
-    blocked: 3,
-};
-
-/** Cards in start order; the lane's own order holds within each group. */
-export function byStartStatus<T extends StartFields>(issues: T[]): T[] {
-    const rank = (issue: T): number =>
-        START_ORDER[startStatus(issue) ?? 'none'];
-
-    return issues
-        .map((issue, index) => ({ issue, index }))
-        .sort((a, b) => rank(a.issue) - rank(b.issue) || a.index - b.index)
-        .map(({ issue }) => issue);
-}
-
 /**
- * The first lane: the highest readiness score first, cards without a score
- * (never checked, or checked before scores) last. Equal scores keep the start
- * order, then the lane's own order.
+ * The backlog group a lane's card opens, for the label above it; null when
+ * it continues the group above or is not in the backlog. The server sends
+ * the lane sorted by group (App\Support\BacklogOrder).
  */
-export function byReadinessScore<T extends ScoreFields>(issues: T[]): T[] {
-    const score = (issue: T): number => issue.readinessScore ?? -1;
+export function groupStart(
+    lane: Pick<BoardIssue, 'backlogGroup'>[],
+    index: number,
+): 0 | 1 | 2 | null {
+    const group = lane[index]?.backlogGroup ?? null;
 
-    return byStartStatus(issues)
-        .map((issue, index) => ({ issue, index }))
-        .sort((a, b) => score(b.issue) - score(a.issue) || a.index - b.index)
-        .map(({ issue }) => issue);
+    return group !== null && group !== (lane[index - 1]?.backlogGroup ?? null)
+        ? group
+        : null;
 }
 
 /** Dimmed on the board: nothing to start there yet. */
