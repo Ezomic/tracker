@@ -28,6 +28,7 @@ use Laravel\Sanctum\HasApiTokens;
  * @property string|null $login_code_hash
  * @property Carbon|null $login_code_expires_at
  * @property bool $is_service
+ * @property int|null $last_organization_id
  * @property string|null $remember_token
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at

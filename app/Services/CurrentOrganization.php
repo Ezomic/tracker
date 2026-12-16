@@ -10,8 +10,10 @@ use Illuminate\Contracts\Session\Session;
 
 /**
  * Resolves which organization the user is currently looking at. Held in the
- * session so it survives navigation, and always re-checked against membership
- * so a stale id cannot outlive being removed from an org.
+ * session so it survives navigation, and on the user so a new session (once
+ * the old one expired and the remember cookie signed them back in) opens in
+ * the same one. Always re-checked against membership, so a stale id cannot
+ * outlive being removed from an org.
  */
 class CurrentOrganization
 {
@@ -21,20 +23,19 @@ class CurrentOrganization
 
     public function for(User $user): ?Organization
     {
-        $id = $this->session->get(self::KEY);
+        $organization = $this->visible($user, $this->session->get(self::KEY));
 
-        $organization = $id === null
-            ? null
-            : Organization::query()->visibleTo($user)->whereKey($id)->first();
+        if ($organization !== null) {
+            return $organization;
+        }
 
-        // No pick yet, or the pick is no longer theirs: fall back to any org
-        // they belong to.
-        if ($organization === null) {
-            $organization = Organization::query()->visibleTo($user)->orderBy('name')->first();
+        // A new session: the org they last picked, else (no pick yet, or it
+        // is no longer theirs) any org they belong to.
+        $organization = $this->visible($user, $user->last_organization_id)
+            ?? Organization::query()->visibleTo($user)->orderBy('name')->first();
 
-            if ($organization !== null) {
-                $this->set($organization);
-            }
+        if ($organization !== null) {
+            $this->session->put(self::KEY, $organization->id);
         }
 
         return $organization;
@@ -52,8 +53,16 @@ class CurrentOrganization
         return $organization;
     }
 
-    public function set(Organization $organization): void
+    public function set(User $user, Organization $organization): void
     {
         $this->session->put(self::KEY, $organization->id);
+        $user->forceFill(['last_organization_id' => $organization->id])->save();
+    }
+
+    private function visible(User $user, mixed $id): ?Organization
+    {
+        return is_int($id) || is_string($id)
+            ? Organization::query()->visibleTo($user)->whereKey($id)->first()
+            : null;
     }
 }
