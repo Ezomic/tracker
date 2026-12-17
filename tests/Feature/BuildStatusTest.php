@@ -208,6 +208,51 @@ it('names one problem per repository whose runs it cannot read', function () {
             ->where('status.runs', []));
 });
 
+it('leaves out a repository the token cannot see at all, without asking more of GitHub for it', function () {
+    [, $user] = buildStatusSetup();
+    // GitHub answers 404 for a repository missing from a fine-grained token's list.
+    config()->set('services.github.build_status_repositories', 'acme/hidden');
+    fakeGitHub(['queued' => [ghRun(65)]]);
+
+    $this->actingAs($user)
+        ->get('/build-status')
+        ->assertInertia(fn ($page) => $page
+            ->where('status.problems', [])
+            ->where('status.repositories', ['acme/app'])
+            ->where('status.runs.0.id', 65));
+
+    $hidden = collect(Http::recorded())->map(fn (array $pair) => (string) parse_url($pair[0]->url(), PHP_URL_PATH))
+        ->filter(fn (string $path) => str_starts_with($path, '/repos/acme/hidden/'))
+        ->values()
+        ->all();
+
+    expect($hidden)->toBe(['/repos/acme/hidden/actions/runs']);
+});
+
+it('still names the problem of a repository it may see but not read', function () {
+    [, $user] = buildStatusSetup();
+    config()->set('services.github.build_status_repositories', 'acme/hidden,acme/locked');
+    Http::fake(function (Request $request) {
+        $path = (string) parse_url($request->url(), PHP_URL_PATH);
+
+        return match (true) {
+            str_starts_with($path, '/repos/acme/locked/') => Http::response(['message' => 'Resource not accessible by personal access token'], 403),
+            str_starts_with($path, '/repos/acme/hidden/') => Http::response(['message' => 'Not Found'], 404),
+            default => Http::response(['runners' => [], 'workflow_runs' => [], 'total_count' => 0], 200),
+        };
+    });
+
+    $this->actingAs($user)
+        ->get('/build-status')
+        ->assertInertia(fn ($page) => $page
+            ->where('status.repositories', ['acme/app', 'acme/locked'])
+            ->where('status.problems', fn ($problems) => collect($problems)->pluck('source')->all() === [
+                'acme/locked (repository runners)',
+                'acme/locked (workflow runs)',
+            ])
+            ->where('status.problems.1.permission', BuildStatusSnapshotAction::RUNS_PERMISSION));
+});
+
 it('does not ask for a permission when GitHub itself failed', function () {
     [, $user] = buildStatusSetup();
 

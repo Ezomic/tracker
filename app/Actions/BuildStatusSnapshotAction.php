@@ -108,9 +108,17 @@ class BuildStatusSnapshotAction
             return $empty;
         }
 
+        // The runs first: a repository whose runs GitHub answers 404 for is
+        // one the token cannot see at all (a fine-grained token without it in
+        // its list), so it is left out, its runners are not asked for, and it
+        // names no problem. Its runs' problems still come after the runners'.
+        $runProblems = [];
+        $hidden = [];
+        $runs = $this->runs($repositories, $runProblems, $hidden);
+        $repositories = array_values(array_diff($repositories, $hidden));
         $problems = [];
         $runners = $this->runners($repositories, $problems);
-        $runs = $this->runs($repositories, $problems);
+        $problems = [...$problems, ...$runProblems];
         $tickets = $this->tickets($runs);
         $jobs = $this->jobs($runs);
 
@@ -127,6 +135,7 @@ class BuildStatusSnapshotAction
         return [
             ...$empty,
             'available' => true,
+            'repositories' => $repositories,
             'problems' => $problems,
             'runners' => $this->withBusyJobs($runners, $live),
             'runs' => $live,
@@ -171,13 +180,15 @@ class BuildStatusSnapshotAction
      * (a run waits at most about an hour and an agent run lasts at most
      * three, far less than a hundred runs), and those waiting on a
      * concurrency group or an approval, which the status filter leaves out.
-     * One list per repository keeps a refresh to a few requests.
+     * One list per repository keeps a refresh to a few requests. A
+     * repository GitHub answers 404 for goes in $hidden, not $problems.
      *
      * @param  list<string>  $repositories
      * @param  list<Problem>  $problems
+     * @param  list<string>  $hidden
      * @return list<Run>
      */
-    private function runs(array $repositories, array &$problems): array
+    private function runs(array $repositories, array &$problems, array &$hidden): array
     {
         $runs = [];
 
@@ -185,6 +196,12 @@ class BuildStatusSnapshotAction
             try {
                 $runs = [...$runs, ...$this->github->read('/repos/'.self::path($repository).'/actions/runs', ['per_page' => self::RECENT_RUNS], fn (mixed $body): array => BuildStatusParser::runs($body, $repository))];
             } catch (BuildStatusReadFailed $failed) {
+                if ($failed->status === 404) {
+                    $hidden[] = $repository;
+
+                    continue;
+                }
+
                 $problems[] = self::problem($failed, "{$repository} (workflow runs)", self::RUNS_PERMISSION);
             }
         }
