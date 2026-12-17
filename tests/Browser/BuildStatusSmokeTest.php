@@ -67,7 +67,6 @@ function seedBuildStatus(bool $orgRunners = true): array
 
     Http::fake(function (Request $request) use ($runs, $runner, $jobs, $orgRunners) {
         $path = (string) parse_url($request->url(), PHP_URL_PATH);
-        parse_str((string) parse_url($request->url(), PHP_URL_QUERY), $query);
 
         return match (true) {
             $path === '/orgs/acme/actions/runners' && ! $orgRunners => Http::response(['message' => 'Resource not accessible by personal access token'], 403),
@@ -79,10 +78,7 @@ function seedBuildStatus(bool $orgRunners = true): array
             ]]),
             str_ends_with($path, '/actions/runners') => Http::response(['runners' => []]),
             preg_match('#/actions/runs/(\d+)/jobs$#', $path, $m) === 1 => Http::response(['jobs' => $jobs[(int) $m[1]] ?? []]),
-            preg_match('#^/repos/acme/([^/]+)/actions/runs$#', $path, $m) === 1 => Http::response(['workflow_runs' => array_values(array_filter(
-                $runs[$m[1]] ?? [],
-                fn (array $run): bool => ! isset($query['status']) || $run['status'] === $query['status'],
-            ))]),
+            preg_match('#^/repos/acme/([^/]+)/actions/runs$#', $path, $m) === 1 => Http::response(['workflow_runs' => $runs[$m[1]] ?? []]),
             default => Http::response([], 404),
         };
     });

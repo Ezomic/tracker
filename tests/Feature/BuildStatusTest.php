@@ -45,7 +45,8 @@ function ghRun(int $id, array $overrides = []): array
 
 /**
  * Answer the build status's GitHub reads for acme/app: org and repository
- * runners, the three run lists, and jobs. A list left null answers 403.
+ * runners, the newest runs (running, queued and recent together), and jobs.
+ * A list left null answers 403.
  *
  * @param  array{orgRunners?: list<array<string, mixed>>|null, repoRunners?: list<array<string, mixed>>|null, recent?: list<array<string, mixed>>, queued?: list<array<string, mixed>>, running?: list<array<string, mixed>>|null, jobs?: array<int, list<array<string, mixed>>>}  $answers
  */
@@ -58,17 +59,13 @@ function fakeGitHub(array $answers): void
 
     Http::fake(function (Request $request) use ($answers, $list) {
         $path = (string) parse_url($request->url(), PHP_URL_PATH);
-        parse_str((string) parse_url($request->url(), PHP_URL_QUERY), $query);
 
         return match (true) {
             $path === '/orgs/acme/actions/runners' => $list($answers['orgRunners'], 'runners'),
             $path === '/repos/acme/app/actions/runners' => $list($answers['repoRunners'], 'runners'),
             preg_match('#^/repos/acme/app/actions/runs/(\d+)/jobs$#', $path, $m) === 1 => $list($answers['jobs'][(int) $m[1]] ?? [], 'jobs'),
-            $path === '/repos/acme/app/actions/runs' => $list(match ($query['status'] ?? null) {
-                'queued' => $answers['queued'],
-                'in_progress' => $answers['running'],
-                default => $answers['recent'],
-            }, 'workflow_runs'),
+            // One list of the newest runs holds them all.
+            $path === '/repos/acme/app/actions/runs' => $list($answers['running'] === null ? null : [...$answers['running'], ...$answers['queued'], ...$answers['recent']], 'workflow_runs'),
             default => Http::response(['message' => 'Not Found'], 404),
         };
     });
@@ -233,7 +230,7 @@ it('reads GitHub once for many viewers while the copy is fresh', function () {
     $this->actingAs($user)->get('/build-status')->assertOk();
     $this->actingAs($user)->getJson('/build-status/badges')->assertOk();
 
-    expect($calls)->toBe(5) // org runners, repo runners, three run lists
+    expect($calls)->toBe(3) // org runners, repo runners, the newest runs
         ->and(Http::recorded())->toHaveCount($calls);
 });
 
@@ -379,18 +376,6 @@ describe('badges', function () {
         $this->actingAs($user)
             ->getJson('/build-status/badges')
             ->assertJsonPath("badges.{$issue->identifier}.state", 'ci_failed');
-    });
-
-    it('takes the live list\'s word on a run both lists hold', function () {
-        [$user, $issue] = ticketWithPullRequest();
-        fakeGitHub([
-            'recent' => [ghRun(15, ['head_sha' => 'head1', 'status' => 'queued'])],
-            'running' => [ghRun(15, ['head_sha' => 'head1', 'status' => 'in_progress'])],
-        ]);
-
-        $this->actingAs($user)
-            ->getJson('/build-status/badges')
-            ->assertJsonPath("badges.{$issue->identifier}.state", 'ci_running');
     });
 
     it('gives no badge for runs on another commit, another workflow or a closed pull request', function () {

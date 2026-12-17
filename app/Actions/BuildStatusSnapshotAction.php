@@ -48,8 +48,8 @@ class BuildStatusSnapshotAction
     /** At most this many running runs have their jobs read per refresh. */
     private const int MAX_JOB_READS = 20;
 
-    /** How many recent runs per repository the badges look through. */
-    private const int RECENT_RUNS = 50;
+    /** How many of each repository's newest runs are read. */
+    private const int RECENT_RUNS = 100;
 
     private const string AGENT_PATH = '.github/workflows/'.GitHubActionsClient::WORKFLOW;
 
@@ -167,8 +167,11 @@ class BuildStatusSnapshotAction
     }
 
     /**
-     * Each repository's queued and running runs, and its recent ones (which
-     * also hold the runs waiting on a concurrency group or an approval).
+     * Each repository's newest runs: they hold the queued and running ones
+     * (a run waits at most about an hour and an agent run lasts at most
+     * three, far less than a hundred runs), and those waiting on a
+     * concurrency group or an approval, which the status filter leaves out.
+     * One list per repository keeps a refresh to a few requests.
      *
      * @param  list<string>  $repositories
      * @param  list<Problem>  $problems
@@ -176,32 +179,17 @@ class BuildStatusSnapshotAction
      */
     private function runs(array $repositories, array &$problems): array
     {
-        $byId = [];
+        $runs = [];
 
         foreach ($repositories as $repository) {
-            $path = '/repos/'.self::path($repository).'/actions/runs';
-            $parse = fn (mixed $body): array => BuildStatusParser::runs($body, $repository);
-            $queries = [['per_page' => self::RECENT_RUNS], ['status' => 'queued', 'per_page' => 100], ['status' => 'in_progress', 'per_page' => 100]];
-            $problem = null;
-
-            foreach ($queries as $query) {
-                try {
-                    foreach ($this->github->read($path, $query, $parse) as $run) {
-                        // The filtered lists come later: theirs is the newer word on a run both hold.
-                        $byId[$run['id']] = $run;
-                    }
-                } catch (BuildStatusReadFailed $failed) {
-                    // One problem per repository is enough to name the permission.
-                    $problem ??= self::problem($failed, "{$repository} (workflow runs)", self::RUNS_PERMISSION);
-                }
-            }
-
-            if ($problem !== null) {
-                $problems[] = $problem;
+            try {
+                $runs = [...$runs, ...$this->github->read('/repos/'.self::path($repository).'/actions/runs', ['per_page' => self::RECENT_RUNS], fn (mixed $body): array => BuildStatusParser::runs($body, $repository))];
+            } catch (BuildStatusReadFailed $failed) {
+                $problems[] = self::problem($failed, "{$repository} (workflow runs)", self::RUNS_PERMISSION);
             }
         }
 
-        return array_values($byId);
+        return $runs;
     }
 
     /**
