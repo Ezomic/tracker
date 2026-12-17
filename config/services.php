@@ -21,6 +21,9 @@ return [
         'agent_token' => env('GITHUB_AGENT_TOKEN'),
         // The only organization whose projects may use that token. Unset: none.
         'docs_organization_id' => env('GITHUB_DOCS_ORGANIZATION_ID'),
+        // Repositories the build status watches besides those the trusted organization's projects
+        // link, comma separated owner/name (e.g. the runner hosts' own repository).
+        'build_status_repositories' => env('GITHUB_BUILD_STATUS_REPOS', ''),
     ],
 
     'postmark' => [

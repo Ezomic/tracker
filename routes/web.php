@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\AttachmentController;
+use App\Http\Controllers\BuildStatusController;
 use App\Http\Controllers\CommentController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\DescriptionRevisionController;
@@ -91,6 +92,8 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::post('issues/draft', IssueDraftController::class)->middleware('throttle:issue-drafts')->name('issues.draft');
     Route::patch('issues/bulk', [IssueController::class, 'bulk'])->name('issues.bulk');
     Route::get('issues/board', [IssueController::class, 'board'])->name('issues.board');
+    Route::get('build-status', [BuildStatusController::class, 'index'])->middleware('throttle:build-status')->name('build-status.index');
+    Route::get('build-status/badges', [BuildStatusController::class, 'badges'])->middleware('throttle:build-status')->name('build-status.badges');
     Route::get('issues/search', [IssueController::class, 'search'])->name('issues.search');
     Route::get('issues/{issue:identifier}', [IssueController::class, 'show'])->name('issues.show');
     Route::patch('issues/{issue:identifier}', [IssueController::class, 'update'])->name('issues.update');
