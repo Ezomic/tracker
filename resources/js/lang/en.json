@@ -1124,5 +1124,64 @@
                 "unknown": "its files could not be read"
             }
         }
+    },
+    "build": {
+        "title": "Build server",
+        "description": "What runs on the CI and agent runners now, read from GitHub.",
+        "backToBoard": "Back to the board",
+        "openStatus": "Build server",
+        "updated": "Updated {time}, refreshes about every {seconds} seconds.",
+        "unavailable": "The build status is off: no GitHub agent token is set, or no repository is linked to this organization's projects.",
+        "missingPermission": "The agent token may not read this. Add to it: {permission}.",
+        "githubFailed": "GitHub could not be read (status {status}). It is tried again on the next refresh.",
+        "runners": "Runners",
+        "noRunners": "No self-hosted runners right now. Runners that start for one job appear while they run.",
+        "orgRunner": "organization",
+        "unknownJob": "busy, job not found yet",
+        "runCount": "{count} running or waiting",
+        "noRuns": "Nothing running or waiting.",
+        "jobsWaiting": "{count} job waiting for a runner | {count} jobs waiting for a runner",
+        "runnerState": {
+            "busy": "Busy",
+            "idle": "Idle",
+            "offline": "Offline"
+        },
+        "runStatus": {
+            "in_progress": "Running",
+            "queued": "Queued",
+            "waiting": "Waiting for approval",
+            "pending": "Waiting for another run",
+            "requested": "Requested",
+            "completed": "Done"
+        },
+        "clock": {
+            "waiting": "waiting {time}",
+            "running": "running {time}"
+        },
+        "count": {
+            "busy": "{count} busy",
+            "idle": "{count} idle",
+            "offline": "{count} offline",
+            "running": "{count} runs running",
+            "waiting": "{count} runs waiting"
+        },
+        "col": {
+            "runner": "Runner",
+            "state": "State",
+            "job": "Job",
+            "ticket": "Ticket",
+            "running": "Running for",
+            "workflow": "Workflow",
+            "branch": "Pull request / branch",
+            "time": "Time"
+        },
+        "badge": {
+            "agent_running": "Agent running",
+            "agent_queued": "Agent queued",
+            "ci_queued": "CI queued",
+            "ci_running": "CI running",
+            "ci_green": "CI green",
+            "ci_failed": "CI failed"
+        }
     }
 }

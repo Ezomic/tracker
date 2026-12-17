@@ -1124,5 +1124,64 @@
                 "unknown": "de bestanden konden niet gelezen worden"
             }
         }
+    },
+    "build": {
+        "title": "Buildserver",
+        "description": "Wat er nu op de CI- en agent-runners draait, gelezen van GitHub.",
+        "backToBoard": "Terug naar het bord",
+        "openStatus": "Buildserver",
+        "updated": "Bijgewerkt om {time}, ververst ongeveer elke {seconds} seconden.",
+        "unavailable": "De buildstatus staat uit: er is geen GitHub-agenttoken ingesteld, of er is geen repository aan de projecten van deze organisatie gekoppeld.",
+        "missingPermission": "Het agenttoken mag dit niet lezen. Voeg toe: {permission}.",
+        "githubFailed": "GitHub kon niet gelezen worden (status {status}). Bij de volgende verversing wordt het opnieuw geprobeerd.",
+        "runners": "Runners",
+        "noRunners": "Nu geen self-hosted runners. Runners die voor één job starten, verschijnen zolang ze draaien.",
+        "orgRunner": "organisatie",
+        "unknownJob": "bezig, job nog niet gevonden",
+        "runCount": "{count} bezig of wachtend",
+        "noRuns": "Niets bezig of wachtend.",
+        "jobsWaiting": "{count} job wacht op een runner | {count} jobs wachten op een runner",
+        "runnerState": {
+            "busy": "Bezig",
+            "idle": "Vrij",
+            "offline": "Offline"
+        },
+        "runStatus": {
+            "in_progress": "Bezig",
+            "queued": "In de wachtrij",
+            "waiting": "Wacht op goedkeuring",
+            "pending": "Wacht op een andere run",
+            "requested": "Aangevraagd",
+            "completed": "Klaar"
+        },
+        "clock": {
+            "waiting": "wacht {time}",
+            "running": "bezig {time}"
+        },
+        "count": {
+            "busy": "{count} bezig",
+            "idle": "{count} vrij",
+            "offline": "{count} offline",
+            "running": "{count} runs bezig",
+            "waiting": "{count} runs wachtend"
+        },
+        "col": {
+            "runner": "Runner",
+            "state": "Status",
+            "job": "Job",
+            "ticket": "Ticket",
+            "running": "Bezig sinds",
+            "workflow": "Workflow",
+            "branch": "Pull request / branch",
+            "time": "Tijd"
+        },
+        "badge": {
+            "agent_running": "Agent bezig",
+            "agent_queued": "Agent in wachtrij",
+            "ci_queued": "CI in wachtrij",
+            "ci_running": "CI bezig",
+            "ci_green": "CI groen",
+            "ci_failed": "CI mislukt"
+        }
     }
 }

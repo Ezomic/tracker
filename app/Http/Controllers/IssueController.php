@@ -51,11 +51,13 @@ use App\Services\Integrations;
 use App\Support\AgentPlan;
 use App\Support\AgentRuns;
 use App\Support\BacklogOrder;
+use App\Support\BuildStatus\BuildStatusAccess;
 use App\Support\Cast;
 use App\Support\DevProgress;
 use App\Support\IssueSearch;
 use App\Support\ReadinessBudget;
 use App\Support\Staleness;
+use App\Support\TrustedOrganization;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Http\JsonResponse;
@@ -538,6 +540,11 @@ class IssueController extends Controller
                 ],
                 'autoMerge' => $project->auto_merge_low_risk,
             ] : null,
+            // The link to the build status, and whether the cards ask for their build badges.
+            'buildStatus' => $organization !== null
+                && $organization->id === TrustedOrganization::id()
+                && filled(config('services.github.agent_token'))
+                && BuildStatusAccess::allows($user),
         ]);
     }
 

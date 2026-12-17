@@ -6,11 +6,13 @@ import {
     PanelRightClose,
     PanelRightOpen,
     Search,
+    Server,
 } from '@lucide/vue';
-import { computed, ref, watch } from 'vue';
+import { computed, onMounted, onUnmounted, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { toast } from 'vue-sonner';
 import AgentAutoStartSwitch from '@/components/AgentAutoStartSwitch.vue';
+import BuildBadge from '@/components/BuildBadge.vue';
 import DevProgressBadge from '@/components/DevProgressBadge.vue';
 import EpicPanel from '@/components/EpicPanel.vue';
 import IssueViewToggle from '@/components/IssueViewToggle.vue';
@@ -42,6 +44,8 @@ import {
 } from '@/components/ui/sheet';
 import { Switch } from '@/components/ui/switch';
 import { useEpicPanelCollapsed } from '@/composables/useEpicPanelCollapsed';
+import type { BuildBadge as BuildBadgeType } from '@/lib/buildStatus';
+import { pollWhileVisible, requestJson } from '@/lib/buildStatus';
 import type { EpicDropTarget, EpicFocus, ParentChange } from '@/lib/epics';
 import {
     epicColor,
@@ -56,6 +60,10 @@ import {
 import { assigneePerson } from '@/lib/issuePeople';
 import { cannotStart, groupStart, startStatus } from '@/lib/startStatus';
 import { matchesTicket, ticketFromQuery } from '@/lib/ticketFilter';
+import {
+    badges as buildBadgesRoute,
+    index as buildStatusIndex,
+} from '@/routes/build-status';
 import {
     board,
     reorder,
@@ -98,7 +106,32 @@ const props = defineProps<{
         autoStart: { enabled: boolean; maxRunning: number };
         autoMerge: boolean;
     } | null;
+    /** Whether the build status is open to this person: the link and the card badges. */
+    buildStatus?: boolean;
 }>();
+
+// Each card's latest agent run or ci state, by ticket; asked again every 30
+// seconds while the board is visible (the server reads GitHub for everyone).
+const buildBadges = ref<Record<string, BuildBadgeType>>({});
+let stopBadges: (() => void) | null = null;
+
+async function loadBuildBadges() {
+    const answer = await requestJson<{
+        badges: Record<string, BuildBadgeType>;
+    }>(buildBadgesRoute().url);
+
+    if (answer !== null) {
+        buildBadges.value = answer.badges;
+    }
+}
+
+onMounted(() => {
+    if (props.buildStatus) {
+        void loadBuildBadges();
+        stopBadges = pollWhileVisible(() => void loadBuildBadges(), 30);
+    }
+});
+onUnmounted(() => stopBadges?.());
 
 function toggleReadinessAuto(value: boolean) {
     if (!props.project) {
@@ -501,6 +534,12 @@ function onDrop(event: DragEvent, column: BoardColumn) {
                 :repository="agent.repository"
                 :startable="agent.startable"
             />
+            <Button v-if="buildStatus" variant="outline" size="sm" as-child>
+                <Link :href="buildStatusIndex()">
+                    <Server class="size-4" />
+                    {{ $t('build.openStatus') }}
+                </Link>
+            </Button>
             <Button
                 variant="outline"
                 size="sm"
@@ -673,6 +712,10 @@ function onDrop(event: DragEvent, column: BoardColumn) {
                                             startStatus(issue) === null &&
                                             (issue.readinessCanStart ?? false)
                                         "
+                                    />
+                                    <BuildBadge
+                                        v-if="buildBadges[issue.identifier]"
+                                        :badge="buildBadges[issue.identifier]"
                                     />
                                     <Badge
                                         v-if="issue.originatingReport"

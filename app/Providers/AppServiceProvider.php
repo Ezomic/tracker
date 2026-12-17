@@ -104,6 +104,10 @@ class AppServiceProvider extends ServiceProvider
 
         // The AI tab asks for a running build's progress every few seconds while it is open.
         RateLimiter::for('agent-progress', fn (Request $request): Limit => Limit::perMinute(30)->by($this->apiRateKey($request)));
+
+        // The build status page and the board's badges each ask about every 30 seconds; GitHub is
+        // read once for everyone (BuildStatusSnapshotAction), so this only stops a runaway tab.
+        RateLimiter::for('build-status', fn (Request $request): Limit => Limit::perMinute(30)->by($this->apiRateKey($request)));
     }
 
     private function apiRateKey(Request $request): string
