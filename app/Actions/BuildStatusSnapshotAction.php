@@ -110,8 +110,9 @@ class BuildStatusSnapshotAction
 
         // The runs first: a repository whose runs GitHub answers 404 for is
         // one the token cannot see at all (a fine-grained token without it in
-        // its list), so it is left out, its runners are not asked for, and it
-        // names no problem. Its runs' problems still come after the runners'.
+        // its list), so it is left out, its owner's runners are not asked for
+        // on its account, and it names no problem. Its runs' problems still
+        // come after the runners'.
         $runProblems = [];
         $hidden = [];
         $runs = $this->runs($repositories, $runProblems, $hidden);
@@ -145,6 +146,13 @@ class BuildStatusSnapshotAction
     }
 
     /**
+     * The organization runners of each owner of the repositories. Every
+     * runner is an organization runner: repository runners are not read,
+     * as that needs the token to hold "Administration: Read" on every
+     * repository, for runners none of them has. An owner GitHub answers 404
+     * for is a personal account (only organizations have runners of their
+     * own), so it names no problem; a 403 or any other failure still does.
+     *
      * @param  list<string>  $repositories
      * @param  list<Problem>  $problems
      * @return list<Runner>
@@ -158,15 +166,9 @@ class BuildStatusSnapshotAction
             try {
                 $runners = [...$runners, ...$this->github->read('/orgs/'.rawurlencode($owner).'/actions/runners', ['per_page' => 100], fn (mixed $body): array => BuildStatusParser::runners($body, 'organization'))];
             } catch (BuildStatusReadFailed $failed) {
-                $problems[] = self::problem($failed, "{$owner} (organization runners)", self::ORG_RUNNERS_PERMISSION);
-            }
-        }
-
-        foreach ($repositories as $repository) {
-            try {
-                $runners = [...$runners, ...$this->github->read('/repos/'.self::path($repository).'/actions/runners', ['per_page' => 100], fn (mixed $body): array => BuildStatusParser::runners($body, $repository))];
-            } catch (BuildStatusReadFailed $failed) {
-                $problems[] = self::problem($failed, "{$repository} (repository runners)", self::REPO_RUNNERS_PERMISSION);
+                if ($failed->status !== 404) {
+                    $problems[] = self::problem($failed, "{$owner} (organization runners)", self::ORG_RUNNERS_PERMISSION);
+                }
             }
         }
 
@@ -362,8 +364,6 @@ class BuildStatusSnapshotAction
 
     /** What the agent token needs for each list; the owner adds it on GitHub. */
     public const string ORG_RUNNERS_PERMISSION = 'Organization permission "Self-hosted runners: Read" (fine-grained token) or the admin:org scope (classic token)';
-
-    public const string REPO_RUNNERS_PERMISSION = 'Repository permission "Administration: Read" (fine-grained token) or the repo scope (classic token)';
 
     public const string RUNS_PERMISSION = 'Repository permission "Actions: Read" (fine-grained token) or the repo scope (classic token)';
 }

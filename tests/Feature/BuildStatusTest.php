@@ -44,15 +44,15 @@ function ghRun(int $id, array $overrides = []): array
 }
 
 /**
- * Answer the build status's GitHub reads for acme/app: org and repository
+ * Answer the build status's GitHub reads for acme/app: the organization's
  * runners, the newest runs (running, queued and recent together), and jobs.
- * A list left null answers 403.
+ * A list left null answers 403; anything else asked for answers 404.
  *
- * @param  array{orgRunners?: list<array<string, mixed>>|null, repoRunners?: list<array<string, mixed>>|null, recent?: list<array<string, mixed>>, queued?: list<array<string, mixed>>, running?: list<array<string, mixed>>|null, jobs?: array<int, list<array<string, mixed>>>}  $answers
+ * @param  array{orgRunners?: list<array<string, mixed>>|null, recent?: list<array<string, mixed>>, queued?: list<array<string, mixed>>, running?: list<array<string, mixed>>|null, jobs?: array<int, list<array<string, mixed>>>}  $answers
  */
 function fakeGitHub(array $answers): void
 {
-    $answers += ['orgRunners' => [], 'repoRunners' => [], 'recent' => [], 'queued' => [], 'running' => [], 'jobs' => []];
+    $answers += ['orgRunners' => [], 'recent' => [], 'queued' => [], 'running' => [], 'jobs' => []];
     $list = fn (?array $rows, string $key) => $rows === null
         ? Http::response(['message' => 'Resource not accessible by personal access token'], 403)
         : Http::response([$key => $rows, 'total_count' => count($rows)], 200, ['ETag' => '"'.md5(json_encode($rows)).'"']);
@@ -62,7 +62,6 @@ function fakeGitHub(array $answers): void
 
         return match (true) {
             $path === '/orgs/acme/actions/runners' => $list($answers['orgRunners'], 'runners'),
-            $path === '/repos/acme/app/actions/runners' => $list($answers['repoRunners'], 'runners'),
             preg_match('#^/repos/acme/app/actions/runs/(\d+)/jobs$#', $path, $m) === 1 => $list($answers['jobs'][(int) $m[1]] ?? [], 'jobs'),
             // One list of the newest runs holds them all.
             $path === '/repos/acme/app/actions/runs' => $list($answers['running'] === null ? null : [...$answers['running'], ...$answers['queued'], ...$answers['recent']], 'workflow_runs'),
@@ -100,8 +99,6 @@ it('shows each runner with the job, run and ticket it is busy with', function ()
     fakeGitHub([
         'orgRunners' => [
             ['id' => 1, 'name' => 'ci-org-2', 'status' => 'online', 'busy' => false, 'labels' => [['name' => 'self-hosted']]],
-        ],
-        'repoRunners' => [
             ['id' => 2, 'name' => 'agent-app-1', 'status' => 'online', 'busy' => true, 'labels' => [['name' => 'personable-agent']]],
         ],
         'running' => [ghRun(20, ['name' => 'claude-ticket', 'path' => '.github/workflows/claude-ticket.yml', 'status' => 'in_progress', 'updated_at' => '2026-12-17T10:05:00Z'])],
@@ -119,7 +116,7 @@ it('shows each runner with the job, run and ticket it is busy with', function ()
             ->where('status.repositories', ['acme/app'])
             ->where('status.problems', [])
             ->where('status.runners.0.name', 'agent-app-1')
-            ->where('status.runners.0.scope', 'acme/app')
+            ->where('status.runners.0.scope', 'organization')
             ->where('status.runners.0.job.name', 'build')
             ->where('status.runners.0.job.workflow', 'claude-ticket')
             ->where('status.runners.0.job.runId', 20)
@@ -173,7 +170,6 @@ it('names the permission the token lacks and still shows the rest', function () 
 
     fakeGitHub([
         'orgRunners' => null,
-        'repoRunners' => [['id' => 2, 'name' => 'agent-app-1', 'status' => 'offline', 'busy' => false, 'labels' => []]],
         'queued' => [ghRun(60)],
     ]);
 
@@ -186,9 +182,45 @@ it('names the permission the token lacks and still shows the rest', function () 
                 'status' => 403,
                 'permission' => BuildStatusSnapshotAction::ORG_RUNNERS_PERMISSION,
             ]])
-            ->where('status.runners.0.name', 'agent-app-1')
-            ->where('status.runners.0.online', false)
+            ->where('status.runners', [])
             ->where('status.runs.0.id', 60));
+});
+
+it('names no problem for an owner without organization runners', function () {
+    [, $user] = buildStatusSetup();
+    // A personal account is no organization: GitHub answers 404 for its runners.
+    config()->set('services.github.build_status_repositories', 'someone/tool');
+    Http::fake(function (Request $request) {
+        $path = (string) parse_url($request->url(), PHP_URL_PATH);
+
+        return match ($path) {
+            '/orgs/acme/actions/runners' => Http::response(['runners' => [['id' => 1, 'name' => 'ci-org-1', 'status' => 'online', 'busy' => false, 'labels' => []]], 'total_count' => 1], 200),
+            '/orgs/someone/actions/runners' => Http::response(['message' => 'Not Found'], 404),
+            default => Http::response(['workflow_runs' => [], 'total_count' => 0], 200),
+        };
+    });
+
+    $this->actingAs($user)
+        ->get('/build-status')
+        ->assertInertia(fn ($page) => $page
+            ->where('status.repositories', ['acme/app', 'someone/tool'])
+            ->where('status.problems', [])
+            ->where('status.runners', fn ($runners) => collect($runners)->pluck('name')->all() === ['ci-org-1']));
+});
+
+it('reads no repository runners, only the organization\'s', function () {
+    [, $user] = buildStatusSetup();
+    config()->set('services.github.build_status_repositories', 'acme/tool');
+    fakeGitHub(['orgRunners' => [['id' => 1, 'name' => 'ci-org-1', 'status' => 'online', 'busy' => false, 'labels' => []]]]);
+
+    $this->actingAs($user)->get('/build-status')->assertOk();
+
+    $runnerReads = collect(Http::recorded())->map(fn (array $pair) => (string) parse_url($pair[0]->url(), PHP_URL_PATH))
+        ->filter(fn (string $path) => str_ends_with($path, '/actions/runners'))
+        ->values()
+        ->all();
+
+    expect($runnerReads)->toBe(['/orgs/acme/actions/runners']);
 });
 
 it('names one problem per repository whose runs it cannot read', function () {
@@ -201,10 +233,9 @@ it('names one problem per repository whose runs it cannot read', function () {
         ->assertInertia(fn ($page) => $page
             ->where('status.problems', fn ($problems) => collect($problems)->pluck('source')->all() === [
                 'acme (organization runners)',
-                'acme/app (repository runners)',
                 'acme/app (workflow runs)',
             ])
-            ->where('status.problems.2.permission', BuildStatusSnapshotAction::RUNS_PERMISSION)
+            ->where('status.problems.1.permission', BuildStatusSnapshotAction::RUNS_PERMISSION)
             ->where('status.runs', []));
 });
 
@@ -247,10 +278,9 @@ it('still names the problem of a repository it may see but not read', function (
         ->assertInertia(fn ($page) => $page
             ->where('status.repositories', ['acme/app', 'acme/locked'])
             ->where('status.problems', fn ($problems) => collect($problems)->pluck('source')->all() === [
-                'acme/locked (repository runners)',
                 'acme/locked (workflow runs)',
             ])
-            ->where('status.problems.1.permission', BuildStatusSnapshotAction::RUNS_PERMISSION));
+            ->where('status.problems.0.permission', BuildStatusSnapshotAction::RUNS_PERMISSION));
 });
 
 it('does not ask for a permission when GitHub itself failed', function () {
@@ -275,7 +305,7 @@ it('reads GitHub once for many viewers while the copy is fresh', function () {
     $this->actingAs($user)->get('/build-status')->assertOk();
     $this->actingAs($user)->getJson('/build-status/badges')->assertOk();
 
-    expect($calls)->toBe(3) // org runners, repo runners, the newest runs
+    expect($calls)->toBe(2) // org runners, the newest runs
         ->and(Http::recorded())->toHaveCount($calls);
 });
 
