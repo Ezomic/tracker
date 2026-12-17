@@ -26,6 +26,16 @@ return [
         'build_status_repositories' => env('GITHUB_BUILD_STATUS_REPOS', ''),
     ],
 
+    // The CI artifact store on the build server of the organization's runners (S3 API, Garage):
+    // runs of the owner's repositories leave their artifacts there as
+    // <repository>-<bucket>/<run id>/<artifact>.zip, and GitHub's artifacts only as a fallback.
+    // reader_key is "<key id>:<secret>" of a key that may only read. Unset: GitHub's only.
+    'artifact_store' => [
+        'url' => env('ARTIFACT_STORE_URL'),
+        'reader_key' => env('ARTIFACT_STORE_READER_KEY'),
+        'owner' => env('ARTIFACT_STORE_OWNER', 'personabledevelopment'),
+    ],
+
     'postmark' => [
         'key' => env('POSTMARK_API_KEY'),
     ],
