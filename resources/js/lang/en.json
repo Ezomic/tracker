@@ -679,7 +679,15 @@
         "remove": "Remove",
         "removeMember": "Remove member",
         "removeConfirm": "Remove {name} from {project}? They'll lose access to the project until added again.",
-        "you": "you"
+        "you": "you",
+        "addOrInviteDescription": "Give someone access to this project: pick a member of the organization, or invite someone new by email.",
+        "inviteByEmail": "Invite by email",
+        "orInviteByEmail": "Or invite someone new by email",
+        "emailPlaceholder": "name@example.com",
+        "inviteHelp": "We'll email them a link to join. They see only this project until you give them more.",
+        "pickSomeone": "Pick someone to add.",
+        "pickOrInvite": "Pick someone, or enter an email address.",
+        "nobodyToAdd": "Everyone in the organization is already on this project. Invite new people from Settings → Members."
     },
     "orgMembers": {
         "title": "Members",

@@ -679,7 +679,15 @@
         "remove": "Verwijderen",
         "removeMember": "Lid verwijderen",
         "removeConfirm": "{name} uit {project} verwijderen? Ze verliezen toegang tot het project totdat ze opnieuw worden toegevoegd.",
-        "you": "jij"
+        "you": "jij",
+        "addOrInviteDescription": "Geef iemand toegang tot dit project: kies een lid van de organisatie, of nodig iemand nieuw uit per e-mail.",
+        "inviteByEmail": "Uitnodigen per e-mail",
+        "orInviteByEmail": "Of nodig iemand nieuw uit per e-mail",
+        "emailPlaceholder": "naam@voorbeeld.nl",
+        "inviteHelp": "We mailen een link om mee te doen. Ze zien alleen dit project, tot je ze meer geeft.",
+        "pickSomeone": "Kies iemand om toe te voegen.",
+        "pickOrInvite": "Kies iemand, of vul een e-mailadres in.",
+        "nobodyToAdd": "Iedereen in de organisatie zit al in dit project. Nodig nieuwe mensen uit via Instellingen → Leden."
     },
     "orgMembers": {
         "title": "Leden",
