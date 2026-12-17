@@ -8,6 +8,7 @@ use App\Enums\IssueStatus;
 use App\Enums\OrganizationRole;
 use App\Models\Issue;
 use App\Models\User;
+use App\Services\GitHub\GitHubActionsClient;
 use App\Support\TicketText;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Cache;
@@ -212,4 +213,98 @@ it('shows Claude as the author of its comment', function () {
     $this->actingAs($user)->get("/issues/{$issue->identifier}")
         ->assertInertia(fn ($page) => $page->where('timeline', fn ($timeline) => collect($timeline)
             ->contains(fn (array $item) => $item['kind'] === 'comment' && $item['authorName'] === 'Claude' && $item['user'] === null)));
+});
+
+/*
+ * Runs of one owner's repositories leave their artifacts in the CI artifact store on that owner's
+ * build server (S3 API, a read-only key), as <repository>-<bucket>/<run id>/<artifact>.zip. The
+ * tracker reads there first and GitHub's artifacts when the store has nothing for the run.
+ */
+
+function useArtifactStore(): void
+{
+    config(['services.artifact_store' => [
+        'url' => 'https://artifacts.example.test',
+        'reader_key' => 'GKreader:secret',
+        'owner' => 'Ezomic',
+    ]]);
+}
+
+it('reads a run\'s notes from the artifact store, signed, without asking GitHub', function () {
+    useArtifactStore();
+    [, $issue] = startedTicket();
+    Http::fake([
+        'artifacts.example.test/tracker-notes/7/handover.zip' => Http::response(handoverZip("AB#5 Questions\n\n1. **Which app?** This one?")),
+        'api.github.com/*' => Http::response(['artifacts' => []]),
+    ]);
+
+    sendWorkflowRun()->assertNoContent();
+
+    expect($issue->comments()->sole()->body)->toContain('**Which app?** This one?');
+    Http::assertSent(fn (Request $request) => $request->url() === 'https://artifacts.example.test/tracker-notes/7/handover.zip'
+        && $request->hasHeader('x-amz-content-sha256', hash('sha256', ''))
+        && ! $request->hasHeader('Authorization'));
+    Http::assertNotSent(fn (Request $request) => str_contains($request->url(), '/artifacts?'));
+});
+
+it('falls back to GitHub\'s artifacts when the store has nothing for the run', function (int $status) {
+    useArtifactStore();
+    [, $issue] = startedTicket();
+    Http::fake([
+        'artifacts.example.test/*' => Http::response('<Error><Code>NoSuchKey</Code></Error>', $status),
+        'api.github.com/repos/Ezomic/tracker/actions/runs/7/artifacts*' => Http::response(['artifacts' => [[
+            'size_in_bytes' => 1000,
+            'archive_download_url' => 'https://api.github.com/repos/Ezomic/tracker/actions/artifacts/99/zip',
+        ]]]),
+        'api.github.com/repos/Ezomic/tracker/actions/artifacts/99/zip' => Http::response(handoverZip("AB#5 Questions\n\n1. **From GitHub?** Yes.")),
+    ]);
+
+    sendWorkflowRun();
+
+    expect($issue->comments()->sole()->body)->toContain('**From GitHub?** Yes.');
+})->with(['missing' => [404], 'refused' => [403], 'down' => [502]]);
+
+it('asks the store only for the configured owner\'s repositories', function (array $store) {
+    useArtifactStore();
+    config(['services.artifact_store' => $store]);
+    [, $issue] = startedTicket();
+    fakeHandover("AB#5 Questions\n\n1. **From GitHub?** Yes.");
+
+    sendWorkflowRun();
+
+    expect($issue->comments()->sole()->body)->toContain('**From GitHub?** Yes.');
+    Http::assertNotSent(fn (Request $request) => str_contains($request->url(), 'artifacts.example.test'));
+})->with([
+    'another owner' => [['url' => 'https://artifacts.example.test', 'reader_key' => 'GKreader:secret', 'owner' => 'personabledevelopment']],
+    'no url' => [['url' => null, 'reader_key' => 'GKreader:secret', 'owner' => 'Ezomic']],
+    'no key' => [['url' => 'https://artifacts.example.test', 'reader_key' => '', 'owner' => 'Ezomic']],
+]);
+
+it('refuses an object from the store that is too large', function () {
+    useArtifactStore();
+    [, $issue] = startedTicket();
+    Http::fake([
+        'artifacts.example.test/*' => Http::response(str_repeat('x', 50 * 1024 * 1024 + 1)),
+        'api.github.com/*' => Http::response(['artifacts' => []]),
+    ]);
+
+    sendWorkflowRun();
+
+    expect($issue->comments()->sole()->body)->toContain('left no notes');
+});
+
+it('reads ci\'s screenshots from the repository\'s screenshots bucket', function () {
+    useArtifactStore();
+    Http::fake(['artifacts.example.test/tracker-screenshots/12/screenshots.zip' => Http::response('zip bytes')]);
+
+    expect(app(GitHubActionsClient::class)->artifactArchive('Ezomic/tracker', 12, 'screenshots'))->toBe('zip bytes');
+});
+
+it('never asks the store for an artifact it does not keep', function () {
+    useArtifactStore();
+    config()->set('services.github.agent_token', 'ghp-test');
+    Http::fake(['api.github.com/*' => Http::response(['artifacts' => []])]);
+
+    expect(app(GitHubActionsClient::class)->artifactArchive('Ezomic/tracker', 12, 'coverage'))->toBeNull();
+    Http::assertNotSent(fn (Request $request) => str_contains($request->url(), 'artifacts.example.test'));
 });

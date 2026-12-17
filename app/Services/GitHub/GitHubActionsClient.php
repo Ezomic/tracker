@@ -24,6 +24,9 @@ class GitHubActionsClient
 
     private const int TIMEOUT_SECONDS = 20;
 
+    /** The artifact store's bucket, after the repository's name, for each artifact it keeps. */
+    private const array STORE_BUCKETS = [self::HANDOVER => 'notes', 'screenshots' => 'screenshots'];
+
     /** The handover is a commit bundle and a short text; refuse anything far larger. */
     private const int ARTIFACT_MAX_BYTES = 50 * 1024 * 1024;
 
@@ -70,10 +73,49 @@ class GitHubActionsClient
     }
 
     /**
-     * The zip of an artifact of a run, or null when the run left no such
-     * artifact, it is too large, or GitHub cannot be read.
+     * The zip of an artifact of a run, from the CI artifact store when the
+     * repository's owner keeps its artifacts there and it has this one,
+     * otherwise from GitHub; null when neither has it, it is too large, or
+     * neither can be read.
      */
     public function artifactArchive(string $repository, int $runId, string $artifact): ?string
+    {
+        return $this->storedArchive($repository, $runId, $artifact) ?? $this->gitHubArchive($repository, $runId, $artifact);
+    }
+
+    /**
+     * The artifact from the CI artifact store, or null when the store is not
+     * set up, does not keep this owner's or this artifact, has nothing for the
+     * run, or cannot be read. Requests are signed with AWS Signature V4 by curl.
+     */
+    private function storedArchive(string $repository, int $runId, string $artifact): ?string
+    {
+        $store = config('services.artifact_store.url');
+        $key = config('services.artifact_store.reader_key');
+        $owner = config('services.artifact_store.owner');
+        $bucket = self::STORE_BUCKETS[$artifact] ?? null;
+        [$repositoryOwner, $name] = array_pad(explode('/', $repository, 2), 2, '');
+
+        if (! is_string($store) || trim($store) === '' || ! is_string($key) || trim($key) === '' || ! is_string($owner)
+            || $bucket === null || $name === '' || strcasecmp($repositoryOwner, $owner) !== 0 || ! defined('CURLOPT_AWS_SIGV4')) {
+            return null;
+        }
+
+        $url = rtrim(trim($store), '/').'/'.rawurlencode(strtolower($name).'-'.$bucket).'/'.$runId.'/'.rawurlencode($artifact).'.zip';
+
+        try {
+            $response = Http::withOptions(['curl' => [CURLOPT_AWS_SIGV4 => 'aws:amz:garage:s3', CURLOPT_USERPWD => trim($key)]])
+                ->withHeaders(['x-amz-content-sha256' => hash('sha256', '')])
+                ->timeout(self::TIMEOUT_SECONDS)
+                ->get($url);
+        } catch (ConnectionException) {
+            return null;
+        }
+
+        return $response->successful() && strlen($response->body()) <= self::ARTIFACT_MAX_BYTES ? $response->body() : null;
+    }
+
+    private function gitHubArchive(string $repository, int $runId, string $artifact): ?string
     {
         try {
             $list = $this->send(fn (PendingRequest $http): Response => $http->get(
