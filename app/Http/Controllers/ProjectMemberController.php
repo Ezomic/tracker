@@ -46,6 +46,8 @@ class ProjectMemberController extends Controller
             // Only managers add people, and only from the organization's roster.
             'assignable' => $canManage ? $this->assignableMembers($project) : [],
             'canManage' => $canManage,
+            // Inviting someone new by email adds them to the organization, so it takes managing its members.
+            'canInvite' => $canManage && $project->organization !== null && $this->currentUser($request)->can('manageMembers', $project->organization),
             'currentUserId' => $this->currentUser($request)->id,
         ]);
     }

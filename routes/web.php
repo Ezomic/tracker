@@ -24,6 +24,7 @@ use App\Http\Controllers\ProjectAgentAutoStartController;
 use App\Http\Controllers\ProjectAgentRunController;
 use App\Http\Controllers\ProjectAzureSyncController;
 use App\Http\Controllers\ProjectDocsSyncController;
+use App\Http\Controllers\ProjectInvitationController;
 use App\Http\Controllers\ProjectMemberController;
 use App\Http\Controllers\ProjectReadinessController;
 use App\Http\Controllers\ProjectsController;
@@ -53,6 +54,8 @@ Route::middleware(['auth', 'verified'])->group(function () {
         ->name('projects.members.options');
     Route::post('projects/{project:key}/members', [ProjectMemberController::class, 'store'])
         ->name('projects.members.store');
+    Route::post('projects/{project:key}/invitations', [ProjectInvitationController::class, 'store'])
+        ->name('projects.invitations.store');
     Route::patch('projects/{project:key}/members/{user}', [ProjectMemberController::class, 'update'])
         ->name('projects.members.update');
     Route::delete('projects/{project:key}/members/{user}', [ProjectMemberController::class, 'destroy'])
